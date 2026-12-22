@@ -42,12 +42,15 @@ DSH_JS_DIR=/absolute/path/to/deepseek-harness-rs-js dsh web --port 58080
 # settings.json
 # { "jsBundle": { "dir": "/absolute/path/to/deepseek-harness-rs-js" } }
 
-# 网络地址（bundle tar.gz，顶层带一层目录 dsh-js-bundle-v<version>/）
+# 网络地址：归档包（bundle tar.gz，顶层带一层目录 dsh-js-bundle-v<version>/）
 dsh web --port 58080 --js-url https://example.com/dsh-js-bundle-v0.1.3-alpha.38.tar.gz --js-sha256 <sha256>
 DSH_JS_URL=https://example.com/dsh-js-bundle-v0.1.3-alpha.38.tar.gz dsh web --port 58080
+
+# 网络地址：非压缩包（清单式远端目录，URL 指向 manifest.json，规划中）
+dsh web --port 58080 --js-url https://example.com/dsh-js-bundle-v0.1.3-alpha.38/manifest.json --js-sha256 <sha256>
 ```
 
-网络地址只允许 `https://`（`http://127.0.0.1` / `http://localhost` 仅用于本地测试），下载后校验并解压到 `$DSH_HOME/cache/js-bundles/<key>/`，缓存命中后不再联网。
+网络地址只允许 `https://`（`http://127.0.0.1` / `http://localhost` 仅用于本地测试）。压缩包只是其中一种形态：归档包下载后校验并解压到 `$DSH_HOME/cache/js-bundles/<key>/`，非压缩包的清单式远端目录按 `manifest.json` 逐文件拉取校验后落盘，缓存命中后不再联网。完整的参数取值、两种形态的识别与校验规则见 [docs/js-source.md](docs/js-source.md)。
 
 ## 构建与打包
 

@@ -18,6 +18,8 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
+const tls = require('node:tls');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -191,6 +193,64 @@ async function openBrowserPage(browser, url) {
   return page;
 }
 
+// 会话发送场景的模型中继：把 dsh 对 loopback HTTP 的请求转发到 bigmodel.cn。
+// dsh 的 reqwest 使用 webpki 内置根证书，沙箱网络出口的 TLS 代理证书不在其中；
+// loopback HTTP 是 dsh 明确允许的测试入口（openai_profiles 校验）。
+async function startModelRelay(apiKey) {
+  const caFile = process.env.DSH_E2E_CA_FILE;
+  const ca = caFile && fs.existsSync(caFile)
+    ? [...tls.rootCertificates, fs.readFileSync(caFile)]
+    : undefined;
+  const server = http.createServer((req, res) => {
+    const headers = { ...req.headers, host: 'open.bigmodel.cn' };
+    delete headers['content-length'];
+    if (apiKey && !headers.authorization) headers.authorization = `Bearer ${apiKey}`;
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks);
+      headers['content-length'] = String(body.length);
+      const upstream = https.request(
+        { host: 'open.bigmodel.cn', path: req.url, method: req.method, headers, ca },
+        (up) => {
+          res.writeHead(up.statusCode || 502, up.headers);
+          up.pipe(res);
+        },
+      );
+      upstream.on('error', (error) => {
+        res.writeHead(502, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: `relay: ${error.message}` } }));
+      });
+      upstream.end(body);
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { server, port: server.address().port };
+}
+
+async function addWorkspaceFromHome(page, workspaceName) {
+  // Given：工作目录位于用户主目录下，目录选择器默认停在 Home
+  await page.getByRole('button', { name: 'Choose workspace', exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('menuitem', { name: 'Add workspace…' }).click();
+  await page.waitForTimeout(900);
+  // When：点选目标目录并确认打开
+  await page.getByRole('button', { name: workspaceName, exact: true }).first().click();
+  await page.waitForTimeout(600);
+  const open = page.getByRole('button', { name: 'Open', exact: true });
+  assert.ok(await open.first().isEnabled(), '选中目录后 Open 应可点击');
+  await open.first().click();
+  await page.waitForTimeout(1200);
+  // Then：确认面板出现，点“添加”完成工作区接入
+  const add = page.locator('button').filter({ hasText: /^\s*添加\s*$/ });
+  await add.first().waitFor({ state: 'visible', timeout: 8000 });
+  await add.first().click();
+  await page
+    .locator('textarea:not([readonly])')
+    .first()
+    .waitFor({ state: 'visible', timeout: 15000 });
+}
+
 async function runScenario(results, id, name, fn) {
   const started = Date.now();
   try {
@@ -346,6 +406,88 @@ async function main() {
         return `bundle=${bundleName}, sha256=${sha256.slice(0, 12)}..., home=${home}`;
       } finally {
         await new Promise((resolve) => server.close(resolve));
+      }
+    });
+    // Scenario 5: 配置 bigmodel 免费模型 glm-4-flash 并完成真实会话发送/回复
+    await runScenario(results, 'S5', '配置 bigmodel glm-4-flash 并完成会话发送与模型回复', async () => {
+      const apiKey = process.env.BIGMODEL_API_KEY;
+      assert.ok(apiKey, '缺少环境变量 BIGMODEL_API_KEY（bigmodel.cn 免费模型 glm-4-flash 测试密钥）');
+      const relay = await startModelRelay(apiKey);
+      const workspaceName = `dsh-e2e-ws-${Date.now()}`;
+      const workspace = path.join(os.homedir(), workspaceName);
+      fs.mkdirSync(workspace, { recursive: true });
+      try {
+        const port = 59106;
+        const home = makeHome('chat');
+        // Given：settings.json 通过 llm-deepseek 兼容路由配置 GLM-4-Flash，并设为默认模型
+        fs.writeFileSync(
+          path.join(home, 'settings.json'),
+          JSON.stringify(
+            {
+              'llm-deepseek': {
+                api: 'openai-completions',
+                baseURL: `http://127.0.0.1:${relay.port}/api/paas/v4`,
+                apiKeyEnv: 'BIGMODEL_API_KEY',
+                models: [
+                  { id: 'glm-4-flash', name: 'GLM-4-Flash', contextWindow: 128000, maxTokens: 4096 },
+                ],
+              },
+              'agent-default-model': { provider: 'deepseek-official', model: 'glm-4-flash' },
+            },
+            null,
+            2,
+          ),
+        );
+        const child = startDsh(port, home, ['--js-dir', JS_REPO], { BIGMODEL_API_KEY: apiKey });
+        children.push(child);
+        await waitForBootReady(port);
+
+        // When：选择工作区后在新会话里发送消息
+        const page = await openBrowserPage(browser, `http://127.0.0.1:${port}/`);
+        await addWorkspaceFromHome(page, workspaceName);
+        // 添加工作区后回首页并自动选中该工作区
+        await waitUntil(
+          async () => (await page.locator('body').innerText()).includes('GLM-4-Flash'),
+          15000,
+          '模型选择器显示 GLM-4-Flash',
+        );
+        const input = page.locator('textarea').first();
+        await input.waitFor({ state: 'visible' });
+        assert.equal(await input.getAttribute('readonly'), null, '选择工作区后输入框应可编辑');
+        await input.fill('请只回复四个字：模型正常');
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: path.join(SHOT_DIR, '07-会话发送前.png') });
+        await page.getByRole('button', { name: 'Send message' }).first().click();
+
+        // Then：模型回复出现（标题、侧栏、用户消息各 1 次，回复正文第 4 次“模型正常”），
+        // 且生成已结束（不再显示 Stop generating / Waiting for service response）
+        let bodyText = '';
+        await waitUntil(
+          async () => {
+            bodyText = await page.locator('body').innerText();
+            return (
+              (bodyText.match(/模型正常/g) || []).length >= 4 &&
+              !bodyText.includes('Stop generating') &&
+              !bodyText.includes('Waiting for service response')
+            );
+          },
+          120000,
+          '模型回复“模型正常”且生成结束',
+        );
+        assert.ok(!bodyText.includes('Run failed'), `会话发送不应失败: ${bodyText.slice(0, 400)}`);
+        assert.ok(bodyText.includes('GLM-4-Flash'), '界面应显示当前模型 GLM-4-Flash');
+        assert.ok(/Ran for \d+s/.test(bodyText), `回复应已完成并显示耗时: ${bodyText.slice(-300)}`);
+        await page.keyboard.press('Escape');
+        await page.mouse.move(640, 420);
+        await page.waitForTimeout(800);
+        await page.screenshot({ path: path.join(SHOT_DIR, '08-会话发送-模型回复.png'), fullPage: true });
+        await page.close();
+        await stopDsh(child);
+        return `模型=GLM-4-Flash（bigmodel 免费模型，经 loopback 中继），会话已收到回复，workspace=${workspace}`;
+      } finally {
+        relay.server.closeAllConnections?.();
+        await new Promise((resolve) => relay.server.close(resolve));
+        fs.rmSync(workspace, { recursive: true, force: true });
       }
     });
   } finally {

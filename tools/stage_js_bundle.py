@@ -9,6 +9,8 @@ Bundle layout:
     manifest.json        # schemaVersion/name/version/hostRange/files{sha256}
     web/dist/**
     plugins/**
+    runtime-js/**        # runner.cjs / computer-js.cjs / acorn.cjs(+LICENSE) / browser-video.js
+    installer/**         # native-install-upgrade.cjs
 """
 from __future__ import annotations
 
@@ -29,6 +31,15 @@ REQUIRED_RELIABILITY_BUNDLES = (
     "web/dist/plugins/ui-settings-general.js",
     "web/dist/plugins/ui-permission.js",
     "web/dist/plugins/ui-input-trigger.js",
+)
+
+REQUIRED_RUNTIME_JS = (
+    "runtime-js/runner.cjs",
+    "runtime-js/computer-js.cjs",
+    "runtime-js/acorn.cjs",
+    "runtime-js/ACORN-LICENSE",
+    "runtime-js/browser-video.js",
+    "installer/native-install-upgrade.cjs",
 )
 
 REQUIRED_ALPHA4_BUNDLES = (
@@ -55,7 +66,7 @@ def validate() -> str:
         raise SystemExit(f"missing web distribution: {source}")
     missing = [
         relative
-        for relative in REQUIRED_RELIABILITY_BUNDLES + REQUIRED_ALPHA4_BUNDLES
+        for relative in REQUIRED_RELIABILITY_BUNDLES + REQUIRED_ALPHA4_BUNDLES + REQUIRED_RUNTIME_JS
         if not (ROOT / relative).is_file()
     ]
     if missing:
@@ -103,14 +114,12 @@ def validate() -> str:
 
 def bundle_files() -> list[tuple[str, pathlib.Path]]:
     files: list[tuple[str, pathlib.Path]] = []
-    source = WEB / "dist"
-    for path in sorted(source.rglob("*")):
-        if path.is_file():
-            files.append((path.relative_to(ROOT).as_posix(), path))
-    plugin_root = ROOT / "plugins"
-    for path in sorted(plugin_root.rglob("*")):
-        if path.is_file():
-            files.append((path.relative_to(ROOT).as_posix(), path))
+    for root in (WEB / "dist", ROOT / "plugins", ROOT / "runtime-js", ROOT / "installer"):
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob("*")):
+            if path.is_file() and not path.is_symlink():
+                files.append((path.relative_to(ROOT).as_posix(), path))
     return files
 
 

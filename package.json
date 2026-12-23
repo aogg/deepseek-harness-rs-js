@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "build:runtime-plugins": "npm run build:runtime-plugins --prefix web",
-    "test": "node tests/e2e/run-harness.mjs",
+    "test": "node tests/e2e/specs/dsh-rs/web/js-root-flow.spec.cjs",
     "bundle": "python3 tools/stage_js_bundle.py"
   }
 }

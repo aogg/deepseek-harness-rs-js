@@ -40,7 +40,11 @@ function loadPlaywright() {
 const { chromium } = loadPlaywright();
 
 const JS_REPO = path.resolve(__dirname, '../../../../..');
-const DSH_BIN = process.env.DSH_BIN || '/home/user/Doubao/chats/38461371115827970/target/debug/dsh';
+const DSH_BIN = process.env.DSH_BIN;
+if (!DSH_BIN) {
+  console.error('缺少环境变量 DSH_BIN：请指向 dsh 可执行文件（例如 <deepseek-harness-rs>/target/debug/dsh）');
+  process.exit(1);
+}
 const RUN_DIR = path.resolve(JS_REPO, '.claude/ai-auto/tests/run/tests/e2e/specs/dsh-rs/web');
 const SHOT_DIR = path.join(RUN_DIR, '关键截图');
 const RESULT_FILE = path.join(RUN_DIR, '结果-js-root-flow.md');

@@ -49,6 +49,8 @@ dsh-js-bundle-v<version>/
   manifest.json            # schemaVersion/name/version/hostRange/files{sha256}
   web/dist/...
   plugins/...
+  runtime-js/...           # runner.cjs / computer-js.cjs / acorn.cjs(+ACORN-LICENSE) / browser-video.js
+  installer/...            # native-install-upgrade.cjs
 ```
 
 - 流程：下载响应体 → 按 `--js-sha256` 校验 → 解压到 `$DSH_HOME/cache/js-bundles/<key>/` → 按包内 `manifest.json` 的 `files{sha256}` 二次校验 → 以解压目录作为 `JS_ROOT`。

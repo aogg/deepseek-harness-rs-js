@@ -8,7 +8,12 @@
 |---|---|
 | `web/` | Vite 前端工程：`src/`（runtime-plugins 源码）、`dist/`（预编译发布产物，必须随仓库维护）、`public/`、`lib/`、`stress-tests/` |
 | `plugins/` | 内置（bundled）插件包，对应 dsh-rs 的 `<JS_ROOT>/plugins/<name>/package.json + lib/client.js` |
+| `runtime-js/` | dsh-rs 的 4 个运行时内核（由 dsh-rs Host 在运行期按 `JS_ROOT/runtime-js/` 读取）：`runner.cjs`（code_runtime）、`computer-js.cjs` + `acorn.cjs`(+`ACORN-LICENSE`)（computer_use_js）、`browser-video.js`（视频帧脚本） |
+| `installer/` | 安装期升级迁移脚本 `native-install-upgrade.cjs`（dsh-rs 打包时从 `--js-dir`/`DSH_JS_DIR` 读取并注入期望哈希） |
 | `tests/harness/` | 原有 JS DOM / 契约 harness（从 dsh-rs `tools/tests` 迁入） |
+| `tests/compat-fixtures/` | 官方 npm 插件包的只读参考副本（兼容性比对输入数据） |
+| `tests/flutter/` | Flutter 桌面端启动握手测试的伪 dsh CLI fixture |
+| `archive/` | 只存档不运行：examples 示例插件、count-loc、旧 CDP spike、zsui 对比 demo |
 | `tests/e2e/` | 启动 dsh-rs 的端到端流程测试（Playwright 无头浏览器 + 截图） |
 | `tools/` | JS 资产构建 / 修补 / 打包脚本（`stage_js_bundle.py` 产出 bundle） |
 
@@ -24,6 +29,10 @@ JS_ROOT/
   web/dist/assets/*
   plugins/<pkg>/package.json
   plugins/<pkg>/lib/client.js
+  runtime-js/runner.cjs
+  runtime-js/computer-js.cjs
+  runtime-js/acorn.cjs
+  runtime-js/browser-video.js
 ```
 
 `--js-dir` 可以直接指向本仓库根目录（开发即运行布局），也可以指向 bundle 解压后的目录。

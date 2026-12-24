@@ -1,0 +1,143 @@
+# 安装指南（deepseek-harness-rs-js）
+
+[`deepseek-harness-rs-js`](https://github.com/aogg/deepseek-harness-rs-js) 是 `deepseek-harness-rs`（dsh-rs，Rust Host）的独立 JS 资产仓库：Web 前端、运行时插件、内置插件、JS 运行时内核与安装期迁移脚本都在这里维护。本仓库**不是独立可运行的程序**，必须由 dsh-rs Host 消费。
+
+> 主安装说明（各平台安装包/便携包、启动方式、数据目录、Linux 依赖、源码构建 dsh-rs、常见问题）在 rs 仓库：[`deepseek-harness-rs/docs/installation.md`](https://github.com/aogg/deepseek-harness-rs/blob/main/docs/installation.md)。本文只说明本仓库自身的获取、接入、构建与打包方式，以及相对 rs 仓库需要补充的差异。
+
+相关文档：[配置说明](configuration.md) · [命令行说明](cli.md) · [JS 来源参数](js-source.md) · [rs 仓库安装指南](https://github.com/aogg/deepseek-harness-rs/blob/main/docs/installation.md)
+
+## 1. 选择接入方式
+
+| 场景 | 是否需要本仓库 | 做法 |
+|---|---|---|
+| 使用官方 dsh-rs 安装包/便携包 | 不需要 | 发布包已把 `web/dist`、`plugins`、`runtime-js`、`installer` 放到包根目录，Host 默认使用可执行文件邻接目录 |
+| 本地开发 / 源码运行 dsh-rs | 需要 | 克隆本仓库，用 `--js-dir` 或 `DSH_JS_DIR` 指向仓库根目录（不压缩、不复制） |
+| 分发到其他机器（不随安装包） | 打包本仓库 | `npm run bundle` 产出 `dist/dsh-js-bundle-v<version>.tar.gz`，由 `--js-url` + `--js-sha256` 下发，或解压后用 `--js-dir` 指向 |
+
+## 2. 环境要求
+
+| 项目 | 要求 |
+|---|---|
+| 宿主 | `deepseek-harness-rs`（版本需满足 bundle 的 `hostRange`，当前为 `>=0.1.3-alpha.38`） |
+| 运行时 | Node.js 与 npm（构建前端、同步运行时插件、打包与运行测试均需要；dsh-rs 官方包自带代码模式用 Node，但**构建本仓库**需系统 Node） |
+| 测试（可选） | `npm ci` 安装的 Cypress 16；`npm test` 的 js-root-flow 规格还需可用的 Playwright 与 `DSH_BIN`（见[命令行说明](cli.md)） |
+| 获取 dsh-rs | 使用官方包，或按 rs 安装指南从源码构建 `dsh` /`deepseek-harness-rs` |
+
+## 3. 获取与本地接入
+
+```bash
+# 1) 克隆本仓库（目录位置任意，官方约定可放在 dsh-rs 同级）
+git clone https://github.com/aogg/deepseek-harness-rs-js.git
+cd deepseek-harness-rs-js
+
+# 2) 如已改动 web/src/runtime-plugins/*.js 或 src/runtime-plugin-manifest.json，重新同步到 web/dist/plugins 与 manifest
+npm run build:runtime-plugins
+
+# 3) 启动 dsh-rs 的 Web Host 并指向本仓库根目录（三种等价方式）
+/absolute/path/to/dsh web --port 58080 --js-dir /absolute/path/to/deepseek-harness-rs-js
+DSH_JS_DIR=/absolute/path/to/deepseek-harness-rs-js /absolute/path/to/dsh web --port 58080
+# 或在 $DSH_HOME/settings.json 中写 { "jsBundle": { "dir": "/absolute/path/to/deepseek-harness-rs-js" } }
+```
+
+`--js-dir` 指向的目录必须满足 `JS_ROOT` 布局（缺任何一个必需文件，Host 会在启动时直接报错并指出缺失项）：
+
+```text
+JS_ROOT/
+  web/dist/index.html
+  web/dist/plugins/manifest.json
+  web/dist/plugins/*.js
+  web/dist/assets/*
+  plugins/<pkg>/package.json
+  plugins/<pkg>/lib/client.js
+  runtime-js/runner.cjs
+  runtime-js/computer-js.cjs
+  runtime-js/acorn.cjs
+  runtime-js/browser-video.js
+```
+
+仓库默认已包含预编译的 `web/dist/`，克隆后无需先构建即可被 Host 加载；只有修改源码后才需要重新构建。
+
+## 4. 构建与打包
+
+```bash
+# 同步运行时插件（等价：npm run build:runtime-plugins --prefix web）
+npm run build:runtime-plugins
+
+# 产出可发布的 JS 归档包（格式 B，顶层带一层目录 dsh-js-bundle-v<version>/）
+npm run bundle
+```
+
+`npm run bundle` 等价于 `python3 tools/stage_js_bundle.py`，需要 Python 3（仅标准库）。输出：
+
+```text
+dist/dsh-js-bundle-v<version>.tar.gz
+dist/SHA256SUMS.txt
+```
+
+- 打包前 `tools/stage_js_bundle.py` 会校验：`web/dist/index.html` 存在；必需插件与运行时文件齐全（`connection.js`、`ui-settings-general.js`、`ui-permission.js`、`ui-input-trigger.js`、`ui-settings-models.js`、`ui-conversation.js`、`ui-theme.js`、`ui-trajectory.js`、`ui-model-selection.js`、`runtime-js/runner.cjs`、`runtime-js/computer-js.cjs`、`runtime-js/acorn.cjs`、`runtime-js/ACORN-LICENSE`、`runtime-js/browser-video.js`、`installer/native-install-upgrade.cjs`）；`web/dist/assets/optional-plugin-boot.js` 与源码一致；`manifest.json` 各条目的 `rev` 与对应 bundle 实际 sha256 前 16 位一致；不存在 `.tmp` / `.hermes-tmp*` 临时文件；`plugins/` 下每个插件都有 `package.json` 且不含符号链接。缺文件或校验失败会直接退出并给出原因；bundle 版本号取自 `web/package.json`。
+- bundle 布局：
+
+```text
+dsh-js-bundle-v<version>/
+  manifest.json            # schemaVersion=1, name, version, hostRange, files{相对路径: sha256}
+  web/dist/...
+  plugins/...
+  runtime-js/...
+  installer/...
+```
+
+- 归档条目使用固定 mtime/uid/gid 与排序，同一输入可复现同一 sha256；脚本最后向标准输出打印 JSON 摘要（`bundle`、`topLevel`、`files`、`sha256`、`bytes`）。
+
+远端下发示例（在 dsh-rs 侧）：
+
+```bash
+dsh web --port 58080 \
+  --js-url https://example.com/dsh-js-bundle-v0.1.3-alpha.38.tar.gz \
+  --js-sha256 "$(awk '{print $1}' dist/SHA256SUMS.txt)"
+```
+
+也可以直接把 `dist/dsh-js-bundle-v<version>.tar.gz` 交给 rs 仓库的 `python tools/package_release.py --js-bundle <tar.gz>` 组装官方发行包（见 rs 安装指南第 5.4 节）。
+
+## 5. 前端与插件工程
+
+| 路径 | 说明 |
+|---|---|
+| `web/` | Vite 前端工程（`vite.config.ts`）。`npm run build --prefix web`（`vite build`）、`npm run dev --prefix web`（`vite`）、`npm run watch --prefix web`（`vite build --watch`）；`web/dist/` 为预编译发布产物，必须随仓库维护 |
+| `web/src/runtime-plugins/*.js` | 运行时插件源码；`npm run build:runtime-plugins` 把它们复制进 `web/dist/plugins`，合并 `src/runtime-plugin-manifest.json`，并按文件 sha256 重算 `manifest.rev`/`entry.rev` |
+| `plugins/<name>/` | 内置（bundled）插件包：`package.json` + `lib/client.js`，对应 Host 的 `<JS_ROOT>/plugins/<pkg>/` |
+| `runtime-js/` | 4 个运行时内核脚本（`runner.cjs`、`computer-js.cjs` + `acorn.cjs`、`browser-video.js`） |
+| `installer/native-install-upgrade.cjs` | 安装期升级迁移脚本，由 rs 发布脚本注入期望哈希后打进 Windows 包 |
+| `tests/` | JS DOM/契约 harness（`harness/`）、官方 npm 包参考副本（`compat-fixtures/`）、Flutter 握手 fixture（`flutter/`）、端到端测试（`e2e/`） |
+| `archive/` | 只存档不运行：examples 示例插件、count-loc、旧 CDP spike、zsui 对比 demo |
+| `tools/stage_js_bundle.py` | bundle 打包脚本 |
+
+## 6. 测试
+
+```bash
+# 前端/宿主加载端到端（Playwright 无头浏览器）
+DSH_BIN=/absolute/path/to/dsh npm test
+
+# Cypress 设置面板套件（由外部启动器拉起真实 dsh web 再调用 Cypress）
+DSH_BIN=/absolute/path/to/dsh \
+  node tests/e2e/cypress/launch-dsh.cjs --browser electron --config retries=0 \
+  --spec "tests/e2e/cypress/e2e/dsh-rs/web/settings-panel.cy.js"
+```
+
+细节与可用环境变量（`DSH_BIN`、`DSH_JS_REPO`、`DSH_RS_REPO`）见[命令行说明](cli.md)。
+
+## 7. 插件与迁移约定
+
+- 不改 `@deepseek-ai/*` 包名、插件 id、`package.json` 的 `dsh` 字段与 `cordis` 配置格式，官方插件零改迁移。
+- dsh-rs 仍把 `JS_ROOT/plugins/<pkg>` 物化到 `$DSH_HOME/profiles/<profile>/node_modules/<pkg>`，官方插件安装与启用链路不变。
+- 第三方插件安装方式见 rs 仓库[安装指南 · 安装第三方插件](https://github.com/aogg/deepseek-harness-rs/blob/main/docs/installation.md#6-安装第三方插件)：只支持纯 Web 插件，来源固定到完整 40 位 commit SHA。
+
+## 8. 常见问题
+
+| 现象 | 处理 |
+|---|---|
+| Host 报 `JS 目录不可用 … 缺少 web/dist/index.html` | `--js-dir` / `DSH_JS_DIR` 指错了目录；应指向本仓库根目录或 bundle 解压后的目录（不是 `web/` 子目录） |
+| Host 报 `缺少 runtime-js/runner.cjs` 等 | 使用了旧版 JS 目录；更新到包含 `runtime-js/` 的本仓库版本 |
+| Host 报 `JS bundle 文件摘要不匹配` | 解压/传输损坏，或 `manifest.json` 与文件不一致；重新打包或重新下载并校验 `--js-sha256` |
+| `npm run bundle` 报缺少文件 | 按提示补齐 `web/dist`、`plugins`、`runtime-js`、`installer` 中的必需文件后重试 |
+| `--js-url` 被拒绝 | 只允许 `https://`，`http://127.0.0.1` / `http://localhost` 仅用于本地测试 |
+| 修改了运行时插件但界面没变化 | 执行 `npm run build:runtime-plugins` 后重启 `dsh web`（必要时清理浏览器缓存） |

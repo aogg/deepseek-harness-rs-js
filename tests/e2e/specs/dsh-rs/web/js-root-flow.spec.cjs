@@ -265,7 +265,7 @@ async function runScenario(results, id, name, fn) {
 
 async function main() {
   assert.ok(fs.existsSync(DSH_BIN), `dsh 二进制不存在: ${DSH_BIN}`);
-  assert.ok(fs.existsSync(path.join(JS_REPO, 'web/dist/index.html')), 'JS 仓库缺少 web/dist/index.html');
+  assert.ok(fs.existsSync(path.join(JS_REPO, 'dist/web/index.html')), 'JS 仓库缺少 dist/web/index.html');
   const browser = await chromium.launch({
     headless: true,
     executablePath: findChromium(),
@@ -358,7 +358,7 @@ async function main() {
 
     // Scenario 4: --js-url + --js-sha256 加载格式 B tar.gz
     await runScenario(results, 'S4', '--js-url 网络地址 + sha256 加载格式 B 压缩包', async () => {
-      const distDir = path.join(JS_REPO, 'dist');
+      const distDir = path.join(JS_REPO, 'dist', 'bundle');
       const bundles = fs.readdirSync(distDir).filter((name) => /^dsh-js-bundle-.*\.tar\.gz$/.test(name));
       assert.ok(bundles.length > 0, `dist 目录应存在格式 B bundle: ${distDir}`);
       const bundleName = bundles.sort().at(-1);
@@ -394,7 +394,7 @@ async function main() {
         const cacheEntries = fs.readdirSync(cacheRoot);
         assert.ok(cacheEntries.length > 0, 'js-bundles 缓存目录不应为空');
         const extractedRoot = path.join(cacheRoot, cacheEntries[0]);
-        assert.ok(fs.existsSync(path.join(extractedRoot, 'web/dist/index.html')), '解压后应包含 web/dist/index.html（顶层目录已剥离）');
+        assert.ok(fs.existsSync(path.join(extractedRoot, 'dist/web/index.html')), '解压后应包含 dist/web/index.html（顶层目录已剥离）');
         assert.ok(fs.existsSync(path.join(extractedRoot, 'plugins', 'dsh-better-sidebar', 'package.json')), '解压后应包含 plugins/');
 
         // When：浏览器访问由网络地址 bundle 启动的首页

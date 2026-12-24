@@ -3,7 +3,7 @@ for(const [file,marker] of [
   ['ui-conversation.js','//#region lib/types/client/conversation-nodes/assistant.js'],
   ['ui-trajectory.js','//#region lib/types/client/trajectory-assistant-definition.js']
 ]){
-const source=fs.readFileSync(path.join(__dirname,'../../web/dist/plugins',file),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../../dist/web/plugins',file),'utf8');
 const start=source.indexOf(marker),end=source.indexOf('//#endregion',start);
 assert.ok(start>=0&&end>start);
 const context=vm.createContext({_deepseek_ai_dsh_client_runtime_client:{isTokenDelta:chunk=>chunk.type.endsWith('-delta')}});

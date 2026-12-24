@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'../..');
 const fixture=JSON.parse(fs.readFileSync(path.join(root,'test-fixtures/reliability/session-replay.json'),'utf8'));
-const runtime=fs.readFileSync(path.join(root,'web/dist/plugins/client-runtime.js'),'utf8');
-const conversation=fs.readFileSync(path.join(root,'web/dist/plugins/ui-conversation.js'),'utf8');
+const runtime=fs.readFileSync(path.join(root,'dist/web/plugins/client-runtime.js'),'utf8');
+const conversation=fs.readFileSync(path.join(root,'dist/web/plugins/ui-conversation.js'),'utf8');
 const end=runtime.indexOf('\n\t\t//#endregion',runtime.indexOf('\n\t\tvar SessionManager = class'));
 const ctx={console,setTimeout,clearTimeout,queueMicrotask,transportError:error=>({ok:false,error})};
 vm.createContext(ctx);

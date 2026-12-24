@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 let plugin;
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../web/dist/plugins/ui-workbench.js"), "utf8"), {
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../dist/web/plugins/ui-workbench.js"), "utf8"), {
   window: { __ModuleLoader__: { load(definition) { plugin = definition.factory(() => ({})); } } }
 });
 assert.equal(plugin.nodeStatusText(undefined), "尚未检测");

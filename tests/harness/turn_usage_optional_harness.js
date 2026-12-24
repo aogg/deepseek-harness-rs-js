@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const bundlePath = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, "../../web/dist/plugins/ui-conversation.js");
+const bundlePath = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, "../../dist/web/plugins/ui-conversation.js");
 const source = fs.readFileSync(bundlePath, "utf8");
 function functionSource(name, text = source) {
 const start = text.indexOf(`\t\tfunction ${name}(`);

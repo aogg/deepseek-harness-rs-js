@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const plugins=path.resolve(__dirname,'../../web/dist/plugins');
+const plugins=path.resolve(__dirname,'../../dist/web/plugins');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));

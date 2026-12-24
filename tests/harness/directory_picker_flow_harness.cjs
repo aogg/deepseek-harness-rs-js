@@ -12,7 +12,7 @@ const primitives = new Proxy({
 }, { get: (target, name) => target[name] || (() => null) });
 const registrations = [], selected = [], created = [];
 let behavior = async () => 'E:\\工程\\项目', picks = 0, plugin;
-const runtimeSource = fs.readFileSync(path.join(__dirname, '../../web/dist/plugins/client-runtime.js'), 'utf8');
+const runtimeSource = fs.readFileSync(path.join(__dirname, '../../dist/web/plugins/client-runtime.js'), 'utf8');
 const methodStart = runtimeSource.indexOf('async pickDirectory() {');
 const methodEnd = runtimeSource.indexOf('\n\t\t\t}', methodStart) + '\n\t\t\t}'.length;
 const service = vm.runInNewContext('({' + runtimeSource.slice(methodStart, methodEnd) + '})');
@@ -26,7 +26,7 @@ service.createDirectory = async () => {};
 const context = { window: { setTimeout, clearTimeout, __ModuleLoader__: { load: definition => {
   plugin = definition.factory(name => name === 'react' ? React : name === 'react/jsx-runtime' ? jsx : name.includes('primitives') ? primitives : { DirectoryBrowseError: class extends Error {} });
 } } }, document, localStorage: window.localStorage, AbortController, setTimeout, clearTimeout, Node: window.Node, console };
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../web/dist/plugins/directory-picker-browse.js'), 'utf8'), context);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../dist/web/plugins/directory-picker-browse.js'), 'utf8'), context);
 const ctx = {
   effect: callback => callback(),
   locale: { register: () => () => {}, bind: () => key => key },
@@ -40,7 +40,7 @@ const ctx = {
 plugin.apply(ctx);
 assert.equal(registrations.length, 3, 'workspace, sidebar and settings share the same picker adapter');
 const registration = registrations[0], injected = registration.slot.inject();
-const workspaceSource = fs.readFileSync(path.join(__dirname, '../../web/dist/plugins/ui-workspace.js'), 'utf8');
+const workspaceSource = fs.readFileSync(path.join(__dirname, '../../dist/web/plugins/ui-workspace.js'), 'utf8');
 const start = workspaceSource.indexOf('const ADD_WORKSPACE ='), end = workspaceSource.indexOf('function WorkspacePicker(', start);
 const ownerContext = { AbortController, react: React, react_jsx_runtime: jsx, _deepseek_ai_dsh_client_ui_primitives: primitives, WorkspacePicker_module_css_default: {},
   fetch: async (_url, options) => { assert.equal(typeof JSON.parse(options.body).path, 'string'); return { ok: true, json: async () => ({}) }; } };

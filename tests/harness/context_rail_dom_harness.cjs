@@ -8,7 +8,7 @@ const Client = require(path.join(modules, 'react-dom/client'));
 window.matchMedia = () => ({ matches: true });
 const observers = [];
 class ResizeObserver { constructor(fn) { this.fn = fn; observers.push(this); } observe() {} disconnect() { this.dead = true; } }
-const runtimeSource=fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/client-runtime.js'),'utf8');
+const runtimeSource=fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/client-runtime.js'),'utf8');
 const referenceRuntime={TextEncoder,TextDecoder,Uint8Array,atob,btoa};
 const referenceStart=runtimeSource.indexOf('function sessionReferenceParts('),referenceEnd=runtimeSource.indexOf('//#endregion',referenceStart);
 vm.runInNewContext(runtimeSource.slice(referenceStart,referenceEnd),referenceRuntime);
@@ -75,7 +75,7 @@ function assertBodyBounds() { const rail=document.querySelector('._6bmela_layer'
   await act(()=>document.querySelector('._6bmela_tick').focus());
   assert.ok(document.querySelector('[role=tooltip]').textContent.includes('@验收 · 引用源'));
   assert.ok(!document.querySelector('[role=tooltip]').textContent.includes(uri),'rail preview hides canonical opaque URI');
-  const conversation=fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-conversation.js'),'utf8');
+  const conversation=fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-conversation.js'),'utf8');
   const messageContext={react:React,react_jsx_runtime:require(path.join(modules,'react/jsx-runtime')),_deepseek_ai_dsh_client_runtime_client:referenceRuntime,
     _deepseek_ai_dsh_client_ui_primitives:{MessageText:({text})=>React.createElement('span',null,text)},
     _deepseek_ai_dsh_client_ui_attachment:{ImageGallery:()=>null},MessageItem_module_css_default:{refChip:'native-reference-chip'},MessageIconActions:()=>null,messageImageLabels:()=>({})};

@@ -17,7 +17,9 @@
 
 | 路径 | 内容 |
 |---|---|
-| `web/` | Vite 前端工程：`src/`（runtime-plugins 源码）、`dist/`（构建产物，不入库，本地生成）、`public/`、`lib/`、`stress-tests/` |
+| `web/` | Vite 前端工程：`src/`（入口与 runtime-plugins 源码）、`scripts/`（`build.mjs` 完整构建、`build-runtime-plugins.mjs`）、`public/`、`lib/`、`stress-tests/`；编译产物统一写到仓库根 `dist/web/`（不入库） |
+| `vendor/deepseek-harness/` | 官方 deepseek-harness 前端依赖包源码快照（来源与清单见 `SNAPSHOT.md`）：8 个客户端包（`packages/client/*`）+ 内核包（`vendor/*`）+ 预编译基线插件（`prebuilt/plugins/`）。`web/vite.config.ts` 的别名全部指向这里，构建不再依赖仓库外的官方检出 |
+| `dist/` | 所有编译产物，每个一个目录（不入库）：`dist/web/`（前端成品：`index.html`、`assets/`、`plugins/`）、`dist/bundle/`（`dsh-js-bundle-v<version>.tar.gz` 与 `SHA256SUMS.txt`） |
 | `plugins/` | 内置（bundled）插件包，对应 dsh-rs 的 `<JS_ROOT>/plugins/<name>/package.json + lib/client.js` |
 | `runtime-js/` | dsh-rs 的运行时内核（Host 在运行期按 `JS_ROOT/runtime-js/` 读取）：`runner.cjs`（code_runtime）、`computer-js.cjs` + `acorn.cjs`(+`ACORN-LICENSE`)（computer_use_js）、`browser-video.js`（视频帧脚本） |
 | `installer/` | 安装期升级迁移脚本 `native-install-upgrade.cjs`（dsh-rs 打包时从 `--js-dir`/`DSH_JS_DIR` 读取并注入期望哈希） |
@@ -26,14 +28,14 @@
 | `tests/flutter/` | Flutter 桌面端启动握手测试的伪 dsh CLI fixture |
 | `tests/e2e/` | 启动 dsh-rs 的端到端流程测试（Playwright 无头浏览器 + Cypress 设置面板套件） |
 | `archive/` | 只存档不运行：examples 示例插件、count-loc、旧 CDP spike、zsui 对比 demo |
-| `tools/` | JS 资产构建 / 修补 / 打包脚本（`stage_js_bundle.py` 产出 bundle） |
+| `tools/` | JS 资产构建 / 修补 / 打包脚本：`patch_optional_plugin_boot.py`（壳 bundle 的可选插件启动补丁，`npm run build` 最后一步自动执行）、`stage_js_bundle.py`（产出 bundle）、`build_sidebar_assets.py` |
 
 ## 快速接入
 
-dsh-rs 使用官方安装包时已内置本仓库产物，无需单独安装。源码联调：克隆本仓库 → 准备 `web/dist/`（构建产物不入库，见[安装指南](docs/installation.md)）→（可选）`npm run build:runtime-plugins` → 用 `--js-dir` 指向本仓库根目录启动 `dsh web`。三种配置方式与优先级（命令行 > 环境变量 > `settings.json` 的 `jsBundle` > 可执行文件邻接目录）见[安装指南](docs/installation.md)与[配置说明](docs/configuration.md)；可发布归档 `npm run bundle` 产出 `dist/dsh-js-bundle-v<version>.tar.gz`。
+dsh-rs 使用官方安装包时已内置本仓库产物，无需单独安装。源码联调：克隆本仓库 → `npm install` → `npm run build`（用仓库内 `vendor/deepseek-harness/` 的官方包源码编译前端并同步运行时插件，产出 `dist/web/`；构建产物不入库，见[安装指南](docs/installation.md)）→ 用 `--js-dir` 指向本仓库根目录启动 `dsh web`。三种配置方式与优先级（命令行 > 环境变量 > `settings.json` 的 `jsBundle` > 可执行文件邻接目录）见[安装指南](docs/installation.md)与[配置说明](docs/configuration.md)；可发布归档 `npm run bundle` 产出 `dist/bundle/dsh-js-bundle-v<version>.tar.gz`。
 
 ## 插件迁移承诺
 
 - 不改 `@deepseek-ai/*` 包名、插件 id、`package.json` 的 `dsh` 字段与 `cordis` 配置格式。
 - dsh-rs 自带的物化逻辑仍把 `JS_ROOT/plugins/<pkg>` 复制到 `$DSH_HOME/profiles/<profile>/node_modules/<pkg>`，官方插件安装与启用链路不变。
-- `web/src/runtime-plugins/*.js` 覆盖构建后通过 `npm run build:runtime-plugins` 同步进 `web/dist/plugins` 与 manifest rev。
+- `web/src/runtime-plugins/*.js` 覆盖构建后通过 `npm run build:runtime-plugins` 同步进 `dist/web/plugins` 与 manifest rev（`npm run build` 已包含这一步）。

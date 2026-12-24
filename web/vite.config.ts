@@ -92,6 +92,10 @@ function npmPackageOf(id: string): string | undefined {
 export default defineConfig({
   plugins: [rejectStandaloneServe(), react()],
   build: {
+    // 所有编译产物统一落到 rs-js/dist/ 下：dist/web 即前端成品（index.html、assets/、plugins/）。
+    // outDir 在 web 根目录之外，需显式 emptyOutDir 才会在每次构建前清空。
+    outDir: '../dist/web',
+    emptyOutDir: true,
     sourcemap: true,
     rollupOptions: {
       output: {
@@ -127,25 +131,35 @@ export default defineConfig({
     },
   },
   resolve: {
+    // 官方包源码来自仓库内的 vendor/deepseek-harness/（上游 deepseek-harness 快照，
+    // 见该目录 SNAPSHOT.md），不再依赖仓库外的 ../../packages。
     // Workspace packages resolve to SOURCE: package.json exports point at lib
     // for Node/type consumers, but the browser bundle must compile src directly
     // so CSS rides vite's pipeline instead of the CSS-externalized lib bundle.
     // Only the shell's normal package entry is aliased — plugin packages are
     // NEVER bundled here (shell self-sufficiency — see
-    // packages/client/web/README.md); they arrive as runtime
-    // bundles through the client module system. Order matters — subpath
+    // vendor/deepseek-harness/packages/client/web/README.md); they arrive as
+    // runtime bundles through the client module system. Order matters — subpath
     // aliases must win over bare-name prefixes.
     alias: [
       // Browserization of the vendored cordis Loader: its only node-only
       // import; the two process probes are mapped by `define` below.
       { find: /^node:module$/, replacement: src('./src/node-module-stub.ts') },
-      { find: /^@deepseek-ai\/dsh-client-web$/, replacement: src('../../packages/client/web/src/boot.tsx') },
-      { find: /^@deepseek-ai\/dsh-client-web-react$/, replacement: src('../../packages/client/web-react/src/index.ts') },
-      { find: /^@deepseek-ai\/dsh-client-ui-slots$/, replacement: src('../../packages/client/ui-slots/src/index.ts') },
-      { find: /^@deepseek-ai\/dsh-client-ui-primitives$/, replacement: src('../../packages/client/ui-primitives/src/index.ts') },
-      { find: /^@deepseek-ai\/dsh-client-ui-attachment$/, replacement: src('../../packages/client/ui-attachment/src/index.ts') },
-      { find: /^@deepseek-ai\/dsh-client-schema-form$/, replacement: src('../../packages/client/schema-form/src/index.ts') },
-      { find: /^@deepseek-ai\/dsh-client-modules\/client$/, replacement: src('../../packages/client/modules/src/client/index.ts') },
+      // 内核层：cordis / loader / cosmokit / schemastery（壳与插槽源码直接 import）。
+      { find: /^@deepseek-ai\/cordis$/, replacement: src('../vendor/deepseek-harness/vendor/cordis/src/index.ts') },
+      { find: /^@deepseek-ai\/cordis-plugin-loader$/, replacement: src('../vendor/deepseek-harness/vendor/loader/src/index.ts') },
+      { find: /^@deepseek-ai\/cosmokit$/, replacement: src('../vendor/deepseek-harness/vendor/cosmokit/src/index.ts') },
+      { find: /^@deepseek-ai\/schemastery$/, replacement: src('../vendor/deepseek-harness/vendor/schemastery/src/index.ts') },
+      // 主题包只被 web/src/base.css 以 `@import '.../styles/*.css'` 引用。
+      { find: /^@deepseek-ai\/dsh-client-ui-theme\/styles\/(.+)$/, replacement: src('../vendor/deepseek-harness/packages/client/ui-theme/src/styles/$1') },
+      // 客户端包（壳、渲染层、插槽、组件库、附件、表单、模块系统）。
+      { find: /^@deepseek-ai\/dsh-client-web$/, replacement: src('../vendor/deepseek-harness/packages/client/web/src/boot.tsx') },
+      { find: /^@deepseek-ai\/dsh-client-web-react$/, replacement: src('../vendor/deepseek-harness/packages/client/web-react/src/index.ts') },
+      { find: /^@deepseek-ai\/dsh-client-ui-slots$/, replacement: src('../vendor/deepseek-harness/packages/client/ui-slots/src/index.ts') },
+      { find: /^@deepseek-ai\/dsh-client-ui-primitives$/, replacement: src('../vendor/deepseek-harness/packages/client/ui-primitives/src/index.ts') },
+      { find: /^@deepseek-ai\/dsh-client-ui-attachment$/, replacement: src('../vendor/deepseek-harness/packages/client/ui-attachment/src/index.ts') },
+      { find: /^@deepseek-ai\/dsh-client-schema-form$/, replacement: src('../vendor/deepseek-harness/packages/client/schema-form/src/index.ts') },
+      { find: /^@deepseek-ai\/dsh-client-modules\/client$/, replacement: src('../vendor/deepseek-harness/packages/client/modules/src/client/index.ts') },
     ],
   },
   define: {

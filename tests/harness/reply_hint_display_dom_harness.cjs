@@ -5,7 +5,7 @@ const { JSDOM } = require(path.join(modules, 'jsdom'));
 const dom = new JSDOM('<!doctype html><main id="root"></main>', { url: 'http://fixture.invalid', pretendToBeVisual: true });
 Object.assign(global, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
 const React = require(path.join(modules, 'react')), jsx = require(path.join(modules, 'react/jsx-runtime')), Client = require(path.join(modules, 'react-dom/client'));
-const plugins = path.resolve(__dirname, '../../web/dist/plugins'), assets = path.resolve(__dirname, '../../web/dist/assets');
+const plugins = path.resolve(__dirname, '../../dist/web/plugins'), assets = path.resolve(__dirname, '../../dist/web/assets');
 const temporary = fs.mkdtempSync(path.join(process.env.DSH_TEST_TEMP_DIR || os.tmpdir(), 'dsh-hint-display-'));
 const file = path.join(temporary, 'settings.json');
 fs.writeFileSync(file, JSON.stringify({ revision: 7, value: { busyEnter: 'steer' } }));

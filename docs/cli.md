@@ -10,8 +10,9 @@
 
 | 命令 | 等价/实现 | 说明 |
 |---|---|---|
-| `npm run build:runtime-plugins` | `npm run build:runtime-plugins --prefix web`（脚本内联在 `web/package.json`） | 把 `web/src/runtime-plugins/*.js` 复制到 `web/dist/plugins/`，合并 `web/src/runtime-plugin-manifest.json` 的条目与依赖注入，把 `manifest.rev` 设为 `rust-v<web/package.json version>`，按文件 sha256 前 16 位重算每个 `entry.rev`。修改运行时插件后必须执行，再重启 `dsh web` |
-| `npm run bundle` | `python3 tools/stage_js_bundle.py` | 校验必需文件后产出 `dist/dsh-js-bundle-v<version>.tar.gz` 与 `dist/SHA256SUMS.txt`，并在标准输出打印 JSON 摘要 `{ bundle, topLevel, files, sha256, bytes }` |
+| `npm run build` | `npm run build --workspace web` → `node web/scripts/build.mjs` | 完整前端构建：`vite build` 用 `vendor/deepseek-harness/` 的官方包源码编译壳 → `dist/web/`；铺 `prebuilt/plugins` 基线插件；叠加 `web/src/runtime-plugins` 覆盖并重算 manifest；打可选插件启动补丁 |
+| `npm run build:runtime-plugins` | `npm run build:runtime-plugins --workspace web` → `node web/scripts/build-runtime-plugins.mjs` | 把 `web/src/runtime-plugins/*.js` 复制到 `dist/web/plugins/`，合并 `web/src/runtime-plugin-manifest.json` 的条目与依赖注入，把 `manifest.rev` 设为 `rust-v<web/package.json version>`，按文件 sha256 前 16 位重算每个 `entry.rev`。修改运行时插件后必须执行，再重启 `dsh web` |
+| `npm run bundle` | `python3 tools/stage_js_bundle.py` | 校验必需文件后产出 `dist/bundle/dsh-js-bundle-v<version>.tar.gz` 与 `dist/bundle/SHA256SUMS.txt`，并在标准输出打印 JSON 摘要 `{ bundle, topLevel, files, sha256, bytes }` |
 | `npm test` | `node tests/e2e/specs/dsh-rs/web/js-root-flow.spec.cjs` | 用 Playwright 启动真实 `dsh web` 验证 JS 来源加载：`--js-dir`、`DSH_JS_DIR`、`settings.json jsBundle.dir`、`--js-url + --js-sha256` |
 
 `npm test` 需要先设置 `DSH_BIN`（`dsh` 或 `deepseek-harness-rs` 可执行文件绝对路径）；缺少时会明确报错。Playwright 模块从本地 `node_modules` 或 `NODE_PATH` / 环境预装路径查找。
@@ -20,10 +21,10 @@
 
 | 命令 | 说明 |
 |---|---|
-| `npm run build --prefix web` | `vite build`，生成 `web/dist/`（构建产物不入库，需在带 workspace 依赖的环境执行） |
+| `npm run build --prefix web` | 完整构建 `dist/web/`（`node scripts/build.mjs`：vite build + 预编译插件 + runtime-plugins 覆盖 + 可选插件补丁） |
 | `npm run dev --prefix web` | `vite` 开发服务器 |
 | `npm run watch --prefix web` | `vite build --watch` |
-| `npm run build:runtime-plugins --prefix web` | 同步运行时插件并重算 `web/dist/plugins/manifest.json`（根目录同名脚本即为其转发） |
+| `npm run build:runtime-plugins --prefix web` | 同步运行时插件并重算 `dist/web/plugins/manifest.json`（根目录同名脚本即为其转发） |
 
 ### Cypress 设置面板套件
 

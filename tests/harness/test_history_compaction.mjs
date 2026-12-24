@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-const bundle = fs.readFileSync(new URL("../../web/dist/plugins/client-runtime.js", import.meta.url), "utf8");
+const bundle = fs.readFileSync(new URL("../../dist/web/plugins/client-runtime.js", import.meta.url), "utf8");
 const start = bundle.indexOf("\t\tfunction eventEndSeq(");
 const end = bundle.indexOf("\t\tvar Session = class", start);
 assert.notEqual(start, -1, "event range helpers are missing");

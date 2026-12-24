@@ -3,7 +3,7 @@ const modules=process.argv[2]||process.env.DSH_REACT_TEST_MODULES;
 const {JSDOM}=require(path.join(modules,'jsdom'));const dom=new JSDOM('<main></main>',{url:'http://localhost/'});
 Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
 const React=require(path.join(modules,'react')),Client=require(path.join(modules,'react-dom/client'));
-const source=fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-conversation.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-conversation.js'),'utf8');
 const start=source.indexOf('function isImageTool('),end=source.indexOf('/** Subscribe and dispatch',start);assert.ok(start>=0&&end>start);
 const observers=[];class Observer{constructor(fn){this.fn=fn;this.dead=false;observers.push(this)}observe(){}disconnect(){this.dead=true}}
 const submitted=[];let reject=true,followed=0,live=0;

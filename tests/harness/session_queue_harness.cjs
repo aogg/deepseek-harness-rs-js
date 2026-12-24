@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const source = fs.readFileSync(process.env.DSH_RUNTIME_PLUGINS_DIR ? path.join(process.env.DSH_RUNTIME_PLUGINS_DIR, 'client-runtime.js') : path.join(__dirname, '../../web/dist/plugins/client-runtime.js'), 'utf8');
+const source = fs.readFileSync(process.env.DSH_RUNTIME_PLUGINS_DIR ? path.join(process.env.DSH_RUNTIME_PLUGINS_DIR, 'client-runtime.js') : path.join(__dirname, '../../dist/web/plugins/client-runtime.js'), 'utf8');
 const start = source.indexOf('function sessionReferenceParts('), end = source.indexOf('\n\t\tvar SessionManager = class', start);
 const context = { console, resolvedClientTimeZone: () => 'Asia/Shanghai', transportError: error => ({ ok: false, error: { code: 'transport-error', message: error.message } }) };
 const trackerStart=source.indexOf('const activePromptRequests ='),trackerEnd=source.indexOf('function resolvedClientTimeZone(',trackerStart);

@@ -1,13 +1,13 @@
 """Build the deterministic dsh JS bundle (format B: one top-level directory).
 
 Output:
-  dist/dsh-js-bundle-v<version>.tar.gz
-  dist/SHA256SUMS.txt
+  dist/bundle/dsh-js-bundle-v<version>.tar.gz
+  dist/bundle/SHA256SUMS.txt
 
 Bundle layout:
   dsh-js-bundle-v<version>/
     manifest.json        # schemaVersion/name/version/hostRange/files{sha256}
-    web/dist/**
+    dist/web/**          # 前端成品（vite build + 预编译基线插件 + runtime-plugins 覆盖）
     plugins/**
     runtime-js/**        # runner.cjs / computer-js.cjs / acorn.cjs(+LICENSE) / browser-video.js
     installer/**         # native-install-upgrade.cjs
@@ -23,14 +23,15 @@ import tarfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
-DIST = ROOT / "dist"
+DIST_WEB = ROOT / "dist" / "web"
+DIST = ROOT / "dist" / "bundle"
 HOST_RANGE = ">=0.1.3-alpha.38"
 
 REQUIRED_RELIABILITY_BUNDLES = (
-    "web/dist/plugins/connection.js",
-    "web/dist/plugins/ui-settings-general.js",
-    "web/dist/plugins/ui-permission.js",
-    "web/dist/plugins/ui-input-trigger.js",
+    "dist/web/plugins/connection.js",
+    "dist/web/plugins/ui-settings-general.js",
+    "dist/web/plugins/ui-permission.js",
+    "dist/web/plugins/ui-input-trigger.js",
 )
 
 REQUIRED_RUNTIME_JS = (
@@ -43,11 +44,11 @@ REQUIRED_RUNTIME_JS = (
 )
 
 REQUIRED_ALPHA4_BUNDLES = (
-    "web/dist/plugins/ui-settings-models.js",
-    "web/dist/plugins/ui-conversation.js",
-    "web/dist/plugins/ui-theme.js",
-    "web/dist/plugins/ui-trajectory.js",
-    "web/dist/plugins/ui-model-selection.js",
+    "dist/web/plugins/ui-settings-models.js",
+    "dist/web/plugins/ui-conversation.js",
+    "dist/web/plugins/ui-theme.js",
+    "dist/web/plugins/ui-trajectory.js",
+    "dist/web/plugins/ui-model-selection.js",
 )
 
 
@@ -61,7 +62,7 @@ def sha256_file(path: pathlib.Path) -> str:
 
 def validate() -> str:
     version = json.loads((WEB / "package.json").read_text(encoding="utf-8"))["version"]
-    source = WEB / "dist"
+    source = DIST_WEB
     if not (source / "index.html").is_file():
         raise SystemExit(f"missing web distribution: {source}")
     missing = [
@@ -114,7 +115,7 @@ def validate() -> str:
 
 def bundle_files() -> list[tuple[str, pathlib.Path]]:
     files: list[tuple[str, pathlib.Path]] = []
-    for root in (WEB / "dist", ROOT / "plugins", ROOT / "runtime-js", ROOT / "installer"):
+    for root in (DIST_WEB, ROOT / "plugins", ROOT / "runtime-js", ROOT / "installer"):
         if not root.is_dir():
             continue
         for path in sorted(root.rglob("*")):

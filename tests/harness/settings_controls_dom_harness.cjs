@@ -1,7 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
 const modules = path.resolve(process.argv[2]);
-const sourceRoot = process.argv[3] ? path.resolve(process.argv[3]) : path.resolve(__dirname, "../../web/dist/plugins");
+const sourceRoot = process.argv[3] ? path.resolve(process.argv[3]) : path.resolve(__dirname, "../../dist/web/plugins");
 const { JSDOM } = require(path.join(modules, "jsdom"));
 const dom = new JSDOM("<!doctype html><html><head></head><body><main></main></body></html>", { url: "http://localhost/" });
 Object.assign(global, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });

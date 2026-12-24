@@ -2,7 +2,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 let pluginExports;
 const rows = [{id:'provider',url:'/plugins/external/provider.js',manageable:true},{id:'dependent',url:'/plugins/external/dependent.js',manageable:true,inject:['provider']}];
 const window = {location:{href:'http://localhost:1/',origin:'http://localhost:1'},__DSH_BOOT__:{availableEntries:rows},__ModuleLoader__:{load:definition=>{pluginExports=definition.factory(()=>({}));}}};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-settings-plugin-inventory.js'),'utf8'),{window,URL,AbortController,setTimeout,clearTimeout});
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-settings-plugin-inventory.js'),'utf8'),{window,URL,AbortController,setTimeout,clearTimeout});
 let failPersist = false, failStart = false;
 const changes=[], entries = new Map();
 const create = name => {
@@ -42,7 +42,7 @@ const operationRequest=async input=>{
  assert.ok(pluginExports.inject.includes('modules'),'cold-start bundle loading declares its module service dependency');
  let deliverables,tail;
  const generation={getSnapshot:()=>({host:{canOpenPath:true}}),subscribe:()=>()=>{}};
- vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-deliverables.js'),'utf8'),{window:{__ModuleLoader__:{load:def=>{deliverables=def.factory(()=>({}))}}}});
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-deliverables.js'),'utf8'),{window:{__ModuleLoader__:{load:def=>{deliverables=def.factory(()=>({}))}}}});
  deliverables.apply({get:()=>({isLoopback:true,generation}),conversationEvents:{register:()=>{}},effect:fn=>fn(),locale:{register:()=>{},bind:()=>()=>''},slots:{inject:(_,fn)=>fn(),register:entry=>{tail=entry}},provide:()=>{}});
  const tailHooks=tail.inject().hooks;
  for(const hook of Object.values(tailHooks))new WeakMap().set(hook,true);

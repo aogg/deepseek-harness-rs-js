@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const bundlePath = path.resolve(__dirname, "../../web/dist/plugins/connection.js");
+const bundlePath = path.resolve(__dirname, "../../dist/web/plugins/connection.js");
 const source = fs.readFileSync(bundlePath, "utf8");
 const start = source.indexOf("const CONNECTION_DEFAULTS =");
 const end = source.indexOf("\n\t\t//#endregion", start);

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const source = fs.readFileSync(process.env.DSH_RUNTIME_PLUGINS_DIR ? path.join(process.env.DSH_RUNTIME_PLUGINS_DIR, 'ui-conversation.js') : path.join(__dirname, '../../web/dist/plugins/ui-conversation.js'), 'utf8');
+const source = fs.readFileSync(process.env.DSH_RUNTIME_PLUGINS_DIR ? path.join(process.env.DSH_RUNTIME_PLUGINS_DIR, 'ui-conversation.js') : path.join(__dirname, '../../dist/web/plugins/ui-conversation.js'), 'utf8');
 const context = { console, AbortController, TextEncoder, TextDecoder, Uint8Array, atob, btoa,
   _deepseek_ai_dsh_client_runtime_client: { createSnapshotStore: value => ({ getSnapshot: () => value, set: next => { value = next; }, subscribe: () => () => {} }) } };
 const runtimeSource=fs.readFileSync(path.join(__dirname,'../../web/src/runtime-plugins/client-runtime.js'),'utf8'),tracker={};
@@ -38,7 +38,7 @@ const deps = { queue: { getSnapshot: () => [], subscribe: fn => { subscribers.ad
   inputTriggers: () => ({ serializeReference: (_source, ref, signal) => references.codec.serialize(ref, signal) }), defaultSink: (...args) => sent.push(args) };
   const shell = new context.SessionInputShell(deps), mirrors = [];
   let triggerModule;
-  const triggerSource=fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-input-trigger.js'),'utf8');
+  const triggerSource=fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-input-trigger.js'),'utf8');
   vm.runInNewContext(triggerSource,{AbortController,console,window:{__ModuleLoader__:{load:definition=>{triggerModule=definition.factory(id=>id==='@deepseek-ai/cordis'?{Service:class{}}:id==='@deepseek-ai/dsh-client-runtime/client'?context._deepseek_ai_dsh_client_runtime_client:{})}}}});
   const controller=new triggerModule.InputTriggerController({sessionId:'self',actx:{bail:(_scope,event,request)=>event==='slash/input-insert-reference'&&shell.insertReference(request.reference,request.span)},roster:{all:()=>[references],sources:trigger=>trigger==='@'?[references]:[]}});
   deps.inputTriggers=()=>controller;

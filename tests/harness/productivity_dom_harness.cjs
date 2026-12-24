@@ -4,7 +4,7 @@ Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLEle
 const React=require(path.join(modules,'react')),Client=require(path.join(modules,'react-dom/client'));let plugin;
 const requests=[];const fetch=async(url)=>{requests.push(url);return{ok:true,json:async()=>({sources:[],configured:{},workspaces:[]})}};
 const sandbox={window:{__ModuleLoader__:{load:spec=>{plugin=spec.factory(name=>{if(name==='react')return React;throw Error(name)})}}},document:dom.window.document,fetch};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-productivity.js'),'utf8'),sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-productivity.js'),'utf8'),sandbox);
 const root=Client.createRoot(document.querySelector('main'));const t=key=>plugin.test.en[key]||key;
 async function act(fn){await React.act(async()=>{await fn();await new Promise(r=>setImmediate(r))})}
 const button=text=>[...document.querySelectorAll('button')].find(e=>e.textContent===text);

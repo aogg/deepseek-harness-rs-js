@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {runtimeClasses} = require('./model_management_harness.cjs');
 let codec;
-const connection=fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/connection.js'),'utf8');
+const connection=fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/connection.js'),'utf8');
 vm.runInNewContext(connection.replace('return module.exports;','exports.testUnarySchemas=UNARY_VALUE_SCHEMAS;return module.exports;'),
   {URL,TextEncoder,TextDecoder,AbortController,setTimeout,clearTimeout,window:{__ModuleLoader__:{load:def=>{codec=def.factory(()=>({})).testUnarySchemas;}}}});
 const wireCatalog=codec['subagent.list'].parse({entries:[],parentAvailable:false,parentResumable:true});
@@ -43,7 +43,7 @@ manager.api={subagents:{list:async()=>response}};
   manager.catalogs.set('parent',{entries:catalog.entries,parentAvailable:false});
   manager.selectSubagent(address);
   assert.equal(child.available,false,'older servers without cold continuation retain read-only behavior');
-  const source=fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-subagent.js'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-subagent.js'),'utf8');
   const start=source.indexOf('function selectReadOnlySubagent('),end=source.indexOf('\n\t\t/**',start),context={};
   vm.runInNewContext(source.slice(start,end),context);
   assert.equal(context.selectReadOnlySubagent({session:{subagent:{address,parentAvailable:true}}}),null);

@@ -5,8 +5,8 @@ const dom=new JSDOM('<main style="transform:translateX(20px);overflow:hidden"></
 Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
 const React=require(path.join(modules,'react')),ReactDOM=require(path.join(modules,'react-dom')),Client=require(path.join(modules,'react-dom/client')),jsx=require(path.join(modules,'react/jsx-runtime'));
 const acorn=require(path.join(root,'crates/computer-use/tool-computer-use-command/assets/acorn.cjs'));
-const bundlePath=fs.readdirSync(path.join(root,'web/dist/assets')).find(name=>/^index-.*\.js$/.test(name));
-const bundle=fs.readFileSync(path.join(root,'web/dist/assets',bundlePath),'utf8');
+const bundlePath=fs.readdirSync(path.join(root,'dist/web/assets')).find(name=>/^index-.*\.js$/.test(name));
+const bundle=fs.readFileSync(path.join(root,'dist/web/assets',bundlePath),'utf8');
 const builtinName=/ImageLightbox:(\w+)/.exec(bundle)[1],begin=bundle.indexOf(`function ${builtinName}(`);
 const builtin=acorn.parseExpressionAt(bundle,begin,{ecmaVersion:'latest'}),lightboxCode=bundle.slice(builtin.start,builtin.end);
 // Execute the shipped component, including its body portal and focus lifecycle.

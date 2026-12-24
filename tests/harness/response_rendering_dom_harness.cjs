@@ -7,7 +7,7 @@ const dom = new JSDOM('<!doctype html><main id="root"></main>', { url: 'http://f
 Object.assign(global, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, MutationObserver: dom.window.MutationObserver, IS_REACT_ACT_ENVIRONMENT: true });
 const React = require(path.join(modules, 'react')), jsx = require(path.join(modules, 'react/jsx-runtime'));
 const Client = require(path.join(modules, 'react-dom/client'));
-const plugins = process.env.DSH_TEST_PLUGIN_DIR || path.resolve(__dirname, '../../web/dist/plugins'), assets = path.resolve(__dirname, '../../web/dist/assets');
+const plugins = process.env.DSH_TEST_PLUGIN_DIR || path.resolve(__dirname, '../../dist/web/plugins'), assets = path.resolve(__dirname, '../../dist/web/assets');
 const temporary = fs.mkdtempSync(path.join(process.env.DSH_TEST_TEMP_DIR || os.tmpdir(), 'dsh-response-dom-'));
 const shellPath = path.join(assets, fs.readdirSync(assets).find(name => /^index-.*\.js$/.test(name)));
 const shell = fs.readFileSync(shellPath, 'utf8');

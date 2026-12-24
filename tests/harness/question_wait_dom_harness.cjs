@@ -10,7 +10,7 @@ const primitives = new Proxy({ Button: ({ children, variant, ...props }) => Reac
   get: (target, key) => target[key] || (props => React.createElement('svg', { 'data-icon': key, width: props.size || 16, height: props.size || 16, 'aria-hidden': true }))
 });
 let exported;
-const source = fs.readFileSync(path.join(__dirname, '../../web/dist/plugins/ui-user-questions.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../../dist/web/plugins/ui-user-questions.js'), 'utf8');
 vm.runInNewContext(source.replace('return module.exports;', 'exports.test={QuestionFlow,zh};return module.exports;'), {
   document, console, window: { __ModuleLoader__: { load: module => { exported = module.factory(id => id === 'react' ? React : id === 'react/jsx-runtime' ? jsx : primitives); } } }
 });

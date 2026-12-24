@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const plugins = path.resolve(__dirname, '../../web/dist/plugins');
+const plugins = path.resolve(__dirname, '../../dist/web/plugins');
 
 const skills = fs.readFileSync(path.join(plugins, 'ui-skill.js'), 'utf8');
 const skillStart = skills.indexOf('function rankSkillNames(');

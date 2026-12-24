@@ -10,7 +10,7 @@ async function run(modules, output) {
   const primitives = new Proxy({ Button: ({ variant, children, ...props }) => h("button", props, children), Modal: ({ open, children }) => open ? h("div", { role: "dialog" }, children) : null }, { get: (object, key) => object[key] || (() => h("svg", { width: 16, height: 16 })) });
   function load(file, names) {
     let result;
-    const source = fs.readFileSync(path.join(rootDirectory, "web/dist/plugins", file), "utf8");
+    const source = fs.readFileSync(path.join(rootDirectory, "dist/web/plugins", file), "utf8");
     const runtime = { defineStore: spec => spec, createSnapshotStore: initial => ({ getSnapshot: () => initial, subscribe: () => () => {} }) };
     const browser = { innerWidth: 390, addEventListener:dom.window.addEventListener.bind(dom.window),removeEventListener:dom.window.removeEventListener.bind(dom.window),dispatchEvent:dom.window.dispatchEvent.bind(dom.window), __ModuleLoader__: { load: definition => result = definition.factory(id => id === "react" ? React : id === "react/jsx-runtime" ? jsx : id === "react-dom" ? require(path.join(modules, "react-dom")) : id.endsWith("/client") ? runtime : id.endsWith("ui-primitives") ? primitives : { Service: class {} }) } };
     const context = { window: browser, document, console, URL, setTimeout, clearTimeout, setInterval, clearInterval, requestAnimationFrame: callback => setTimeout(callback, 0), cancelAnimationFrame: clearTimeout, ResizeObserver: class { observe() {} disconnect() {} }, ...names.context };
@@ -22,7 +22,7 @@ async function run(modules, output) {
   const layout = load("ui-layout.js", { values: ["AppFrame", "computeColumns", "createLayoutStore"] });
   const model = load("ui-settings-models.js", { values: ["ModelListEditor", "ModelsSection_module_css_default", "zh"] });
   load("ui-settings-capabilities.js", { values: [] });
-  const conversation = fs.readFileSync(path.join(rootDirectory, "web/dist/plugins/ui-conversation.js"), "utf8");
+  const conversation = fs.readFileSync(path.join(rootDirectory, "dist/web/plugins/ui-conversation.js"), "utf8");
   for (const match of conversation.matchAll(/const css(?:\$\d+)? = ("(?:\\.|[^"\\])*");/g)) { const style = document.createElement("style"); style.textContent = JSON.parse(match[1]); document.head.append(style); }
   const ok = value => Promise.resolve({ result: { ok: true, value } });
   const api = { settings: { describe: () => ok({ namespaces: [{ ns: "memory", revision: 1, value: { enabled: true, maxEntries: 30, maxTokens: 2000 } }] }) }, memory: { categories: () => ok({ categories: [{ id: "custom", label: "项目知识" }] }), list: () => ok({ entries: [] }), learningList: () => ok({ items: [], enabled: true, effectiveEnabled: true }) }, agentPresets: { list: () => ok({ presets: [] }) } };
@@ -66,7 +66,7 @@ async function run(modules, output) {
   assert.deepEqual(JSON.parse(JSON.stringify(layout.computeColumns(1440, 280, 360))), { sidebar: 280, center: 800, details: 360 });
   if (output) {
     fs.mkdirSync(output, { recursive: true });
-    const baseCss = fs.readFileSync(path.join(rootDirectory, "web/dist/assets/index-CSGf6Qzd.css"), "utf8"), styles = [...document.head.querySelectorAll("style")].map(style => style.textContent).join("\n");
+    const baseCss = fs.readFileSync(path.join(rootDirectory, "dist/web/assets/index-CSGf6Qzd.css"), "utf8"), styles = [...document.head.querySelectorAll("style")].map(style => style.textContent).join("\n");
     for (const fixture of snapshots) fs.writeFileSync(path.join(output, fixture.name + "-" + fixture.width + ".html"), '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + baseCss + styles + '</style></head><body><div id="root">' + fixture.body + '</div></body></html>');
     fs.writeFileSync(path.join(output, "fixtures.json"), JSON.stringify(snapshots.map(({ name, width }) => ({ name, width })), null, 2));
   }

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const text = fs.readFileSync(path.join(__dirname, '../../web/dist/plugins/client-runtime.js'), 'utf8');
+const text = fs.readFileSync(path.join(__dirname, '../../dist/web/plugins/client-runtime.js'), 'utf8');
 const start = text.indexOf('const HISTORY_PAGE_MESSAGES'), end = text.indexOf('\n\t\tvar SessionManager = class', start);
 const ctx = { console, conversationInput: x => x, transportError: error => ({ ok: false, error }) };
 vm.runInNewContext(text.slice(start, end) + ';this.TestSession = Session;', ctx);

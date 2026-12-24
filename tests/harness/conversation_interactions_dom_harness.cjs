@@ -7,7 +7,7 @@ const jsx = require(path.join(modules, 'react/jsx-runtime'));
 const dom = new JSDOM('<div data-conversation-scroll><div id="root"></div></div>', { pretendToBeVisual: true });
 Object.assign(global, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
 const Client = require(path.join(modules, 'react-dom/client'));
-const source = fs.readFileSync(path.join(__dirname, '../../web/dist/plugins/ui-conversation.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../../dist/web/plugins/ui-conversation.js'), 'utf8');
 const numberStart = source.indexOf('function continueNumberedDraft(');
 const inputStart = source.indexOf('function InputBar(', numberStart);
 const numberContext = {};

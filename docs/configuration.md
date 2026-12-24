@@ -51,10 +51,10 @@
 
 ```text
 JS_ROOT/
-  web/dist/index.html            # 必需
-  web/dist/plugins/manifest.json # 必需
-  web/dist/plugins/*.js          # 运行时插件 bundle
-  web/dist/assets/*              # Vite 静态资源
+  dist/web/index.html            # 必需（旧布局 web/dist/index.html 仍兼容）
+  dist/web/plugins/manifest.json # 必需
+  dist/web/plugins/*.js          # 运行时插件 bundle
+  dist/web/assets/*              # Vite 静态资源
   plugins/<pkg>/package.json     # 内置插件清单
   plugins/<pkg>/lib/client.js    # 内置插件客户端入口
   runtime-js/runner.cjs          # 必需
@@ -75,7 +75,7 @@ JS_ROOT/
 | `name` | string | 固定 `deepseek-harness-rs-js` |
 | `version` | string | 本仓库版本，与根 `package.json`、`web/package.json` 的 `version` 一致 |
 | `hostRange` | string | 兼容的 dsh-rs Host 版本范围，当前为 `>=0.1.3-alpha.38` |
-| `files` | object | `{ "相对路径": "<sha256 hex>" }`，覆盖 `web/dist/`、`plugins/`、`runtime-js/`、`installer/` 下所有普通文件 |
+| `files` | object | `{ "相对路径": "<sha256 hex>" }`，覆盖 `dist/web/`、`plugins/`、`runtime-js/`、`installer/` 下所有普通文件 |
 
 - `files` 的键使用 `/` 分隔的相对路径，不允许绝对路径、`..` 或空值。
 - 宿主解压后逐文件核对 `files` 中的 sha256；任何缺失、多出或内容不一致都会报 `JS bundle 文件摘要不匹配`。
@@ -85,10 +85,11 @@ JS_ROOT/
 
 | 文件 | 作用 |
 |---|---|
-| `package.json` | 根脚本：`build:runtime-plugins`、`bundle`、`test`；`version` 参与校验 |
-| `web/package.json` | Vite 前端脚本与依赖；`version` 决定 bundle 文件名与 `manifest.rev`，必须与根 `package.json` 保持一致 |
-| `web/src/runtime-plugin-manifest.json` | 运行时插件清单源；`build:runtime-plugins` 据此修改 `web/dist/plugins/manifest.json` 并重算 `rev` |
-| `web/vite.config.ts` | 前端构建配置（构建产物输出到 `web/dist`） |
+| `package.json` | 根脚本：`build` / `build:web`、`build:runtime-plugins`、`bundle`、`test`；`version` 参与校验；`workspaces: ["web"]` |
+| `web/package.json` | Vite 前端脚本与依赖（`build` → `node scripts/build.mjs`）；`version` 决定 bundle 文件名与 `manifest.rev`，必须与根 `package.json` 保持一致 |
+| `vendor/deepseek-harness/` | 官方 deepseek-harness 前端依赖包源码快照（来源与包清单见 `SNAPSHOT.md`）；`web/vite.config.ts` 的别名指向其源码 |
+| `web/src/runtime-plugin-manifest.json` | 运行时插件清单源；`build:runtime-plugins` 据此修改 `dist/web/plugins/manifest.json` 并重算 `rev` |
+| `web/vite.config.ts` | 前端构建配置（别名指向 `vendor/deepseek-harness/` 源码，构建产物输出到 `dist/web`） |
 
 ## 5. 相关文档
 

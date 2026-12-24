@@ -63,7 +63,7 @@ const sandbox = { window: { __ModuleLoader__: { load: spec => { plugin = spec.fa
 sandbox.window.confirm = () => true;
 sandbox.window.addEventListener = dom.window.addEventListener.bind(dom.window);
 sandbox.window.removeEventListener = dom.window.removeEventListener.bind(dom.window);
-vm.runInNewContext(fs.readFileSync(process.argv[3] || path.join(__dirname, '../../web/dist/plugins/ui-schedule.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(process.argv[3] || path.join(__dirname, '../../dist/web/plugins/ui-schedule.js'), 'utf8'), sandbox);
 const t = key => plugin.test.en[key] || key;
 const root = Client.createRoot(document.querySelector('main'));
 async function act(fn) { await React.act(async () => { await fn(); await new Promise(resolve => setImmediate(resolve)); }); }

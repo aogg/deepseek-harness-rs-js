@@ -3,7 +3,7 @@ const modules=process.env.DSH_REACT_TEST_MODULES||process.argv[2];if(!modules)th
 const {JSDOM}=require(path.join(modules,'jsdom')),dom=new JSDOM('<!doctype html><body><button id="origin">文件</button><main id="root"></main></body>',{url:'http://fixture.invalid',pretendToBeVisual:true});
 Object.assign(global,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
 const React=require(path.join(modules,'react')),jsx=require(path.join(modules,'react/jsx-runtime')),ReactDOM=require(path.join(modules,'react-dom/client'));
-const plugins=path.resolve(__dirname,'../../web/dist/plugins'),settle=()=>new Promise(resolve=>setImmediate(resolve));
+const plugins=path.resolve(__dirname,'../../dist/web/plugins'),settle=()=>new Promise(resolve=>setImmediate(resolve));
 const requests=[],scrollTargets=[];let copied='',sourceFailure=false,pendingRequest=null;
 dom.window.HTMLElement.prototype.scrollIntoView=function(){scrollTargets.push(this.dataset.line)};
 const resolved={absolutePath:'\\\\?\\D:\\中文工作区\\示例.rs',path:'示例.rs',kind:'file'};

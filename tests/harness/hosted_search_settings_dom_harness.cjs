@@ -6,7 +6,7 @@ const Client=require(path.join(modules,'react-dom/client'));
 const store=value=>{const listeners=new Set();return {getSnapshot:()=>value,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},set:next=>{value=next;for(const fn of listeners)fn()}}};
 let exported;
 const primitives=new Proxy({},{get:()=>()=>React.createElement('svg',{'aria-hidden':true})});
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-settings-plugins.js'),'utf8').replace('return module.exports;','exports.test={WebSearchCard,WebSearchCardController};return module.exports;'),{
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-settings-plugins.js'),'utf8').replace('return module.exports;','exports.test={WebSearchCard,WebSearchCardController};return module.exports;'),{
  document,console,window:{__ModuleLoader__:{load:module=>{exported=module.factory(id=>id==='react'?React:id==='react/jsx-runtime'?jsx:id.endsWith('runtime/client')?{createSnapshotStore:store}:primitives)}}}
 });
 const {WebSearchCard,WebSearchCardController}=exported.test;

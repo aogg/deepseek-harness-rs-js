@@ -4,8 +4,13 @@
   "private": true,
   "description": "DeepSeek Harness Rust 的独立 JS 资产仓库：Web 前端、运行时插件与内置插件",
   "license": "MIT",
+  "workspaces": [
+    "web"
+  ],
   "scripts": {
-    "build:runtime-plugins": "npm run build:runtime-plugins --prefix web",
+    "build": "npm run build --workspace web",
+    "build:web": "npm run build --workspace web",
+    "build:runtime-plugins": "npm run build:runtime-plugins --workspace web",
     "test": "node tests/e2e/specs/dsh-rs/web/js-root-flow.spec.cjs",
     "bundle": "python3 tools/stage_js_bundle.py"
   },

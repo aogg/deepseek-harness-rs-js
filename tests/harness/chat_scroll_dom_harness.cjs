@@ -7,7 +7,7 @@ Object.assign(global, { window: dom.window, document: dom.window.document, HTMLE
 const React = require(path.join(modules, 'react')), Client = require(path.join(modules, 'react-dom/client'));
 const observers = [];
 class ResizeObserver { constructor(callback) { this.callback = callback; this.dead = false; observers.push(this); } observe() {} disconnect() { this.dead = true; } }
-const source = fs.readFileSync(process.env.DSH_CHAT_SOURCE || path.join(__dirname, '../../web/dist/plugins/ui-conversation.js'), 'utf8');
+const source = fs.readFileSync(process.env.DSH_CHAT_SOURCE || path.join(__dirname, '../../dist/web/plugins/ui-conversation.js'), 'utf8');
 const localeContext = { PLAN_NEXT_ACTION_ZH: '' };
 vm.runInNewContext(source.slice(source.indexOf('\t\tconst zh = {'), source.indexOf('\t\tconst en = {')) + ';this.dictionary=zh;', localeContext);
 const translate = key => localeContext.dictionary[key] ?? key;

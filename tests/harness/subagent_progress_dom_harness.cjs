@@ -24,8 +24,8 @@ window.__ModuleLoader__ = { load: definition => {
     return result;
   } });
 } };
-const directory = process.env.DSH_RUNTIME_PLUGINS_DIR || path.resolve(__dirname, '../../web/dist/plugins');
-const runtimeFile = name => fs.existsSync(path.join(directory, name)) ? path.join(directory, name) : path.resolve(__dirname, '../../web/dist/plugins', name);
+const directory = process.env.DSH_RUNTIME_PLUGINS_DIR || path.resolve(__dirname, '../../dist/web/plugins');
+const runtimeFile = name => fs.existsSync(path.join(directory, name)) ? path.join(directory, name) : path.resolve(__dirname, '../../dist/web/plugins', name);
 const source = fs.readFileSync(path.join(directory, 'ui-subagent.js'), 'utf8').replace('return module.exports;', 'exports.test = { childProgress, subagentToolModel, SubagentToolRow, SubagentCatalogAction, zh, en }; return module.exports;');
 vm.runInNewContext(source, { window, document, Node, console, setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask });
 vm.runInNewContext(fs.readFileSync(runtimeFile('ui-skill.js'), 'utf8').replace('return module.exports;', 'exports.test = { SkillRow, zh }; return module.exports;'), { window, document, console });

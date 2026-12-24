@@ -4,7 +4,7 @@ for (const [file, marker, definition] of [
   ['ui-conversation.js', '//#region lib/types/client/conversation-nodes/assistant.js', 'assistantDefinition'],
   ['ui-trajectory.js', '//#region lib/types/client/trajectory-assistant-definition.js', 'trajectoryAssistantDefinition'],
 ]) {
-  const source = fs.readFileSync(path.join(__dirname, '../../web/dist/plugins', file), 'utf8'), start = source.indexOf(marker), end = source.indexOf('//#endregion', start);
+  const source = fs.readFileSync(path.join(__dirname, '../../dist/web/plugins', file), 'utf8'), start = source.indexOf(marker), end = source.indexOf('//#endregion', start);
   const context = { _deepseek_ai_dsh_client_runtime_client: runtime };
   vm.runInNewContext(source.slice(start + marker.length, end) + `;this.definition=${definition};`, context);
   const def = context.definition, states = new Map(); let seq = 0;

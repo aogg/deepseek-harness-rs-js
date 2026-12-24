@@ -5,8 +5,8 @@ const React = require(path.join(modules, 'react')), jsx = require(path.join(modu
 const dom = new JSDOM('<main id="root"></main>', { pretendToBeVisual: true, url: 'http://localhost/' });
 Object.assign(global, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
 const Client = require(path.join(modules, 'react-dom/client'));
-const source = fs.readFileSync(path.join(__dirname, '../../web/dist/plugins/ui-tool.js'), 'utf8');
-const assets = path.join(__dirname, '../../web/dist/assets');
+const source = fs.readFileSync(path.join(__dirname, '../../dist/web/plugins/ui-tool.js'), 'utf8');
+const assets = path.join(__dirname, '../../dist/web/assets');
 const shell = fs.readFileSync(path.join(assets, fs.readdirSync(assets).find(name => /^index-.*\.js$/.test(name))), 'utf8');
 const name = /DisclosureRow:([\w$]+)/.exec(shell)[1], start = shell.indexOf(`function ${name}(`), end = shell.indexOf('}const ', start) + 1;
 const disclosure = { f: jsx, R: React, Fn: {}, ye: (...args) => args.filter(Boolean).join(' '), Bl: () => null };

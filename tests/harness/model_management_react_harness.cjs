@@ -5,7 +5,7 @@ const React=require(path.join(moduleRoot,'react')),jsx=require(path.join(moduleR
 const dom=new JSDOM('<!doctype html><html><head></head><body><main id="root"></main></body></html>',{url:'http://fixture.invalid'});
 Object.assign(global,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
 const ReactDOM=require(path.join(moduleRoot,'react-dom/client'));
-const plugins=path.resolve(__dirname,'../../web/dist/plugins'),source=fs.readFileSync(process.env.DSH_MODEL_SETTINGS_SOURCE||path.join(plugins,'ui-settings-models.js'),'utf8');
+const plugins=path.resolve(__dirname,'../../dist/web/plugins'),source=fs.readFileSync(process.env.DSH_MODEL_SETTINGS_SOURCE||path.join(plugins,'ui-settings-models.js'),'utf8');
 const clone=x=>JSON.parse(JSON.stringify(x));
 let catalog={provider:'fixture',accountScope:'a',settingsNs:'llm-pi-ai',settingsPath:['providers','fixture'],preferencePath:['providers','fixture','modelPreferences','a'],namespaceRevision:1,preferences:{},profileModels:[],models:[{id:'one',name:'One',enabled:true,contextWindow:131072},{id:'two',name:'Two',enabled:true}]};
 let writeError=null,writes=[],readError=null,apiCalls=[],startPending=null,usageReply=null,accountRows=[{id:'fixture',name:'Account',signedIn:true,settingsNs:'llm-pi-ai'}];let freeReport={models:[{provider:'opencode-free',model:'free-one',status:'pending',available:false,freePricingVerified:true,verifiedAt:null}]};

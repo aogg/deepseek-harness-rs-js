@@ -5,7 +5,7 @@ const {JSDOM}=require(path.join(modules,'jsdom'));
 const dom=new JSDOM('<main></main>',{url:'http://localhost/'});
 Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
 const React=require(path.join(modules,'react')),Client=require(path.join(modules,'react-dom/client'));
-const source=fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-settings-models.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-settings-models.js'),'utf8');
 const start=source.indexOf('function AccountAuthorizationBrowser('),end=source.indexOf('function SidebarAccount(',start);
 assert.ok(start>=0&&end>start);
 const calls=[],timers=new Map();let timerId=0,releaseCapture=null;

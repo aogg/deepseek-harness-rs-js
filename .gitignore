@@ -6,7 +6,9 @@ __pycache__/
 .claude/runtimes/
 .claude/ai-auto/
 
-# 构建/打包产物：不入库，本地生成
+# 构建/打包产物：不入库，本地生成。统一放在 dist/ 下，每个产物一个目录：
+#   dist/web/    —— 前端成品（npm run build 产出）
+#   dist/bundle/ —— 发布的 JS 归档包与 SHA256SUMS（npm run bundle 产出）
 /dist/
 /web/dist/
 

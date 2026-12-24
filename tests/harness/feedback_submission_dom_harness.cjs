@@ -5,7 +5,7 @@ const React = require(path.join(modules, 'react')), jsx = require(path.join(modu
 const dom = new JSDOM('<main id="root"></main>', { pretendToBeVisual: true, url: 'http://127.0.0.1/' });
 Object.assign(global, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
 const Client = require(path.join(modules, 'react-dom/client'));
-const source = fs.readFileSync(path.join(__dirname, '../../web/dist/plugins/ui-message-feedback.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../../dist/web/plugins/ui-message-feedback.js'), 'utf8');
 const calls = []; let configured = false, failed = true, status = 'local', id;
 const context = { react: React, react_jsx_runtime: jsx, localStorage: window.localStorage, document, URL, Blob, setTimeout,
   _deepseek_ai_dsh_client_ui_primitives: { Modal: ({ open, children, footer }) => open && React.createElement('section', { role: 'dialog' }, children, footer), Button: ({ variant, size, children, ...props }) => React.createElement('button', props, children) },
@@ -45,7 +45,7 @@ const button = label => [...document.querySelectorAll('button')].find(button => 
   const store = initial => { let value=initial; const listeners=new Set(); return { getSnapshot:()=>value, set:next=>{value=next;listeners.forEach(fn=>fn())}, update:fn=>{const next={...value};fn(next);value=next;listeners.forEach(fn=>fn())}, subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)} }; };
   const settingsContext={window,document};
   window.__ModuleLoader__={load:definition=>{settingsModule=definition.factory(id=>id==='react'?React:id==='@deepseek-ai/cordis'?{Service:class{}}:id==='@deepseek-ai/dsh-client-runtime/client'?{createSnapshotStore:store}:{})}};
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../web/dist/plugins/ui-settings.js'),'utf8'),settingsContext);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../dist/web/plugins/ui-settings.js'),'utf8'),settingsContext);
   let enabled=false, endpointSet=true, rejectWrite=true; const writes=[];
   const snapshot=()=>({ns:'feedback-delivery',revision:1,value:{enabled},secrets:[{path:['endpoint'],set:endpointSet}]});
   const scope=new settingsModule.SettingsScopeController({settings:{describe:async()=>({result:{ok:true,value:{writable:true,namespaces:[snapshot()]}}}),mutate:async request=>{writes.push(request);if(rejectWrite)return{result:{ok:false,error:{message:'mock settings rejected'}}};for(const op of request.ops){if(op.path[0]==='enabled')enabled=op.value;else endpointSet=op.value!==''}return{result:{ok:true,value:snapshot()}}}}},{namespace:'feedback-delivery',decode:value=>value});

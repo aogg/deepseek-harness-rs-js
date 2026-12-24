@@ -45,7 +45,7 @@ const sandbox = { window: { __ModuleLoader__: { load: spec => { plugin = spec.fa
 sandbox.window.confirm = () => true;
 sandbox.window.addEventListener = dom.window.addEventListener.bind(dom.window);
 sandbox.window.removeEventListener = dom.window.removeEventListener.bind(dom.window);
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../web/dist/plugins/ui-knowledge.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../dist/web/plugins/ui-knowledge.js'), 'utf8'), sandbox);
 const t = key => plugin.test.en[key] || key;
 const root = Client.createRoot(document.querySelector('main'));
 async function act(fn) { await React.act(async () => { await fn(); for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 5)); }); }

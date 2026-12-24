@@ -10,7 +10,7 @@
 
 | 场景 | 是否需要本仓库 | 做法 |
 |---|---|---|
-| 使用官方 dsh-rs 安装包/便携包 | 不需要 | 发布包已把 `web/dist`、`plugins`、`runtime-js`、`installer` 放到包根目录，Host 默认使用可执行文件邻接目录 |
+| 使用官方 dsh-rs 安装包/便携包 | 不需要 | 发布包已把 `dist/web`（旧版为 `web/dist`）、`plugins`、`runtime-js`、`installer` 放到包根目录，Host 默认使用可执行文件邻接目录 |
 | 本地开发 / 源码运行 dsh-rs | 需要 | 克隆本仓库，用 `--js-dir` 或 `DSH_JS_DIR` 指向仓库根目录（不压缩、不复制） |
 | 分发到其他机器（不随安装包） | 打包本仓库 | `npm run bundle` 产出 `dist/dsh-js-bundle-v<version>.tar.gz`，由 `--js-url` + `--js-sha256` 下发，或解压后用 `--js-dir` 指向 |
 
@@ -19,7 +19,7 @@
 | 项目 | 要求 |
 |---|---|
 | 宿主 | `deepseek-harness-rs`（版本需满足 bundle 的 `hostRange`，当前为 `>=0.1.3-alpha.38`） |
-| 运行时 | Node.js 与 npm（构建前端、同步运行时插件、打包与运行测试均需要；dsh-rs 官方包自带代码模式用 Node，但**构建本仓库**需系统 Node） |
+| 运行时 | Node.js 与 npm（构建前端、同步运行时插件、打包与运行测试均需要；dsh-rs 官方包自带代码模式用 Node，但**构建本仓库**需系统 Node）与 Python 3（`npm run bundle` 与 `patch_optional_plugin_boot.py`） |
 | 测试（可选） | `npm ci` 安装的 Cypress 16；`npm test` 的 js-root-flow 规格还需可用的 Playwright 与 `DSH_BIN`（见[命令行说明](cli.md)） |
 | 获取 dsh-rs | 使用官方包，或按 rs 安装指南从源码构建 `dsh` /`deepseek-harness-rs` |
 
@@ -30,8 +30,11 @@
 git clone https://github.com/aogg/deepseek-harness-rs-js.git
 cd deepseek-harness-rs-js
 
-# 2) 如已改动 web/src/runtime-plugins/*.js 或 src/runtime-plugin-manifest.json，重新同步到 web/dist/plugins 与 manifest
-npm run build:runtime-plugins
+# 2) 安装依赖并构建前端（官方包源码已随仓库 vendor/deepseek-harness/ 提供，无需外部官方检出）
+npm install
+npm run build
+#    只改了 web/src/runtime-plugins/*.js 或 src/runtime-plugin-manifest.json 时，可单独同步：
+#    npm run build:runtime-plugins
 
 # 3) 启动 dsh-rs 的 Web Host 并指向本仓库根目录（三种等价方式）
 /absolute/path/to/dsh web --port 58080 --js-dir /absolute/path/to/deepseek-harness-rs-js
@@ -43,10 +46,10 @@ DSH_JS_DIR=/absolute/path/to/deepseek-harness-rs-js /absolute/path/to/dsh web --
 
 ```text
 JS_ROOT/
-  web/dist/index.html
-  web/dist/plugins/manifest.json
-  web/dist/plugins/*.js
-  web/dist/assets/*
+  dist/web/index.html
+  dist/web/plugins/manifest.json
+  dist/web/plugins/*.js
+  dist/web/assets/*
   plugins/<pkg>/package.json
   plugins/<pkg>/lib/client.js
   runtime-js/runner.cjs
@@ -55,32 +58,38 @@ JS_ROOT/
   runtime-js/browser-video.js
 ```
 
-`web/dist/` 是构建产物，**不入库**（已在 `.gitignore` 忽略），克隆后需先准备好 `web/dist/` 才能被 Host 加载。本仓库独立检出不含 `@deepseek-ai/*` workspace 依赖，`vite build` 需在带 workspace 源码的环境（上游前端工程）执行，再把产出的 `dist/` 放到此处。
+> 旧布局 `web/dist/...` 仍被 Host 兼容读取（优先 `dist/web`）。
+
+`dist/web/` 是构建产物，**不入库**（`/dist/` 已在 `.gitignore` 忽略），克隆后先执行 `npm install && npm run build` 生成 `dist/web/` 即可被 Host 加载。前端构建所需官方包源码已随仓库携带在 `vendor/deepseek-harness/`（`web/vite.config.ts` 的别名指向该目录），不再需要仓库外的官方 `deepseek-harness` 检出。
 
 ## 4. 构建与打包
 
 ```bash
-# 同步运行时插件（等价：npm run build:runtime-plugins --prefix web）
+# 完整构建前端 → dist/web（vite build + 预编译基线插件 + runtime-plugins 覆盖 + 可选插件启动补丁）
+npm install
+npm run build
+
+# 仅同步运行时插件（等价：npm run build:runtime-plugins --prefix web）
 npm run build:runtime-plugins
 
-# 产出可发布的 JS 归档包（格式 B，顶层带一层目录 dsh-js-bundle-v<version>/）
+# 产出可发布的 JS 归档包（格式 B，顶层带一层目录 dsh-js-bundle-v<version>/）→ dist/bundle/
 npm run bundle
 ```
 
 `npm run bundle` 等价于 `python3 tools/stage_js_bundle.py`，需要 Python 3（仅标准库）。输出：
 
 ```text
-dist/dsh-js-bundle-v<version>.tar.gz
-dist/SHA256SUMS.txt
+dist/bundle/dsh-js-bundle-v<version>.tar.gz
+dist/bundle/SHA256SUMS.txt
 ```
 
-- 打包前 `tools/stage_js_bundle.py` 会校验：`web/dist/index.html` 存在；必需插件与运行时文件齐全（`connection.js`、`ui-settings-general.js`、`ui-permission.js`、`ui-input-trigger.js`、`ui-settings-models.js`、`ui-conversation.js`、`ui-theme.js`、`ui-trajectory.js`、`ui-model-selection.js`、`runtime-js/runner.cjs`、`runtime-js/computer-js.cjs`、`runtime-js/acorn.cjs`、`runtime-js/ACORN-LICENSE`、`runtime-js/browser-video.js`、`installer/native-install-upgrade.cjs`）；`web/dist/assets/optional-plugin-boot.js` 与源码一致；`manifest.json` 各条目的 `rev` 与对应 bundle 实际 sha256 前 16 位一致；不存在 `.tmp` / `.hermes-tmp*` 临时文件；`plugins/` 下每个插件都有 `package.json` 且不含符号链接。缺文件或校验失败会直接退出并给出原因；bundle 版本号取自 `web/package.json`。
+- 打包前 `tools/stage_js_bundle.py` 会校验：`dist/web/index.html` 存在；必需插件与运行时文件齐全（`connection.js`、`ui-settings-general.js`、`ui-permission.js`、`ui-input-trigger.js`、`ui-settings-models.js`、`ui-conversation.js`、`ui-theme.js`、`ui-trajectory.js`、`ui-model-selection.js`、`runtime-js/runner.cjs`、`runtime-js/computer-js.cjs`、`runtime-js/acorn.cjs`、`runtime-js/ACORN-LICENSE`、`runtime-js/browser-video.js`、`installer/native-install-upgrade.cjs`）；`dist/web/assets/optional-plugin-boot.js` 与源码一致；`manifest.json` 各条目的 `rev` 与对应 bundle 实际 sha256 前 16 位一致；不存在 `.tmp` / `.hermes-tmp*` 临时文件；`plugins/` 下每个插件都有 `package.json` 且不含符号链接。缺文件或校验失败会直接退出并给出原因；bundle 版本号取自 `web/package.json`。
 - bundle 布局：
 
 ```text
 dsh-js-bundle-v<version>/
   manifest.json            # schemaVersion=1, name, version, hostRange, files{相对路径: sha256}
-  web/dist/...
+  dist/web/...             # 前端成品（index.html、assets/、plugins/）
   plugins/...
   runtime-js/...
   installer/...
@@ -93,24 +102,27 @@ dsh-js-bundle-v<version>/
 ```bash
 dsh web --port 58080 \
   --js-url https://example.com/dsh-js-bundle-v0.1.3-alpha.38.tar.gz \
-  --js-sha256 "$(awk '{print $1}' dist/SHA256SUMS.txt)"
+  --js-sha256 "$(awk '{print $1}' dist/bundle/SHA256SUMS.txt)"
 ```
 
-也可以直接把 `dist/dsh-js-bundle-v<version>.tar.gz` 交给 rs 仓库的 `python tools/package_release.py --js-bundle <tar.gz>` 组装官方发行包（见 rs 安装指南第 5.4 节）。
+也可以直接把 `dist/bundle/dsh-js-bundle-v<version>.tar.gz` 交给 rs 仓库的 `python tools/package_release.py --js-bundle <tar.gz>` 组装官方发行包（见 rs 安装指南第 5.4 节）。
 
 ## 5. 前端与插件工程
 
 | 路径 | 说明 |
 |---|---|
-| `web/` | Vite 前端工程（`vite.config.ts`）。`npm run build --prefix web`（`vite build`）、`npm run dev --prefix web`（`vite`）、`npm run watch --prefix web`（`vite build --watch`）；`web/dist/` 为构建产物，不入库（`.gitignore` 忽略） |
-| `web/src/runtime-plugins/*.js` | 运行时插件源码；`npm run build:runtime-plugins` 把它们复制进 `web/dist/plugins`，合并 `src/runtime-plugin-manifest.json`，并按文件 sha256 重算 `manifest.rev`/`entry.rev` |
+| `web/` | Vite 前端工程（`vite.config.ts`）。根目录 `npm run build`（=`npm run build --workspace web`：`vite build` 输出到 `dist/web/`，再铺预编译基线插件、叠加 runtime-plugins 覆盖、打可选插件启动补丁）、`npm run dev --prefix web`、`npm run watch --prefix web`；构建产物在 `dist/web/`，不入库（`.gitignore` 忽略） |
+| `vendor/deepseek-harness/` | 官方 deepseek-harness 前端依赖包源码快照（`packages/client/*` 8 个包 + `vendor/*` 内核包 + `prebuilt/plugins/` 预编译基线插件），来源见 `SNAPSHOT.md`；`web/vite.config.ts` 别名直接指向这里的源码 |
+| `dist/` | 所有编译产物统一目录（不入库），每个一个目录：`dist/web/`（前端成品）、`dist/bundle/`（JS 归档包与 `SHA256SUMS.txt`） |
+| `web/src/runtime-plugins/*.js` | 运行时插件源码；`npm run build:runtime-plugins` 把它们复制进 `dist/web/plugins`，合并 `src/runtime-plugin-manifest.json`，并按文件 sha256 重算 `manifest.rev`/`entry.rev` |
 | `plugins/<name>/` | 内置（bundled）插件包：`package.json` + `lib/client.js`，对应 Host 的 `<JS_ROOT>/plugins/<pkg>/`；`dsh-sidebar-workbench-suite/lib/` 下的 `editor.js`、`markdown.js`、`mermaid.js`、`docx.js`、`pdf.js` 是 `tools/build_sidebar_assets.py` 从 `vendor-src/` 生成的产物，不入库 |
 | `runtime-js/` | 4 个运行时内核脚本（`runner.cjs`、`computer-js.cjs` + `acorn.cjs`、`browser-video.js`） |
 | `installer/native-install-upgrade.cjs` | 安装期升级迁移脚本，由 rs 发布脚本注入期望哈希后打进 Windows 包 |
 | `tests/` | JS DOM/契约 harness（`harness/`）、官方 npm 包参考副本（`compat-fixtures/`）、Flutter 握手 fixture（`flutter/`）、端到端测试（`e2e/`） |
 | `archive/` | 只存档不运行：examples 示例插件、count-loc、旧 CDP spike、zsui 对比 demo |
 | `tools/build_sidebar_assets.py` | 从 `plugins/dsh-sidebar-workbench-suite/vendor-src/` 构建侧栏 vendor 资源（产物不入库，打包前需先构建） |
-| `tools/stage_js_bundle.py` | bundle 打包脚本 |
+| `tools/patch_optional_plugin_boot.py` | 给壳 bundle 打可选客户端插件启动补丁（`npm run build` 第 4 步自动执行） |
+| `tools/stage_js_bundle.py` | bundle 打包脚本（输出到 `dist/bundle/`） |
 
 ## 6. 测试
 
@@ -136,9 +148,9 @@ DSH_BIN=/absolute/path/to/dsh \
 
 | 现象 | 处理 |
 |---|---|
-| Host 报 `JS 目录不可用 … 缺少 web/dist/index.html` | `--js-dir` / `DSH_JS_DIR` 指错了目录；应指向本仓库根目录或 bundle 解压后的目录（不是 `web/` 子目录） |
+| Host 报 `JS 目录不可用 … 缺少 dist/web/index.html` | `--js-dir` / `DSH_JS_DIR` 指错了目录，或尚未执行 `npm run build`；应指向本仓库根目录或 bundle 解压后的目录（不是 `web/` 子目录，也不是 `dist/` 子目录） |
 | Host 报 `缺少 runtime-js/runner.cjs` 等 | 使用了旧版 JS 目录；更新到包含 `runtime-js/` 的本仓库版本 |
 | Host 报 `JS bundle 文件摘要不匹配` | 解压/传输损坏，或 `manifest.json` 与文件不一致；重新打包或重新下载并校验 `--js-sha256` |
-| `npm run bundle` 报缺少文件 | 按提示补齐 `web/dist`、`plugins`、`runtime-js`、`installer` 中的必需文件后重试 |
+| `npm run bundle` 报缺少文件 | 先执行 `npm run build`；仍缺则按提示补齐 `dist/web`、`plugins`、`runtime-js`、`installer` 中的必需文件后重试 |
 | `--js-url` 被拒绝 | 只允许 `https://`，`http://127.0.0.1` / `http://localhost` 仅用于本地测试 |
 | 修改了运行时插件但界面没变化 | 执行 `npm run build:runtime-plugins` 后重启 `dsh web`（必要时清理浏览器缓存） |

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const text=fs.readFileSync(require('node:path').join(__dirname,'../../web/dist/plugins/client-runtime.js'),'utf8');
+const text=fs.readFileSync(require('node:path').join(__dirname,'../../dist/web/plugins/client-runtime.js'),'utf8');
 const start=text.indexOf('const HISTORY_PAGE_MESSAGES'),end=text.indexOf('\n\t\tvar SessionManager = class',start);
 const ctx={console,clearTimeout,conversationInput:x=>x};vm.runInNewContext(text.slice(start,end)+';this.TestSession=Session;',ctx);
 const managerStart=text.indexOf('\n\t\tvar SessionManager = class');

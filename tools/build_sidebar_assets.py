@@ -85,7 +85,7 @@ def main():
         for relative in outputs:
             (plugin / relative).write_bytes((staging / pathlib.Path(relative).name).read_bytes())
         # The core attachment dialog uses the same pinned document renderer.
-        (root / "web/dist/plugins/docx-preview-runtime.js").write_bytes((plugin / "lib/docx.js").read_bytes())
+        (root / "dist/web/plugins/docx-preview-runtime.js").write_bytes((plugin / "lib/docx.js").read_bytes())
     (plugin / "vendor-lock.json").write_text(json.dumps({"builder": "esbuild@" + versions.pop("esbuild"),
         "target": "es2022", "format": "iife", "resolution": "pinned-module-tree", "dependencies": versions,
         "outputs": outputs}, indent=2) + "\n", encoding="utf8", newline="\n")

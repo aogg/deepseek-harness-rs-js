@@ -20,13 +20,15 @@
 
 ```
 JS_ROOT/
-  web/dist/index.html
-  web/dist/plugins/manifest.json
-  web/dist/plugins/*.js
-  web/dist/assets/*
+  dist/web/index.html
+  dist/web/plugins/manifest.json
+  dist/web/plugins/*.js
+  dist/web/assets/*
   plugins/<pkg>/package.json
   plugins/<pkg>/lib/client.js
 ```
+
+（旧布局 `web/dist/...` 仍被 Host 兼容读取，优先 `dist/web`。）
 
 不复制、不解压，直接以该目录作为 JS 资产根。
 
@@ -47,7 +49,7 @@ JS_ROOT/
 ```
 dsh-js-bundle-v<version>/
   manifest.json            # schemaVersion/name/version/hostRange/files{sha256}
-  web/dist/...
+  dist/web/...             # 前端成品
   plugins/...
   runtime-js/...           # runner.cjs / computer-js.cjs / acorn.cjs(+ACORN-LICENSE) / browser-video.js
   installer/...            # native-install-upgrade.cjs
@@ -63,10 +65,10 @@ dsh-js-bundle-v<version>/
 ```
 https://example.com/dsh-js-bundle-v<version>/
   manifest.json            # schemaVersion/name/version/hostRange/files{相对路径: sha256}
-  web/dist/index.html
-  web/dist/plugins/manifest.json
-  web/dist/plugins/*.js
-  web/dist/assets/*
+  dist/web/index.html
+  dist/web/plugins/manifest.json
+  dist/web/plugins/*.js
+  dist/web/assets/*
   plugins/<pkg>/package.json
   plugins/<pkg>/lib/client.js
 ```

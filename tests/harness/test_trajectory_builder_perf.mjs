@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-const bundle = fs.readFileSync(new URL("../../web/dist/plugins/ui-trajectory.js", import.meta.url), "utf8");
+const bundle = fs.readFileSync(new URL("../../dist/web/plugins/ui-trajectory.js", import.meta.url), "utf8");
 const start = bundle.indexOf("\t\tconst EMPTY_LIST = [];");
 const end = bundle.indexOf("\t\t/** Trajectory target factory", start);
 assert.notEqual(start, -1, "trajectory builder start marker");

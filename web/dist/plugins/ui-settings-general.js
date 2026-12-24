@@ -435,6 +435,25 @@ window.__ModuleLoader__.load({
 			tag.textContent = securityCss;
 			document.head.appendChild(tag);
 		}
+		// 数字设置输入：编辑期间只更新本地草稿，失焦或回车时一次性提交（避免逐键触发 settings.mutate，
+		// 也避免保存期间控件被禁用导致后续按键丢失或中间值触发校验错误）。
+		function NumberSettingInput({ id, value, disabled, min, max, onCommit }) {
+			const toText = (v) => (v === null || v === undefined ? "" : String(v));
+			const [draft, setDraft] = (0, react.useState)(toText(value));
+			(0, react.useEffect)(() => { setDraft(toText(value)); }, [value]);
+			const commit = () => {
+				const text = draft.trim();
+				if (text === "" || !/^-?\d+$/.test(text)) { setDraft(toText(value)); return; }
+				const next = Number(text);
+				if ((min !== void 0 && next < min) || (max !== void 0 && next > max)) { setDraft(toText(value)); return; }
+				if (next === value) return;
+				onCommit(next);
+			};
+			return (0, react_jsx_runtime.jsx)("input", { id, disabled, type: "number", min, max, step: 1, value: draft,
+				onChange: (event) => setDraft(event.target.value),
+				onBlur: commit,
+				onKeyDown: (event) => { if (event.key === "Enter") { event.preventDefault(); commit(); } } });
+		}
 		function SecuritySection({ api }) {
 			const [state, setState] = (0, react.useState)({ loading: true, error: null, namespace: null, timeout: 300, preset: "workspace-write" });
 			const [saving,setSaving]=react.useState(false),savingNow=react.useRef(false);
@@ -472,7 +491,7 @@ window.__ModuleLoader__.load({
 			return (0, react_jsx_runtime.jsxs)("section", { className: "dshSecurity", children: [
 				(0, react_jsx_runtime.jsxs)("div", { className: "dshSecurityHeader", children: [(0, react_jsx_runtime.jsx)("h2", { children: "安全盾" }), (0, react_jsx_runtime.jsx)("div", { className: "dshSecurityIntro", children: "控制工具在执行前如何审批。修改会立即保存并应用到当前 Host。" })] }),
 				state.namespace && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
-					(0, react_jsx_runtime.jsxs)("div", { className: "dshSecurityGroup", children: [(0, react_jsx_runtime.jsx)("div", { className: "dshSecurityGroupTitle", children: "审批行为" }), row("timeout", "审批超时", "等待对话中确认的最长时间。超时后按无人确认策略处理。", (0, react_jsx_runtime.jsx)("input", { id: "security-timeout", disabled:saving||state.loading, type: "number", min: 5, max: 300, step: 1, value: securityValue("approvalTimeoutSeconds", 300), onChange: (event) => setField("approvalTimeoutSeconds", Number(event.target.value)) })), row("unattended", "无人确认", "没有可用浏览器、断线或超时后的默认处理。", select("security-unattended", "unattendedPolicy", "deny", [["deny", "拒绝（推荐）"], ["allow-safe-only", "仅允许安全操作"], ["allow-all", "允许可审批操作"]]))] }),
+					(0, react_jsx_runtime.jsxs)("div", { className: "dshSecurityGroup", children: [(0, react_jsx_runtime.jsx)("div", { className: "dshSecurityGroupTitle", children: "审批行为" }), row("timeout", "审批超时", "等待对话中确认的最长时间。超时后按无人确认策略处理。", (0, react_jsx_runtime.jsx)(NumberSettingInput, { id: "security-timeout", disabled: saving||state.loading, min: 5, max: 300, value: securityValue("approvalTimeoutSeconds", 300), onCommit: (next) => setField("approvalTimeoutSeconds", next) })), row("unattended", "无人确认", "没有可用浏览器、断线或超时后的默认处理。", select("security-unattended", "unattendedPolicy", "deny", [["deny", "拒绝（推荐）"], ["allow-safe-only", "仅允许安全操作"], ["allow-all", "允许可审批操作"]]))] }),
                     (0, react_jsx_runtime.jsxs)("div", { className: "dshSecurityGroup", children: [(0, react_jsx_runtime.jsx)("div", { className: "dshSecurityGroupTitle", children: "工具与路径" }), row("risk", "破坏性命令", "跟随访问模式时，完全访问允许普通删除、重置等命令；也可单独指定始终询问或拒绝。", select("security-risk", "riskToolPolicy", "follow-access", [["follow-access", "跟随访问模式（默认）"], ["ask", "始终询问"], ["deny", "直接拒绝"]])), row("outside", "工作区外写入", "默认跟随真实会话权限：完全访问允许普通跨目录写入，受限模式按目录确认；独立拒绝与敏感路径规则继续生效。", select("security-outside-write", "outsideWritePolicy", "follow-access", [["follow-access", "跟随访问模式（默认）"], ["ask-directory", "始终按目录询问，可记忆"], ["ask-every-time", "每次询问"], ["deny", "直接拒绝"], ["allow", "完全访问时允许"]])), row("sensitive", "敏感路径读取", ".env、SSH、云凭据等敏感位置；授权不会被记忆。", select("security-sensitive-read", "sensitiveReadPolicy", "ask", [["ask", "对话中询问"], ["deny", "直接拒绝"]])), row("credential", "凭据 Shell", "同时涉及凭据与网络传输的可疑命令按本项处理；完全访问不绕过此策略，询问授权不会记忆。", select("security-credential-shell", "credentialShellPolicy", "strict", [["strict", "严格阻断"], ["ask", "对话中询问"]]))] })
 				] }),
 				(0, react_jsx_runtime.jsx)("div", { className: "dshSecurityNotice", children: "子代理敏感路径保护始终生效。安全盾对已识别的操作执行上述策略；敏感与凭据规则不会被完全访问自动跳过。审批卡片显示在当前对话输入区上方。" }),
@@ -679,7 +698,9 @@ window.__ModuleLoader__.load({
 					(0, react_jsx_runtime.jsxs)("label", { htmlFor: "sub-" + f.field, children: [f.label, f.hint ? (0, react_jsx_runtime.jsx)("small", { children: f.hint }) : null] }, f.field + "-l"),
 					f.type === "select"
 						? (0, react_jsx_runtime.jsx)("select", { id: "sub-" + f.field, value: v(f.field) ?? "", onChange: (e) => setField(f.field, e.target.value), children: f.options.map(([val, label]) => (0, react_jsx_runtime.jsx)("option", { value: val, children: label }, val)) }, f.field)
-						: (0, react_jsx_runtime.jsx)("input", { id: "sub-" + f.field, type: f.type === "number" ? "number" : "text", inputMode: f.type === "number" ? "numeric" : void 0, step: f.type === "number" ? "1" : void 0, min: f.type === "number" ? "0" : void 0, value: v(f.field) ?? "", placeholder: f.placeholder, onChange: (e) => setField(f.field, f.type === "number" ? Number(e.target.value) : e.target.value) }, f.field)
+						: f.type === "number"
+							? (0, react_jsx_runtime.jsx)(NumberSettingInput, { id: "sub-" + f.field, min: 0, value: v(f.field) ?? "", onCommit: (next) => setField(f.field, next) }, f.field)
+							: (0, react_jsx_runtime.jsx)("input", { id: "sub-" + f.field, type: "text", value: v(f.field) ?? "", placeholder: f.placeholder, onChange: (e) => setField(f.field, e.target.value) }, f.field)
 				]).flat() }) }),
 				state.error && (0, react_jsx_runtime.jsx)("div", { className: "dshSubError", role: "alert", children: state.error })
 			] });

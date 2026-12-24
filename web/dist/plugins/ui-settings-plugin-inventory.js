@@ -828,6 +828,8 @@ window.__ModuleLoader__.load({
 			"remote",
 			"connection",
 			"sessions",
+			"workspaces",
+			"layout",
 			"remote.pluginInventory"
 		];
 		/** Contribute the lazy inventory tab to the Plugins settings section. */

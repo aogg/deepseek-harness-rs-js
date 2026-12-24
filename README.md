@@ -17,7 +17,7 @@
 
 | 路径 | 内容 |
 |---|---|
-| `web/` | Vite 前端工程：`src/`（runtime-plugins 源码）、`dist/`（预编译发布产物，必须随仓库维护）、`public/`、`lib/`、`stress-tests/` |
+| `web/` | Vite 前端工程：`src/`（runtime-plugins 源码）、`dist/`（构建产物，不入库，本地生成）、`public/`、`lib/`、`stress-tests/` |
 | `plugins/` | 内置（bundled）插件包，对应 dsh-rs 的 `<JS_ROOT>/plugins/<name>/package.json + lib/client.js` |
 | `runtime-js/` | dsh-rs 的运行时内核（Host 在运行期按 `JS_ROOT/runtime-js/` 读取）：`runner.cjs`（code_runtime）、`computer-js.cjs` + `acorn.cjs`(+`ACORN-LICENSE`)（computer_use_js）、`browser-video.js`（视频帧脚本） |
 | `installer/` | 安装期升级迁移脚本 `native-install-upgrade.cjs`（dsh-rs 打包时从 `--js-dir`/`DSH_JS_DIR` 读取并注入期望哈希） |
@@ -30,7 +30,7 @@
 
 ## 快速接入
 
-dsh-rs 使用官方安装包时已内置本仓库产物，无需单独安装。源码联调三步：克隆本仓库 →（可选）`npm run build:runtime-plugins` → 用 `--js-dir` 指向本仓库根目录启动 `dsh web`。三种配置方式与优先级（命令行 > 环境变量 > `settings.json` 的 `jsBundle` > 可执行文件邻接目录）见[安装指南](docs/installation.md)与[配置说明](docs/configuration.md)；可发布归档 `npm run bundle` 产出 `dist/dsh-js-bundle-v<version>.tar.gz`。
+dsh-rs 使用官方安装包时已内置本仓库产物，无需单独安装。源码联调：克隆本仓库 → 准备 `web/dist/`（构建产物不入库，见[安装指南](docs/installation.md)）→（可选）`npm run build:runtime-plugins` → 用 `--js-dir` 指向本仓库根目录启动 `dsh web`。三种配置方式与优先级（命令行 > 环境变量 > `settings.json` 的 `jsBundle` > 可执行文件邻接目录）见[安装指南](docs/installation.md)与[配置说明](docs/configuration.md)；可发布归档 `npm run bundle` 产出 `dist/dsh-js-bundle-v<version>.tar.gz`。
 
 ## 插件迁移承诺
 

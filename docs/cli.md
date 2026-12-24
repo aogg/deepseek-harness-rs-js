@@ -20,7 +20,7 @@
 
 | 命令 | 说明 |
 |---|---|
-| `npm run build --prefix web` | `vite build`，重新生成 `web/dist/`（发布产物必须随仓库提交） |
+| `npm run build --prefix web` | `vite build`，生成 `web/dist/`（构建产物不入库，需在带 workspace 依赖的环境执行） |
 | `npm run dev --prefix web` | `vite` 开发服务器 |
 | `npm run watch --prefix web` | `vite build --watch` |
 | `npm run build:runtime-plugins --prefix web` | 同步运行时插件并重算 `web/dist/plugins/manifest.json`（根目录同名脚本即为其转发） |

@@ -1,8 +1,18 @@
 node_modules/
 __pycache__/
 *.py[cod]
-/dist/
 .DS_Store
 *.log
 .claude/runtimes/
 .claude/ai-auto/
+
+# 构建/打包产物：不入库，本地生成
+/dist/
+/web/dist/
+
+# 侧栏插件由 tools/build_sidebar_assets.py 从 vendor-src 生成的 vendor 资源
+/plugins/dsh-sidebar-workbench-suite/lib/editor.js
+/plugins/dsh-sidebar-workbench-suite/lib/markdown.js
+/plugins/dsh-sidebar-workbench-suite/lib/mermaid.js
+/plugins/dsh-sidebar-workbench-suite/lib/docx.js
+/plugins/dsh-sidebar-workbench-suite/lib/pdf.js

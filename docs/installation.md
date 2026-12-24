@@ -55,7 +55,7 @@ JS_ROOT/
   runtime-js/browser-video.js
 ```
 
-仓库默认已包含预编译的 `web/dist/`，克隆后无需先构建即可被 Host 加载；只有修改源码后才需要重新构建。
+`web/dist/` 是构建产物，**不入库**（已在 `.gitignore` 忽略），克隆后需先准备好 `web/dist/` 才能被 Host 加载。本仓库独立检出不含 `@deepseek-ai/*` workspace 依赖，`vite build` 需在带 workspace 源码的环境（上游前端工程）执行，再把产出的 `dist/` 放到此处。
 
 ## 4. 构建与打包
 
@@ -102,13 +102,14 @@ dsh web --port 58080 \
 
 | 路径 | 说明 |
 |---|---|
-| `web/` | Vite 前端工程（`vite.config.ts`）。`npm run build --prefix web`（`vite build`）、`npm run dev --prefix web`（`vite`）、`npm run watch --prefix web`（`vite build --watch`）；`web/dist/` 为预编译发布产物，必须随仓库维护 |
+| `web/` | Vite 前端工程（`vite.config.ts`）。`npm run build --prefix web`（`vite build`）、`npm run dev --prefix web`（`vite`）、`npm run watch --prefix web`（`vite build --watch`）；`web/dist/` 为构建产物，不入库（`.gitignore` 忽略） |
 | `web/src/runtime-plugins/*.js` | 运行时插件源码；`npm run build:runtime-plugins` 把它们复制进 `web/dist/plugins`，合并 `src/runtime-plugin-manifest.json`，并按文件 sha256 重算 `manifest.rev`/`entry.rev` |
-| `plugins/<name>/` | 内置（bundled）插件包：`package.json` + `lib/client.js`，对应 Host 的 `<JS_ROOT>/plugins/<pkg>/` |
+| `plugins/<name>/` | 内置（bundled）插件包：`package.json` + `lib/client.js`，对应 Host 的 `<JS_ROOT>/plugins/<pkg>/`；`dsh-sidebar-workbench-suite/lib/` 下的 `editor.js`、`markdown.js`、`mermaid.js`、`docx.js`、`pdf.js` 是 `tools/build_sidebar_assets.py` 从 `vendor-src/` 生成的产物，不入库 |
 | `runtime-js/` | 4 个运行时内核脚本（`runner.cjs`、`computer-js.cjs` + `acorn.cjs`、`browser-video.js`） |
 | `installer/native-install-upgrade.cjs` | 安装期升级迁移脚本，由 rs 发布脚本注入期望哈希后打进 Windows 包 |
 | `tests/` | JS DOM/契约 harness（`harness/`）、官方 npm 包参考副本（`compat-fixtures/`）、Flutter 握手 fixture（`flutter/`）、端到端测试（`e2e/`） |
 | `archive/` | 只存档不运行：examples 示例插件、count-loc、旧 CDP spike、zsui 对比 demo |
+| `tools/build_sidebar_assets.py` | 从 `plugins/dsh-sidebar-workbench-suite/vendor-src/` 构建侧栏 vendor 资源（产物不入库，打包前需先构建） |
 | `tools/stage_js_bundle.py` | bundle 打包脚本 |
 
 ## 6. 测试

@@ -28,6 +28,6 @@
     "lib/markdown.js": "sha256:329c23964f24e62967aed9d7a414e8625ea5f582c972f10f1ea4c7abc5103651",
     "lib/mermaid.js": "sha256:c2e9bfb2af758128ad383f7aea2d6bec40c38762c684cfc6efddbf4ab122c847",
     "lib/docx.js": "sha256:9151f3203fa3ccc05479754ffd68719d1a9e8e1390af43c13897bcd8735ec206",
-    "lib/pdf.js": "sha256:facfc5262d9db79c19fbe5bb7cf214d183af7cf3b9f55b1fcaf00c6b5848df7e"
+    "lib/pdf.js": "sha256:7e95dce95d576f2bd8b3e842addba14677774a2d59d1a8e67577507f723254a2"
   }
 }

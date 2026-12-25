@@ -19,6 +19,7 @@ import hashlib
 import io
 import json
 import pathlib
+import re
 import tarfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -110,6 +111,41 @@ def validate() -> str:
         for path in entry.rglob("*"):
             if path.is_symlink():
                 raise SystemExit(f"bundled plugin contains a symlink: {path}")
+        plugin_manifest = json.loads(package.read_text(encoding="utf-8"))
+        assets = ((plugin_manifest.get("dsh") or {}).get("client") or {}).get("assets") or {}
+        if not isinstance(assets, dict):
+            raise SystemExit(f"bundled plugin has invalid client assets: {entry.name}")
+        plugin_root_path = entry.resolve()
+        for asset_name, relative in assets.items():
+            if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\.js", asset_name):
+                raise SystemExit(f"bundled plugin has unsafe client asset name: {entry.name}/{asset_name}")
+            if not isinstance(relative, str):
+                raise SystemExit(f"bundled plugin has non-string client asset path: {entry.name}/{asset_name}")
+            try:
+                asset_path = (entry / relative).resolve()
+            except (OSError, RuntimeError):
+                asset_path = None
+            if (
+                asset_path is None
+                or not asset_path.is_relative_to(plugin_root_path)
+                or asset_path.suffix != ".js"
+                or not asset_path.is_file()
+            ):
+                raise SystemExit(
+                    f"bundled plugin client asset is missing or unsafe: {entry.name}/{asset_name} -> {relative}"
+                    "（先执行 npm run build 生成侧栏 vendor 资源）"
+                )
+    docx_runtime = source / "plugins" / "docx-preview-runtime.js"
+    docx_canonical = plugin_root / "dsh-sidebar-workbench-suite" / "lib" / "docx.js"
+    if (
+        not docx_runtime.is_file()
+        or not docx_canonical.is_file()
+        or docx_runtime.read_bytes() != docx_canonical.read_bytes()
+    ):
+        raise SystemExit(
+            "dist/web/plugins/docx-preview-runtime.js is missing or differs from"
+            " plugins/dsh-sidebar-workbench-suite/lib/docx.js（先执行 npm run build）"
+        )
     return version
 
 

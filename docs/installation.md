@@ -19,7 +19,7 @@
 | 项目 | 要求 |
 |---|---|
 | 宿主 | `deepseek-harness-rs`（版本需满足 bundle 的 `hostRange`，当前为 `>=0.1.3-alpha.38`） |
-| 运行时 | Node.js 与 npm（构建前端、同步运行时插件、打包与运行测试均需要；dsh-rs 官方包自带代码模式用 Node，但**构建本仓库**需系统 Node）与 Python 3（`npm run bundle` 与 `patch_optional_plugin_boot.py`） |
+| 运行时 | Node.js 与 npm（构建前端、同步运行时插件、打包与运行测试均需要；dsh-rs 官方包自带代码模式用 Node，但**构建本仓库**需系统 Node）与 Python 3（`npm run build` / `npm run bundle` 均需要：侧栏资源构建、可选插件启动补丁与打包脚本都是标准库 Python） |
 | 测试（可选） | `npm ci` 安装的 Cypress 16；`npm test` 的 js-root-flow 规格还需可用的 Playwright 与 `DSH_BIN`（见[命令行说明](cli.md)） |
 | 获取 dsh-rs | 使用官方包，或按 rs 安装指南从源码构建 `dsh` /`deepseek-harness-rs` |
 
@@ -65,7 +65,7 @@ JS_ROOT/
 ## 4. 构建与打包
 
 ```bash
-# 完整构建前端 → dist/web（vite build + 预编译基线插件 + runtime-plugins 覆盖 + 可选插件启动补丁）
+# 完整构建前端 → dist/web（vite build + 预编译基线插件 + runtime-plugins 覆盖 + 侧栏 vendor 资源 + 可选插件启动补丁 + 资源自检）
 npm install
 npm run build
 
@@ -83,7 +83,7 @@ dist/bundle/dsh-js-bundle-v<version>.tar.gz
 dist/bundle/SHA256SUMS.txt
 ```
 
-- 打包前 `tools/stage_js_bundle.py` 会校验：`dist/web/index.html` 存在；必需插件与运行时文件齐全（`connection.js`、`ui-settings-general.js`、`ui-permission.js`、`ui-input-trigger.js`、`ui-settings-models.js`、`ui-conversation.js`、`ui-theme.js`、`ui-trajectory.js`、`ui-model-selection.js`、`runtime-js/runner.cjs`、`runtime-js/computer-js.cjs`、`runtime-js/acorn.cjs`、`runtime-js/ACORN-LICENSE`、`runtime-js/browser-video.js`、`installer/native-install-upgrade.cjs`）；`dist/web/assets/optional-plugin-boot.js` 与源码一致；`manifest.json` 各条目的 `rev` 与对应 bundle 实际 sha256 前 16 位一致；不存在 `.tmp` / `.hermes-tmp*` 临时文件；`plugins/` 下每个插件都有 `package.json` 且不含符号链接。缺文件或校验失败会直接退出并给出原因；bundle 版本号取自 `web/package.json`。
+- 打包前 `tools/stage_js_bundle.py` 会校验：`dist/web/index.html` 存在；必需插件与运行时文件齐全（`connection.js`、`ui-settings-general.js`、`ui-permission.js`、`ui-input-trigger.js`、`ui-settings-models.js`、`ui-conversation.js`、`ui-theme.js`、`ui-trajectory.js`、`ui-model-selection.js`、`runtime-js/runner.cjs`、`runtime-js/computer-js.cjs`、`runtime-js/acorn.cjs`、`runtime-js/ACORN-LICENSE`、`runtime-js/browser-video.js`、`installer/native-install-upgrade.cjs`）；`dist/web/assets/optional-plugin-boot.js` 与源码一致；`manifest.json` 各条目的 `rev` 与对应 bundle 实际 sha256 前 16 位一致；不存在 `.tmp` / `.hermes-tmp*` 临时文件；`plugins/` 下每个插件都有 `package.json` 且不含符号链接；每个内置插件 `dsh.client.assets` 声明的资源文件存在且位于插件包内、为 `.js` 文件；`dist/web/plugins/docx-preview-runtime.js` 存在且与 `dsh-sidebar-workbench-suite/lib/docx.js` 一致。缺文件或校验失败会直接退出并给出原因；bundle 版本号取自 `web/package.json`。
 - bundle 布局：
 
 ```text
@@ -111,17 +111,17 @@ dsh web --port 58080 \
 
 | 路径 | 说明 |
 |---|---|
-| `web/` | Vite 前端工程（`vite.config.ts`）。根目录 `npm run build`（=`npm run build --workspace web`：`vite build` 输出到 `dist/web/`，再铺预编译基线插件、叠加 runtime-plugins 覆盖、打可选插件启动补丁）、`npm run dev --prefix web`、`npm run watch --prefix web`；构建产物在 `dist/web/`，不入库（`.gitignore` 忽略） |
+| `web/` | Vite 前端工程（`vite.config.ts`）。根目录 `npm run build`（=`npm run build --workspace web`：`vite build` 输出到 `dist/web/`，再铺预编译基线插件、叠加 runtime-plugins 覆盖、构建侧栏 vendor 资源、打可选插件启动补丁并自检插件声明资源）、`npm run dev --prefix web`、`npm run watch --prefix web`；构建产物在 `dist/web/`，不入库（`.gitignore` 忽略） |
 | `vendor/deepseek-harness/` | 官方 deepseek-harness 前端依赖包源码快照（`packages/client/*` 8 个包 + `vendor/*` 内核包 + `prebuilt/plugins/` 预编译基线插件），来源见 `SNAPSHOT.md`；`web/vite.config.ts` 别名直接指向这里的源码 |
-| `dist/` | 所有编译产物统一目录（不入库），每个一个目录：`dist/web/`（前端成品）、`dist/bundle/`（JS 归档包与 `SHA256SUMS.txt`） |
+| `dist/` | 所有编译产物统一目录（不入库）：`dist/web/`（前端成品）、`dist/bundle/`（JS 归档包与 `SHA256SUMS.txt`）、`dist/build/sidebar/`（侧栏资源构建用的隔离依赖树，首次 `npm run build` 自动按 `vendor-src` 锁文件 `npm ci`） |
 | `web/src/runtime-plugins/*.js` | 运行时插件源码；`npm run build:runtime-plugins` 把它们复制进 `dist/web/plugins`，合并 `src/runtime-plugin-manifest.json`，并按文件 sha256 重算 `manifest.rev`/`entry.rev` |
-| `plugins/<name>/` | 内置（bundled）插件包：`package.json` + `lib/client.js`，对应 Host 的 `<JS_ROOT>/plugins/<pkg>/`；`dsh-sidebar-workbench-suite/lib/` 下的 `editor.js`、`markdown.js`、`mermaid.js`、`docx.js`、`pdf.js` 是 `tools/build_sidebar_assets.py` 从 `vendor-src/` 生成的产物，不入库 |
+| `plugins/<name>/` | 内置（bundled）插件包：`package.json` + `lib/client.js`，对应 Host 的 `<JS_ROOT>/plugins/<pkg>/`；`dsh-sidebar-workbench-suite/lib/` 下的 `editor.js`、`markdown.js`、`mermaid.js`、`docx.js`、`pdf.js` 是 `tools/build_sidebar_assets.py` 从 `vendor-src/` 生成的产物，不入库，`npm run build` 会自动构建 |
 | `runtime-js/` | 4 个运行时内核脚本（`runner.cjs`、`computer-js.cjs` + `acorn.cjs`、`browser-video.js`） |
 | `installer/native-install-upgrade.cjs` | 安装期升级迁移脚本，由 rs 发布脚本注入期望哈希后打进 Windows 包 |
 | `tests/` | JS DOM/契约 harness（`harness/`）、官方 npm 包参考副本（`compat-fixtures/`）、Flutter 握手 fixture（`flutter/`）、端到端测试（`e2e/`） |
 | `archive/` | 只存档不运行：examples 示例插件、count-loc、旧 CDP spike、zsui 对比 demo |
-| `tools/build_sidebar_assets.py` | 从 `plugins/dsh-sidebar-workbench-suite/vendor-src/` 构建侧栏 vendor 资源（产物不入库，打包前需先构建） |
-| `tools/patch_optional_plugin_boot.py` | 给壳 bundle 打可选客户端插件启动补丁（`npm run build` 第 4 步自动执行） |
+| `tools/build_sidebar_assets.py` | 从 `plugins/dsh-sidebar-workbench-suite/vendor-src/` 构建侧栏 vendor 资源（产物不入库）；依赖隔离安装在 `dist/build/sidebar/`，`npm run build` 第 4 步自动执行 |
+| `tools/patch_optional_plugin_boot.py` | 给壳 bundle 打可选客户端插件启动补丁（`npm run build` 第 5 步自动执行） |
 | `tools/stage_js_bundle.py` | bundle 打包脚本（输出到 `dist/bundle/`） |
 
 ## 6. 测试

@@ -28,11 +28,11 @@
 | `tests/flutter/` | Flutter 桌面端启动握手测试的伪 dsh CLI fixture |
 | `tests/e2e/` | 启动 dsh-rs 的端到端流程测试（Playwright 无头浏览器 + Cypress 设置面板套件） |
 | `archive/` | 只存档不运行：examples 示例插件、count-loc、旧 CDP spike、zsui 对比 demo |
-| `tools/` | JS 资产构建 / 修补 / 打包脚本：`patch_optional_plugin_boot.py`（壳 bundle 的可选插件启动补丁，`npm run build` 最后一步自动执行）、`stage_js_bundle.py`（产出 bundle）、`build_sidebar_assets.py` |
+| `tools/` | JS 资产构建 / 修补 / 打包脚本：`build_sidebar_assets.py`（侧栏 vendor 资源，`npm run build` 自动执行）、`patch_optional_plugin_boot.py`（壳 bundle 的可选插件启动补丁，`npm run build` 自动执行）、`stage_js_bundle.py`（产出 bundle） |
 
 ## 快速接入
 
-dsh-rs 使用官方安装包时已内置本仓库产物，无需单独安装。源码联调：克隆本仓库 → `npm install` → `npm run build`（用仓库内 `vendor/deepseek-harness/` 的官方包源码编译前端并同步运行时插件，产出 `dist/web/`；构建产物不入库，见[安装指南](docs/installation.md)）→ 用 `--js-dir` 指向本仓库根目录启动 `dsh web`。三种配置方式与优先级（命令行 > 环境变量 > `settings.json` 的 `jsBundle` > 可执行文件邻接目录）见[安装指南](docs/installation.md)与[配置说明](docs/configuration.md)；可发布归档 `npm run bundle` 产出 `dist/bundle/dsh-js-bundle-v<version>.tar.gz`。
+dsh-rs 使用官方安装包时已内置本仓库产物，无需单独安装。源码联调：克隆本仓库 → `npm install` → `npm run build`（用仓库内 `vendor/deepseek-harness/` 的官方包源码编译前端并同步运行时插件、构建侧栏资源，产出 `dist/web/`；构建产物不入库，见[安装指南](docs/installation.md)）→ 用 `--js-dir` 指向本仓库根目录启动 `dsh web`。三种配置方式与优先级（命令行 > 环境变量 > `settings.json` 的 `jsBundle` > 可执行文件邻接目录）见[安装指南](docs/installation.md)与[配置说明](docs/configuration.md)；可发布归档 `npm run bundle` 产出 `dist/bundle/dsh-js-bundle-v<version>.tar.gz`。
 
 ## 插件迁移承诺
 

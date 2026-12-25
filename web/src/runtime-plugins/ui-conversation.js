@@ -9,6 +9,7 @@ window.__ModuleLoader__.load({
 		let _deepseek_ai_cordis = require("@deepseek-ai/cordis");
 		let react_jsx_runtime = require("react/jsx-runtime");
 		let react = require("react");
+		let react_dom = require("react-dom");
 		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 		let _deepseek_ai_dsh_client_ui_attachment = require("@deepseek-ai/dsh-client-ui-attachment");
 		//#region lib/types/client/stores.js
@@ -5401,7 +5402,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0dsh-css:D:\HermesTemp\deepseek-harness\packages\client\ui-conversation\src\client\chat\MessageIconActions.module.css.mjs
-		const css$12 = ".fnCloG_actions{align-items:center;gap:10px;height:28px;display:flex}.fnCloG_timeStart{color:var(--dsw-alias-label-tertiary);white-space:nowrap;padding-right:12px;font-size:14px;line-height:24px}.fnCloG_timeEnd{color:var(--dsw-alias-label-tertiary);white-space:nowrap;padding-left:12px;font-size:14px;line-height:24px}.fnCloG_runTimeDot{margin:0 10px}@media (hover:hover){[data-time-hover-root] :is(.fnCloG_timeStart,.fnCloG_timeEnd){opacity:0;transition:opacity 80ms}[data-time-hover-root]:hover :is(.fnCloG_timeStart,.fnCloG_timeEnd),[data-time-hover-root]:focus-within :is(.fnCloG_timeStart,.fnCloG_timeEnd){opacity:1}}.fnCloG_action{width:28px;height:28px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:28px;justify-content:center;align-items:center;padding:6px;display:inline-flex}.fnCloG_action:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}.fnCloG_action[data-unavailable]{cursor:default;opacity:.4}.fnCloG_action[data-unavailable]:hover{color:var(--dsw-alias-label-tertiary);background:0 0}.fnCloG_visuallyHidden{clip:rect(0 0 0 0);white-space:nowrap;width:1px;height:1px;position:absolute;overflow:hidden}";
+		const css$12 = ".fnCloG_actions{align-items:center;gap:8px;height:calc(28px + var(--dsh-content-font-delta,0px));display:flex}.fnCloG_timeStart{color:var(--dsw-alias-label-tertiary);white-space:nowrap;padding-right:12px;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(24px + var(--dsh-content-font-delta,0px))}.fnCloG_timeEnd{color:inherit;white-space:nowrap;font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);line-height:calc(24px + var(--dsh-content-font-delta,0px))}.fnCloG_endInfo{display:inline-flex;align-items:center;gap:8px;min-width:0;margin-left:8px;color:var(--dsw-alias-label-tertiary)}@media (hover:hover){[data-actions-reveal='hover'] .fnCloG_actions,:is([data-chat-flow-kind='user'],[data-chat-flow-kind='steering']):has(~ :is([data-chat-flow-kind='user'],[data-chat-flow-kind='steering'])) .fnCloG_actions{opacity:0;transition:opacity 80ms}[data-actions-reveal='hover']:hover .fnCloG_actions,[data-actions-reveal='hover']:focus-within .fnCloG_actions,:is([data-chat-flow-kind='user'],[data-chat-flow-kind='steering']):has(~ :is([data-chat-flow-kind='user'],[data-chat-flow-kind='steering'])):hover .fnCloG_actions,:is([data-chat-flow-kind='user'],[data-chat-flow-kind='steering']):has(~ :is([data-chat-flow-kind='user'],[data-chat-flow-kind='steering'])):focus-within .fnCloG_actions{opacity:1}[data-actions-reveal='hover'] .fnCloG_actions:has([data-action-ongoing]){opacity:1}}.fnCloG_action{width:calc(28px + var(--dsh-content-font-delta,0px));height:calc(28px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:var(--dsw-radius-sm);justify-content:center;align-items:center;padding:6px;display:inline-flex}.fnCloG_action svg{flex:none;width:calc(15px + var(--dsh-content-font-delta,0px));height:calc(15px + var(--dsh-content-font-delta,0px))}.fnCloG_actions[data-clock='end'] .fnCloG_action svg{flex:none;width:calc(16px + var(--dsh-content-font-delta,0px));height:calc(16px + var(--dsh-content-font-delta,0px))}@media (hover:hover){.fnCloG_action:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}}.fnCloG_action[data-read-aloud='playing']{color:var(--dsw-alias-state-business-primary)}.fnCloG_action[data-unavailable]{cursor:default;opacity:.4}@media (hover:hover){.fnCloG_action[data-unavailable]:hover{color:var(--dsw-alias-label-tertiary);background:0 0}}.fnCloG_visuallyHidden{clip:rect(0 0 0 0);white-space:nowrap;width:1px;height:1px;position:absolute;overflow:hidden}";
 		const tagId$12 = "@deepseek-ai/dsh-client-ui-conversation/MessageIconActions.module.css";
 		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId$12) + "]") === null) {
 			const tag = document.createElement("style");
@@ -5425,7 +5426,7 @@ window.__ModuleLoader__.load({
 		* @param props - Copy text, event time, clock side, branch callback, className.
 		* @returns The actions row element.
 		*/
-		function MessageIconActions({ text, time, runMs, ttftMs, tokensPerSecond, clock, onBranch, branchUnavailable = false, className, extraActions, usageAction, t }) {
+		function MessageIconActions({ text, time, clock, onBranch, branchUnavailable = false, className, extraActions, usageAction, t, readAloud = false }) {
 			const day = useCalendarDay();
 			const reasonId = (0, react.useId)();
 			const [copied, setCopied] = (0, react.useState)(false);
@@ -5433,7 +5434,8 @@ window.__ModuleLoader__.load({
 			const copyTimer = (0, react.useRef)(null);
 			const copyEpoch = (0, react.useRef)(0);
 			const [speaking, setSpeaking] = (0, react.useState)(false);
-			const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window && text.trim() !== "";
+			const canSpeak = readAloud && typeof window !== "undefined" && "speechSynthesis" in window && text.trim() !== "";
+			const speakLabel = speaking ? t("message.stopReading") : t("message.read");
 			const onSpeak = () => {
 				if (!canSpeak) return;
 				if (speaking) {
@@ -5473,44 +5475,13 @@ window.__ModuleLoader__.load({
 					}, 1e3);
 				});
 			}, [copied, text]);
-			const clockEl = time === void 0 ? null : (0, react_jsx_runtime.jsxs)("span", {
+			const clockEl = time === void 0 ? null : (0, react_jsx_runtime.jsx)("span", {
 				className: clock === "start" ? MessageIconActions_module_css_default.timeStart : MessageIconActions_module_css_default.timeEnd,
-				children: [
-					formatMessageClock(time, t, day),
-					runMs !== void 0 && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
-						" ",
-						(0, react_jsx_runtime.jsx)("span", {
-							className: MessageIconActions_module_css_default.runTimeDot,
-							"aria-hidden": true,
-							children: "·"
-						}),
-						" ",
-						t("message.ranFor", { duration: formatRunDuration(runMs, t) })
-					] }),
-					ttftMs !== void 0 && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
-						" ",
-						(0, react_jsx_runtime.jsx)("span", {
-							className: MessageIconActions_module_css_default.runTimeDot,
-							"aria-hidden": true,
-							children: "·"
-						}),
-						" ",
-						t("message.ttft", { seconds: formatLatencySeconds(ttftMs) })
-					] }),
-					tokensPerSecond !== void 0 && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
-						" ",
-						(0, react_jsx_runtime.jsx)("span", {
-							className: MessageIconActions_module_css_default.runTimeDot,
-							"aria-hidden": true,
-							children: "·"
-						}),
-						" ",
-						t("message.tokensPerSecond", { tps: formatTokensPerSecond(tokensPerSecond) })
-					] })
-				]
+				children: formatMessageClock(time, t, day)
 			});
 			return (0, react_jsx_runtime.jsxs)("div", {
 				className: className === void 0 ? MessageIconActions_module_css_default.actions : `${MessageIconActions_module_css_default.actions} ${className}`,
+				"data-clock": clock,
 				children: [
 					clock === "start" ? clockEl : null,
 					(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
@@ -5524,20 +5495,21 @@ window.__ModuleLoader__.load({
 							children: copied ? (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconCheckOutline16, {}) : (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconCopyOutline16, {})
 						})
 					}),
+					extraActions,
 					canSpeak && (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
-						label: speaking ? "停止朗读" : "朗读",
+						label: speakLabel,
 						side: "bottom",
 						children: (0, react_jsx_runtime.jsx)("button", {
 							type: "button",
 							className: MessageIconActions_module_css_default.action,
-							"aria-label": speaking ? "停止朗读" : "朗读",
+							"aria-label": speakLabel,
 							"aria-pressed": speaking,
+							"data-read-aloud": speaking ? "playing" : "idle",
+							"data-action-ongoing": speaking ? "" : void 0,
 							onClick: onSpeak,
 							children: (0, react_jsx_runtime.jsx)("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, "aria-hidden": true, children: speaking ? (0, react_jsx_runtime.jsx)("rect", { x: 7, y: 7, width: 10, height: 10, rx: 1.5 }) : (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("path", { d: "M5 9v6h4l5 4V5L9 9H5Z" }), (0, react_jsx_runtime.jsx)("path", { d: "M17 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" })] }) })
 						})
 					}),
-					extraActions,
-					usageAction,
 					onBranch !== void 0 && (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
 						label: branchUnavailable ? t("message.branchUnavailable") : t("message.branch"),
 						side: "bottom",
@@ -5557,7 +5529,10 @@ window.__ModuleLoader__.load({
 						className: MessageIconActions_module_css_default.visuallyHidden,
 						children: t("message.branchUnavailable")
 					}),
-					clock === "end" ? clockEl : null
+					clock === "end" ? (0, react_jsx_runtime.jsxs)("span", {
+						className: MessageIconActions_module_css_default.endInfo,
+						children: [usageAction, clockEl]
+					}) : usageAction
 				]
 			});
 		}
@@ -5758,7 +5733,6 @@ window.__ModuleLoader__.load({
 			return (0, react_jsx_runtime.jsxs)("div", {
 				className: MessageItem_module_css_default.userRow,
 				"data-pending-steering": pending || void 0,
-				"data-time-hover-root": true,
 				children: [(0, react_jsx_runtime.jsxs)("div", {
 					className: MessageItem_module_css_default.userStack,
 					children: [files.map((file, index) => react.createElement("button", { key: `${file.path}:${index}`, type: "button", "data-uploaded-file": true, disabled: !openFile, title: file.native ? file.name : file.path, "aria-label": t("file.open", { name: file.name }), onClick: () => openFile?.(file.path), style: { display: "flex", gap: 8, maxWidth: "100%", alignItems: "center", padding: "8px 12px", borderRadius: 10, border: "1px solid var(--dsw-alias-border-l2)", color: "var(--dsw-alias-label-primary)", background: "var(--dsw-alias-interactive-bg-hover)", cursor: openFile ? "pointer" : "default" } },
@@ -6887,13 +6861,19 @@ window.__ModuleLoader__.load({
 			"message.retry.delay": "重试延迟：",
 			"message.retry.failure": "失败原因：",
 			"message.turnError": "本轮运行失败",
+			"message.turnProcess.worked": "已完成",
+			"message.turnProcess.took": "已完成，用时 ",
+			"message.turnProcess.failed": "处理失败",
 			"message.maxTokens": "已达到输出 token 上限",
 			"message.maxTokens.hint": "回答被截断，已有输出保留在对话中。发送“继续”可让模型接着输出。",
 			"message.ranFor": "用时 {duration}",
 			"message.ttft": "首 token {seconds}秒",
 			"message.tokensPerSecond": "{tps} tok/s",
+			"message.read": "朗读",
+			"message.stopReading": "停止朗读",
 			"message.turnUsage.title": "本轮用量",
 			"message.turnUsage.consumed": "用量 {total}",
+			"message.turnUsage.count": "{count} tok",
 			"message.turnUsage.model": "提供方 / 模型",
 			"message.turnUsage.cacheHit": "缓存命中",
 			"message.turnUsage.input": "未缓存输入",
@@ -7227,13 +7207,19 @@ window.__ModuleLoader__.load({
 			"message.retry.delay": "Retry delay: ",
 			"message.retry.failure": "Failure reason: ",
 			"message.turnError": "This turn failed",
+			"message.turnProcess.worked": "Completed",
+			"message.turnProcess.took": "Completed in ",
+			"message.turnProcess.failed": "Failed",
 			"message.maxTokens": "Output token limit reached",
 			"message.maxTokens.hint": "The reply was cut off; earlier output is preserved in the conversation. Send \"continue\" to let the model resume.",
 			"message.ranFor": "Ran for {duration}",
 			"message.ttft": "TTFT {seconds}s",
 			"message.tokensPerSecond": "{tps} tok/s",
+			"message.read": "Read aloud",
+			"message.stopReading": "Stop reading",
 			"message.turnUsage.title": "Turn usage",
 			"message.turnUsage.consumed": "Usage {total}",
+			"message.turnUsage.count": "{count} tok",
 			"message.turnUsage.model": "Provider / model",
 			"message.turnUsage.cacheHit": "Cache hit",
 			"message.turnUsage.input": "Uncached input",
@@ -10482,6 +10468,52 @@ window.__ModuleLoader__.load({
 			});
 		});
 		//#endregion
+		/** Settled-Turn heading above the closing assistant reply, aligned with the official RC. */
+		function completedTurnHeading(turn, t) {
+			const reason = turn.end?.data?.reason?.kind;
+			const stopped = reason === "aborted" || reason === "interrupted";
+			const elapsed = turn.start === void 0 || turn.end === void 0 ? void 0 : Math.max(1e3, turn.end.time - turn.start.time);
+			const duration = elapsed === void 0 || stopped || reason === "error" ? void 0 : formatRunDuration(elapsed, t);
+			const announcement = stopped ? t("message.stopped") : reason === "error" ? t("message.turnProcess.failed") : t("message.turnProcess.worked");
+			const label = stopped ? t("message.stopped") : reason === "error" ? t("message.turnProcess.failed") : duration === void 0 ? t("message.turnProcess.worked") : `${t("message.turnProcess.took")}${duration}`;
+			return (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("span", {
+				className: "dshTurnProcessAnnouncement",
+				role: "status",
+				"aria-live": "polite",
+				"aria-atomic": "true",
+				style: {
+					clip: "rect(0 0 0 0)",
+					clipPath: "inset(50%)",
+					width: 1,
+					height: 1,
+					position: "absolute",
+					overflow: "hidden",
+					whiteSpace: "nowrap"
+				},
+				children: announcement
+			}), (0, react_jsx_runtime.jsx)("div", {
+				className: "dshTurnProcessHeading",
+				"data-turn-process": turn.turn ?? true,
+				dir: "auto",
+				style: {
+					boxSizing: "border-box",
+					display: "flex",
+					alignItems: "center",
+					width: "100%",
+					minWidth: 0,
+					height: "calc(33px + var(--dsh-content-font-delta, 0px))",
+					padding: "0 0 8px",
+					borderBottom: "0.5px solid var(--dsw-alias-border-l2)",
+					color: "var(--dsw-alias-label-tertiary)",
+					fontSize: "var(--dsh-content-font-size, 14px)",
+					lineHeight: "calc(24px + var(--dsh-content-font-delta, 0px))",
+					whiteSpace: "nowrap",
+					overflow: "hidden",
+					textOverflow: "ellipsis"
+				},
+				children: label
+			})] });
+		}
 		//#region lib/types/client/chat/AssistantNodeView.js
 		/** Streaming, settled, and interrupted Assistant states share one keyed renderer instance. */
 		const AssistantNodeView = (0, react.memo)(function AssistantNodeView({ node, useTurnData, openFile, loadImage, fileMentions, t }) {
@@ -10503,7 +10535,9 @@ window.__ModuleLoader__.load({
 				turn
 			]);
 			const mentions = (0, react.useMemo)(() => owner === void 0 ? void 0 : fileMentions(owner), [fileMentions, owner]);
-			return (0, react_jsx_runtime.jsx)(AssistantMarkdown, {
+			const isClosing = turn?.status === "closed" && data.finalNode !== void 0 && tail?.closing?.finalNode.seq === data.finalNode.seq && turn.end !== void 0;
+			const heading = isClosing ? completedTurnHeading(turn, t) : null;
+			const markdown = (0, react_jsx_runtime.jsx)(AssistantMarkdown, {
 				blocks: data.blocks,
 				streaming: data.status === "running",
 				interrupted: data.status === "interrupted",
@@ -10512,6 +10546,7 @@ window.__ModuleLoader__.load({
 				mentions,
 				t
 			});
+			return heading === null ? markdown : (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [heading, markdown] });
 		});
 		//#endregion
 		//#region \0dsh-css:D:\HermesTemp\deepseek-harness\packages\client\ui-conversation\src\client\chat\GenericCommandCard.module.css.mjs
@@ -10660,11 +10695,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region lib/types/client/chat/TurnUsagePanel.js
-		const turnStatStyleId = "dsh-turn-stat-dialogs";
-		if (typeof document !== "undefined" && document.getElementById(turnStatStyleId) === null) {
+		const turnUsageStyleId = "dsh-turn-usage-dialogs";
+		if (typeof document !== "undefined" && document.getElementById(turnUsageStyleId) === null) {
 			const style = document.createElement("style");
-			style.id = turnStatStyleId;
-			style.textContent = ".dshTurnStatRoot{position:relative;display:inline-flex}.dshTurnStatTrigger{height:28px;border:0;border-radius:14px;padding:4px 8px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;font:inherit}.dshTurnStatTrigger:hover,.dshTurnStatTrigger[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}.dshTurnStatDialog{position:absolute;right:0;bottom:calc(100% + 8px);z-index:1100;box-sizing:border-box;min-width:min(320px,calc(100vw - 24px));max-width:min(440px,calc(100vw - 24px));border:1px solid var(--dsw-alias-border-inverted);border-radius:12px;padding:14px;background:var(--dsw-specific-menu);box-shadow:var(--dsw-shadow-lv3);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}.dshTurnStatTitle{margin:0 0 10px;color:var(--dsw-alias-label-primary);font-weight:600}.dshTurnStatDetails{display:grid;grid-template-columns:minmax(100px,auto) minmax(0,1fr);gap:6px 16px;margin:0}.dshTurnStatDetails dt{color:var(--dsw-alias-label-tertiary)}.dshTurnStatDetails dd{margin:0;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}";
+			style.id = turnUsageStyleId;
+			style.textContent = ".dshTurnUsageRoot{display:inline-flex;min-width:0}.dshTurnUsageTrigger{display:inline-flex;align-items:center;gap:4px;min-width:0;height:calc(28px + var(--dsh-content-font-delta,0px));padding:6px 8px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);font-variant-numeric:tabular-nums;line-height:calc(24px + var(--dsh-content-font-delta,0px));white-space:nowrap;cursor:pointer}.dshTurnUsageTrigger svg{width:calc(15px + var(--dsh-content-font-delta,0px));height:calc(15px + var(--dsh-content-font-delta,0px));flex:none}.dshTurnUsageTrigger[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}@media (hover:hover){.dshTurnUsageTrigger:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}}.dshTurnUsageLabel{min-width:0;overflow:hidden;text-overflow:ellipsis}@media (max-width:480px){.dshTurnUsageTrigger{justify-content:center;width:calc(28px + var(--dsh-content-font-delta,0px));padding:6px}.dshTurnUsageLabel{display:none}}.dshTurnUsagePanel{position:fixed;z-index:1100;box-sizing:border-box;width:max-content;min-width:min(300px,calc(100vw - 24px));max-width:min(440px,calc(100vw - 24px));padding:16px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);box-shadow:var(--dsw-shadow-lv3);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;max-height:calc(100dvh - 24px);overflow-x:hidden;overflow-y:auto}.dshTurnUsageTitle{display:flex;justify-content:space-between;gap:16px;margin-bottom:8px;color:var(--dsw-alias-label-primary);font-weight:500}.dshTurnUsageTitleLabel{display:inline-flex;align-items:center;gap:6px;min-width:0}.dshTurnUsageTitleLabel svg{width:14px;height:14px;flex:none}.dshTurnUsageTitleValue{font-variant-numeric:tabular-nums}.dshTurnUsageRule{margin-bottom:10px;border-top:0.5px solid var(--dsw-alias-border-l2)}.dshTurnUsageDetails{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:6px 16px;margin:0;color:var(--dsw-alias-label-tertiary)}.dshTurnUsageDetails dt,.dshTurnUsageDetails dd{min-width:0;margin:0}.dshTurnUsageDetails dd{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;text-align:right}.dshTurnUsageDetails .dshTurnUsageRoute{overflow-wrap:anywhere}";
 			document.head.appendChild(style);
 		}
 		function turnUsageBuckets(value) {
@@ -10689,13 +10724,34 @@ window.__ModuleLoader__.load({
 				routes: value.routes
 			};
 		}
-		function useTurnStatDialog() {
+		/** Database glyph used by the Turn usage pill and its details dialog. */
+		function TurnUsageDatabaseIcon() {
+			return (0, react_jsx_runtime.jsxs)("svg", {
+				viewBox: "0 0 16 16",
+				fill: "none",
+				stroke: "currentColor",
+				strokeWidth: 1.2,
+				"aria-hidden": true,
+				children: [
+					(0, react_jsx_runtime.jsx)("path", { "vector-effect": "non-scaling-stroke", d: "M13.1967 5.1869C13.7232 4.77378 14.0003 4.30517 14.0001 3.82819C14.0003 3.3512 13.7232 2.88259 13.1967 2.46947C12.6702 2.05635 11.9128 1.71328 11.0006 1.47475C10.0885 1.23621 9.05371 1.11062 8.00039 1.1106C6.94707 1.11057 5.9123 1.23612 5.00009 1.47461C4.08742 1.71301 3.32948 2.05604 2.80249 2.46919C2.2755 2.88235 1.99805 3.35106 1.99805 3.82819C1.99805 4.30531 2.2755 4.77402 2.80249 5.18718C3.32948 5.60033 4.08742 5.94336 5.00009 6.18176C5.9123 6.42025 6.94707 6.5458 8.00039 6.54578C9.05371 6.54575 10.0885 6.42016 11.0006 6.18163C11.9128 5.94309 12.6702 5.60002 13.1967 5.1869Z" }),
+					(0, react_jsx_runtime.jsx)("path", { "vector-effect": "non-scaling-stroke", d: "M2 3.80371V11.7848" }),
+					(0, react_jsx_runtime.jsx)("path", { "vector-effect": "non-scaling-stroke", d: "M14 3.80371V11.7848" }),
+					(0, react_jsx_runtime.jsx)("path", { "vector-effect": "non-scaling-stroke", d: "M2 7.81396C2 8.60524 2.63214 9.36411 3.75736 9.92363C4.88258 10.4832 6.4087 10.7975 8 10.7975C9.5913 10.7975 11.1174 10.4832 12.2426 9.92363C13.3679 9.36411 14 8.60524 14 7.81396" }),
+					(0, react_jsx_runtime.jsx)("path", { "vector-effect": "non-scaling-stroke", d: "M2 11.7847C2 12.6081 2.63214 13.3977 3.75736 13.98C4.88258 14.5622 6.4087 14.8893 8 14.8893C9.5913 14.8893 11.1174 14.5622 12.2426 13.98C13.3679 13.3977 14 12.6081 14 11.7847" })
+				]
+			});
+		}
+		function TurnUsagePanel({ usage, t }) {
+			const normalized = turnUsageBuckets(usage);
 			const [open, setOpen] = (0, react.useState)(false);
 			const rootRef = (0, react.useRef)(null);
+			const triggerRef = (0, react.useRef)(null);
+			const panelRef = (0, react.useRef)(null);
+			const [pos, setPos] = (0, react.useState)(null);
 			(0, react.useEffect)(() => {
 				if (!open) return;
 				const close = (event) => {
-					if (event.key === "Escape" || rootRef.current !== null && !rootRef.current.contains(event.target)) setOpen(false);
+					if (event.key === "Escape" || rootRef.current !== null && !rootRef.current.contains(event.target) && (panelRef.current === null || !panelRef.current.contains(event.target))) setOpen(false);
 				};
 				document.addEventListener("keydown", close);
 				document.addEventListener("pointerdown", close);
@@ -10704,62 +10760,78 @@ window.__ModuleLoader__.load({
 					document.removeEventListener("pointerdown", close);
 				};
 			}, [open]);
-			return { open, setOpen, rootRef };
-		}
-		function TurnUsagePanel({ usage, t }) {
-			const normalized = turnUsageBuckets(usage);
-			const { open, setOpen, rootRef } = useTurnStatDialog();
+			(0, react.useLayoutEffect)(() => {
+				if (!open) {
+					setPos(null);
+					return;
+				}
+				const place = () => {
+					const trigger = triggerRef.current;
+					const panel = panelRef.current;
+					if (trigger === null || panel === null) return;
+					const rect = trigger.getBoundingClientRect();
+					const width = panel.offsetWidth;
+					const height = panel.offsetHeight;
+					const left = Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - width - 12));
+					let top = rect.top - 8 - height;
+					if (top < 12) top = Math.min(Math.max(12, window.innerHeight - height - 12), rect.bottom + 8);
+					setPos({ left, top });
+				};
+				place();
+				window.addEventListener("resize", place);
+				window.addEventListener("scroll", place, true);
+				return () => {
+					window.removeEventListener("resize", place);
+					window.removeEventListener("scroll", place, true);
+				};
+			}, [open]);
 			if (normalized === null) return null;
+			const totalLabel = t("message.turnUsage.consumed", { total: t("message.turnUsage.count", { count: formatTokens(normalized.totalTokens) }) });
+			const exactTotal = t("message.turnUsage.count", { count: formatExactTokens(normalized.totalTokens) });
 			const routes = Array.isArray(normalized.routes) ? normalized.routes.map((route) => `${route.provider}/${route.model}`).join(", ") : "";
 			const promptTokens = normalized.totalTokens - normalized.outputTokens;
 			const cacheHit = normalized.cacheReadTokens !== void 0 && promptTokens > 0 ? `${Math.round(normalized.cacheReadTokens / promptTokens * 1e3) / 10}%` : null;
 			return (0, react_jsx_runtime.jsxs)("span", {
 				ref: rootRef,
-				className: "dshTurnStatRoot",
-				children: [(0, react_jsx_runtime.jsx)("button", {
+				className: "dshTurnUsageRoot",
+				children: [(0, react_jsx_runtime.jsxs)("button", {
+					ref: triggerRef,
 					type: "button",
-					className: "dshTurnStatTrigger",
+					className: "dshTurnUsageTrigger",
 					"aria-haspopup": "dialog",
 					"aria-expanded": open,
+					"aria-label": totalLabel,
+					title: totalLabel,
 					onClick: () => setOpen(!open),
-					children: t("message.turnUsage.consumed", { total: formatTokens(normalized.totalTokens) })
-				}), open && (0, react_jsx_runtime.jsxs)("div", {
-					className: "dshTurnStatDialog",
+					children: [(0, react_jsx_runtime.jsx)(TurnUsageDatabaseIcon, {}), (0, react_jsx_runtime.jsx)("span", {
+						className: "dshTurnUsageLabel",
+						children: totalLabel
+					})]
+				}), open && (0, react_dom.createPortal)((0, react_jsx_runtime.jsxs)("div", {
+					ref: panelRef,
+					className: "dshTurnUsagePanel",
 					role: "dialog",
 					"aria-label": t("message.turnUsage.title"),
-					children: [(0, react_jsx_runtime.jsx)("div", { className: "dshTurnStatTitle", children: t("message.turnUsage.title") }), (0, react_jsx_runtime.jsxs)("dl", {
-						className: "dshTurnStatDetails",
-						children: [routes !== "" && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.model") }), (0, react_jsx_runtime.jsx)("dd", { children: routes })] }), cacheHit !== null && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.cacheHit") }), (0, react_jsx_runtime.jsx)("dd", { children: cacheHit })] }), (0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.input") }), (0, react_jsx_runtime.jsx)("dd", { children: formatExactTokens(normalized.uncachedInputTokens) }), normalized.cacheReadTokens !== void 0 && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.cacheRead") }), (0, react_jsx_runtime.jsx)("dd", { children: formatExactTokens(normalized.cacheReadTokens) })] }), normalized.cacheWriteTokens !== void 0 && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.cacheWrite") }), (0, react_jsx_runtime.jsx)("dd", { children: formatExactTokens(normalized.cacheWriteTokens) })] }), (0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.output") }), (0, react_jsx_runtime.jsx)("dd", { children: `${formatExactTokens(normalized.outputTokens)}${normalized.reasoningTokens !== void 0 ? ` ${t("message.turnUsage.reasoning", { tokens: formatExactTokens(normalized.reasoningTokens) })}` : ""}` })]
+					style: pos === null ? { left: 12, top: 12, visibility: "hidden" } : { left: pos.left, top: pos.top },
+					children: [(0, react_jsx_runtime.jsxs)("div", {
+						className: "dshTurnUsageTitle",
+						children: [(0, react_jsx_runtime.jsxs)("span", {
+							className: "dshTurnUsageTitleLabel",
+							children: [(0, react_jsx_runtime.jsx)(TurnUsageDatabaseIcon, {}), t("message.turnUsage.title")]
+						}), (0, react_jsx_runtime.jsx)("span", {
+							className: "dshTurnUsageTitleValue",
+							children: exactTotal
+						})]
+					}), (0, react_jsx_runtime.jsx)("div", { className: "dshTurnUsageRule" }), (0, react_jsx_runtime.jsxs)("dl", {
+						className: "dshTurnUsageDetails",
+						children: [routes !== "" && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.model") }), (0, react_jsx_runtime.jsx)("dd", { className: "dshTurnUsageRoute", children: routes })] }), cacheHit !== null && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.cacheHit") }), (0, react_jsx_runtime.jsx)("dd", { children: cacheHit })] }), (0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.input") }), (0, react_jsx_runtime.jsx)("dd", { children: formatExactTokens(normalized.uncachedInputTokens) }), normalized.cacheReadTokens !== void 0 && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.cacheRead") }), (0, react_jsx_runtime.jsx)("dd", { children: formatExactTokens(normalized.cacheReadTokens) })] }), normalized.cacheWriteTokens !== void 0 && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.cacheWrite") }), (0, react_jsx_runtime.jsx)("dd", { children: formatExactTokens(normalized.cacheWriteTokens) })] }), (0, react_jsx_runtime.jsx)("dt", { children: t("message.turnUsage.output") }), (0, react_jsx_runtime.jsx)("dd", { children: `${formatExactTokens(normalized.outputTokens)}${normalized.reasoningTokens !== void 0 ? ` ${t("message.turnUsage.reasoning", { tokens: formatExactTokens(normalized.reasoningTokens) })}` : ""}` })]
 					})]
-				})]
-			});
-		}
-		function TurnTimePanel({ runMs, tokensPerSecond, ttftMs, t }) {
-			const { open, setOpen, rootRef } = useTurnStatDialog();
-			return (0, react_jsx_runtime.jsxs)("span", {
-				ref: rootRef,
-				className: "dshTurnStatRoot",
-				children: [(0, react_jsx_runtime.jsx)("button", {
-					type: "button",
-					className: "dshTurnStatTrigger",
-					"aria-haspopup": "dialog",
-					"aria-expanded": open,
-					onClick: () => setOpen(!open),
-					children: t("message.ranFor", { duration: formatRunDuration(runMs, t) })
-				}), open && (0, react_jsx_runtime.jsxs)("div", {
-					className: "dshTurnStatDialog",
-					role: "dialog",
-					"aria-label": t("message.turnTime.title"),
-					children: [(0, react_jsx_runtime.jsx)("div", { className: "dshTurnStatTitle", children: t("message.turnTime.title") }), (0, react_jsx_runtime.jsxs)("dl", {
-						className: "dshTurnStatDetails",
-						children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnTime.duration") }), (0, react_jsx_runtime.jsx)("dd", { children: formatRunDuration(runMs, t) }), tokensPerSecond !== void 0 && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnTime.speed") }), (0, react_jsx_runtime.jsx)("dd", { children: t("message.tokensPerSecond", { tps: formatTokensPerSecond(tokensPerSecond) }) })] }), ttftMs !== void 0 && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)("dt", { children: t("message.turnTime.ttft") }), (0, react_jsx_runtime.jsx)("dd", { children: t("duration.seconds", { seconds: formatLatencySeconds(ttftMs) }) })] })]
-					})]
-				})]
+				}), document.body)]
 			});
 		}
 		//#endregion
 		//#region \0dsh-css:D:\HermesTemp\deepseek-harness\packages\client\ui-conversation\src\client\chat\TurnTailNodeView.module.css.mjs
-		const css = "._7E5VPG_root{flex-direction:column;gap:16px;display:flex}._7E5VPG_actions{margin-left:-6px}";
+		const css = "._7E5VPG_root{flex-direction:column;gap:16px;display:flex}._7E5VPG_actions{margin-top:4px;margin-left:-6px}";
 		const tagId = "@deepseek-ai/dsh-client-ui-conversation/TurnTailNodeView.module.css";
 		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") === null) {
 			const tag = document.createElement("style");
@@ -10778,6 +10850,19 @@ window.__ModuleLoader__.load({
 		const TurnTailNodeView = (0, react.memo)(function TurnTailNodeView({ node, openFile, forkAt, renderSlot, renderSlotChain, t, useSession }) {
 			const data = node.data;
 			const hasLaterChatNode = useSession((snapshot) => snapshot.chat.locations.getTurn(data.turn).at(-1) !== node.key);
+			const endsWithResponse = useSession((snapshot) => {
+				const turnOrder = snapshot.chat.timeline.turnOrder;
+				if (turnOrder.at(-1) !== data.turn) return false;
+				const keys = snapshot.chat.locations.getTurn(data.turn);
+				for (let index = keys.length - 1; index >= 0; index--) {
+					const candidate = snapshot.chat.nodes.get(keys[index]);
+					if (candidate === void 0 || candidate.kind === "turn-tail" || candidate.kind === "turn-max-tokens") continue;
+					if (candidate.kind !== "assistant-step") return false;
+					const block = candidate.data.blocks.findLast((item) => (item.kind !== "text" && item.kind !== "reasoning") || item.text.trim() !== "");
+					return block !== void 0 && block.kind !== "reasoning" && block.kind !== "tool-call" && (block.kind !== "text" || block.text.trim() !== "");
+				}
+				return false;
+			});
 			const turn = node.location.kind === "turn" || node.location.kind === "step" ? node.location.turn : void 0;
 			if (turn === void 0) return null;
 			const closing = data.closing;
@@ -10790,35 +10875,29 @@ window.__ModuleLoader__.load({
 				className: TurnTailNodeView_module_css_default.root,
 				children: tail
 			});
-			const runMs = turn.start === void 0 || turn.end === void 0 ? void 0 : Math.max(0, turn.end.time - turn.start.time);
 			const messageId = closing.finalNode.messageId;
 			const assistantActions = messageId === void 0 ? null : renderSlot("conversation.chat.assistant-actions", { messageId });
+			const responseText = assistantText(closing.blocks);
+			const usage = turnUsageBuckets(data.tokenUsage);
 			return (0, react_jsx_runtime.jsxs)("div", {
 				className: TurnTailNodeView_module_css_default.root,
 				"data-turn-tail": data.turn,
-				"data-time-hover-root": true,
+				"data-actions-reveal": endsWithResponse ? "always" : "hover",
 				children: [tail, (0, react_jsx_runtime.jsx)(MessageIconActions, {
-					text: assistantText(closing.blocks),
+					text: responseText,
 					time: closing.time,
-					runMs,
-					ttftMs: data.ttftMs,
-					tokensPerSecond: data.tokensPerSecond,
 					clock: "end",
+					readAloud: true,
 					onBranch: () => {
 						forkAt(closing.finalNode.seq);
 					},
 					branchUnavailable: data.branchUnavailable || hasLaterChatNode,
 					className: TurnTailNodeView_module_css_default.actions,
 					extraActions: assistantActions,
-					usageAction: (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [turnUsageBuckets(data.tokenUsage) !== null && (0, react_jsx_runtime.jsx)(TurnUsagePanel, {
+					usageAction: usage === null ? null : (0, react_jsx_runtime.jsx)(TurnUsagePanel, {
 						usage: data.tokenUsage,
 						t
-					}), runMs !== void 0 && (0, react_jsx_runtime.jsx)(TurnTimePanel, {
-						runMs,
-						tokensPerSecond: data.tokensPerSecond,
-						ttftMs: data.ttftMs,
-						t
-					})] }),
+					}),
 					t
 				})]
 			});
@@ -11337,7 +11416,6 @@ window.__ModuleLoader__.load({
 						},
 						chatScroll: {
 							save: (position) => {
-                                sessions.binding(sessionId)?.session.rememberReadingPosition(position !== null);
 								if (position === null) chatScrollPositions.delete(sessionId);
 								else chatScrollPositions.set(sessionId, position);
 							},

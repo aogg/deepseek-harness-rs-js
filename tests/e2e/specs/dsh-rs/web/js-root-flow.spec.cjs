@@ -476,7 +476,7 @@ async function main() {
         );
         assert.ok(!bodyText.includes('Run failed'), `会话发送不应失败: ${bodyText.slice(0, 400)}`);
         assert.ok(bodyText.includes('GLM-4-Flash'), '界面应显示当前模型 GLM-4-Flash');
-        assert.ok(/Ran for \d+s/.test(bodyText), `回复应已完成并显示耗时: ${bodyText.slice(-300)}`);
+        assert.ok(/Completed in \d+/.test(bodyText), `回复应已完成并显示完成标题与耗时: ${bodyText.slice(-300)}`);
         await page.keyboard.press('Escape');
         await page.mouse.move(640, 420);
         await page.waitForTimeout(800);

@@ -415,11 +415,11 @@ window.__ModuleLoader__.load({
             const busy=sending||pluginOperationActive(operation),h=react.createElement;
             const phase={running:"正在处理","awaiting-client":"等待界面切换","rolling-back":"正在恢复原状态",committing:"正在保存",cancelling:"正在取消并清理",succeeded:"已完成",failed:"操作失败",cancelled:"已取消",interrupted:"操作被中断","recovery-required":"需要恢复检查"}[operation?.phase]||"";
             return h("section",{className:"dshSettingsDisclosure dshPluginInstall",style:{marginBottom:20,maxWidth:760}},
-                h("h3",null,"安装与移除"),h("p",null,"支持纯 Web 插件，来源需要完整提交 SHA。"),
+                h("h3",null,"安装与移除"),h("p",null,"支持纯 Web 插件：本地目录绝对路径（/abs/path 或 file:/abs/path），或 github:owner/repo#40位提交 SHA。"),
                 clientFailures.map(failure=>h("p",{key:failure.id,role:"alert"},`插件 ${failure.id} 无法启动：${failure.message}。其他功能可继续使用，可在插件清单中停用或移除。`)),
                 configurationError&&h("div",{role:"alert"},h("p",null,configurationError),h("button",{disabled:busy,onClick:()=>mutate({action:"recover"})},"恢复上次有效配置")),
                 h("label",null,"操作",h("select",{value:action,disabled:busy,onChange:e=>{setAction(e.target.value);setConfirm(false)}},h("option",{value:"add"},"安装 / 更新"),h("option",{value:"remove"},"移除"))),
-                h("label",null,action==="add"?"GitHub 来源":"已安装包名",h("input",{value:spec,disabled:busy,maxLength:400,placeholder:action==="add"?"github:owner/repo#完整提交 SHA":"@scope/package",onChange:e=>{setSpec(e.target.value);setConfirm(false)},style:{width:"100%",boxSizing:"border-box"}})),
+                h("label",null,action==="add"?"插件来源":"已安装包名",h("input",{value:spec,disabled:busy,maxLength:400,placeholder:action==="add"?"/abs/path/to/plugin 或 github:owner/repo#40位提交 SHA":"@scope/package",onChange:e=>{setSpec(e.target.value);setConfirm(false)},style:{width:"100%",boxSizing:"border-box"}})),
                 h("button",{type:"button",disabled:busy||!spec.trim(),onClick:()=>setConfirm(true)},busy?"正在处理…":"检查操作"),
                 confirm&&h("div",null,h("p",null,action==="add"?"插件将在浏览器中运行；确认信任此来源并安装？":"移除后重启应用生效；确认移除此插件？"),h("button",{disabled:busy,onClick:()=>mutate({action,spec:spec.trim()})},"确认"),h("button",{disabled:busy,onClick:()=>setConfirm(false)},"取消")),
                 operation&&h("div",{"aria-live":"polite"},h("p",{role:"status"},phase),pluginOperationActive(operation)&&h("button",{type:"button",disabled:sending||operation.phase==="cancelling",onClick:()=>mutate({action:"cancel",operationId:operation.operationId})},"取消操作"),operation.restartRequired&&h("p",null,"更新已提交，重启应用后生效。"),operation.error&&h("p",{role:"alert"},operation.error),operation.log&&h("pre",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}},operation.log)),

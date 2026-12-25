@@ -59,9 +59,47 @@ async function waitForSettings(options = {}) {
   return null;
 }
 
+// 采样时间点定时器：仅用于在指定毫秒数后返回，便于在 0.5s / 1.7s 等时间点采样滚动指标；
+// 不是就绪等待条件（就绪等待一律走元素可见/状态断言/拦截等待）。
+async function sampleTimer(options = {}) {
+  const { ms = 0 } = options;
+  await delay(Math.max(0, Number(ms) || 0));
+  return { sampledAt: Date.now() };
+}
+
+// 调试用：把采样指标追加到 run 目录下的 JSONL，便于无头运行后回读趋势（测试支撑，不作为断言）。
+async function debugRecord(options = {}) {
+  const { label, data } = options
+  const repo = process.env.DSH_JS_REPO || path.resolve(__dirname, '../../../..')
+  const dir = path.join(repo, '.claude/ai-auto/tests/run')
+  fs.mkdirSync(dir, { recursive: true })
+  const file = path.join(dir, 'debug-scroll.jsonl')
+  const line = JSON.stringify({ label, at: Date.now(), ...(data || {}) })
+  fs.appendFileSync(file, line + '\n')
+  return file
+}
+
+// plugin-local-install 用例支撑：在 Node 侧解析 fixture 纯 Web 插件的绝对路径与预期文件内容，
+// 供浏览器上下文里的 spec 通过 cy.task('pluginFixture') 读取（来源目录位于临时 DSH_HOME 之外）。
+async function pluginFixture() {
+  const repo = process.env.DSH_JS_REPO || path.resolve(__dirname, '../../../..');
+  const base = path.join(repo, 'tests/e2e/fixtures/plugin-local-install');
+  const v1 = path.join(base, 'demo-plugin');
+  const v2 = path.join(base, 'demo-plugin-v2');
+  return {
+    v1Dir: v1,
+    v2Dir: v2,
+    v1Client: fs.readFileSync(path.join(v1, 'lib/client.js'), 'utf-8'),
+    v2Client: fs.readFileSync(path.join(v2, 'lib/client.js'), 'utf-8'),
+  };
+}
+
 module.exports = {
   readState,
   killDsh,
   readHomeFile,
   waitForSettings,
+  sampleTimer,
+  debugRecord,
+  pluginFixture,
 };

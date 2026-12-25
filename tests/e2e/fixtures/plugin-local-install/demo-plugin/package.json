@@ -1,0 +1,13 @@
+{
+  "name": "demo-plugin",
+  "version": "1.0.0",
+  "description": "Pure Web plugin fixture (v1) for dsh-rs local directory install E2E",
+  "license": "MIT",
+  "exports": { "./client": "./lib/client.js" },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  }
+}

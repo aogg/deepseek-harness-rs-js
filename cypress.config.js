@@ -47,6 +47,9 @@ module.exports = defineConfig({
         killDsh: () => dsh.killDsh(),
         readHomeFile: (options) => dsh.readHomeFile(options || {}),
         waitForSettings: (options) => dsh.waitForSettings(options || {}),
+        sampleTimer: (options) => dsh.sampleTimer(options || {}),
+        debugRecord: (options) => dsh.debugRecord(options || {}),
+        pluginFixture: () => dsh.pluginFixture(),
       })
       return config
     },

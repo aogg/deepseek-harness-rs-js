@@ -21,6 +21,8 @@ async function settle(fn){await react.act(async()=>{fn?.();await new Promise(res
     let root=createRoot(document.querySelector('main'));
     await settle(()=>root.render(react.createElement(react.StrictMode,null,react.createElement(scope.Controls))));
     assert.ok(text().includes('正在处理'));assert.ok(button('取消操作'));assert.equal(timers.size,1,'StrictMode does not leak an old polling loop');
+    assert.ok(text().includes('本地目录绝对路径'));
+    assert.equal(document.querySelector('input').placeholder,'/abs/path/to/plugin 或 github:owner/repo#40位提交 SHA');
     await settle(()=>button('取消操作').click());assert.ok(text().includes('已取消'));assert.ok(!text().includes('更新已提交'));
     await settle(()=>root.unmount());assert.equal(timers.size,0);
     operation=null;configurationError='原文件保留，配置解析失败';root=createRoot(document.querySelector('main'));

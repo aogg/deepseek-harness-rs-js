@@ -163,6 +163,126 @@ function startBundleStaticServer(bundle) {
   });
 }
 
+// 本地回环 fake OpenAI-compatible 流式 SSE 服务：节流持续输出中文内容，供滚动流式 E2E 使用。
+// 仅绑定 127.0.0.1，不访问外网；结束时由启动器兜底关闭连接与服务。
+function startFakeStreamServer() {
+  const chunks = 800
+  const chunkMs = 22
+  const sockets = new Set()
+  const server = http.createServer((req, res) => {
+    const bufs = []
+    req.on('data', (c) => bufs.push(c))
+    req.on('end', () => {
+      sockets.add(res)
+      res.on('close', () => sockets.delete(res))
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'connection': 'keep-alive' })
+      const open = JSON.stringify({
+        id: 'x', object: 'chat.completion.chunk', created: 1, model: 'glm-4-flash',
+        choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }],
+      })
+      res.write(`data: ${open}\n\n`)
+      let i = 0
+      const tick = () => {
+        if (res.closed) return
+        i += 1
+        const content = `第${i}段：这是一段用于流式滚动回归测试的中文内容，长度保持稳定。\n`
+        const chunk = JSON.stringify({
+          id: 'x', object: 'chat.completion.chunk', created: 1, model: 'glm-4-flash',
+          choices: [{ index: 0, delta: { content }, finish_reason: null }],
+        })
+        res.write(`data: ${chunk}\n\n`)
+        if (i >= chunks) {
+          const stop = JSON.stringify({
+            id: 'x', object: 'chat.completion.chunk', created: 1, model: 'glm-4-flash',
+            choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+          })
+          res.write(`data: ${stop}\n\n`)
+          res.write('data: [DONE]\n\n')
+          res.end()
+          sockets.delete(res)
+          return
+        }
+        setTimeout(tick, chunkMs)
+      }
+      setTimeout(tick, chunkMs)
+    })
+  })
+  return new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve({ server, sockets, port: server.address().port }))
+  })
+}
+
+// chat-scroll-streaming 单实例模式：fake SSE + 临时 DSH_HOME/工作区目录 + settings.json 注入。
+async function runScrollStreamingProfile(dshBin, cypressArgs) {
+  const fake = await startFakeStreamServer()
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-scroll-home-'))
+  // 目录选择器默认列出 dsh 进程 HOME；把 HOME 指向临时 homeBase，工作区子目录建在其中，
+  // 浏览根目录即可看到该工作区行；全部位于系统临时目录，结束时随启动器兜底清理。
+  const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-scroll-homebase-'))
+  const workspaceName = `ws-${Date.now()}`
+  const workspaceDir = path.join(homeBase, workspaceName)
+  fs.mkdirSync(workspaceDir, { recursive: true })
+  const registry = { children: [], homes: [home, homeBase] }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL') } catch (_) { /* 已退出则忽略 */ }
+    }
+    for (const socket of fake.sockets) { try { socket.destroy() } catch (_) { /* 忽略 */ } }
+    try { fake.server.close() } catch (_) { /* 忽略 */ }
+    for (const dir of registry.homes) {
+      try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) { /* 忽略 */ }
+    }
+  }
+  process.on('exit', cleanup)
+
+  let code
+  try {
+    const port = await findFreePort()
+    const settings = {
+      'llm-deepseek': {
+        api: 'openai-completions',
+        baseURL: `http://127.0.0.1:${fake.port}/api/paas/v4`,
+        apiKeyEnv: 'FAKE_KEY',
+        models: [{ id: 'glm-4-flash', name: 'GLM-4-Flash', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text'] }],
+      },
+      'agent-default-model': { provider: 'deepseek-official', model: 'glm-4-flash' },
+    }
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2))
+
+    const env = {
+      ...process.env,
+      DSH_HOME: home,
+      HOME: homeBase,
+      FAKE_KEY: 'fake',
+      NO_PROXY: '127.0.0.1,localhost',
+      no_proxy: '127.0.0.1,localhost',
+    }
+    const child = spawn(dshBin, ['web', '--port', String(port), '--js-dir', JS_REPO], {
+      env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+    })
+    registry.children.push(child)
+    await waitReady(port, home, child, 60000)
+
+    const state = {
+      mode: 'chat-scroll-streaming',
+      port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
+      fakePort: fake.port, workspaceDir, workspaceName: path.basename(workspaceDir),
+    }
+    const stateFile = path.join(home, 'state.json')
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+
+    code = await spawnCypress(cypressArgs, { DSH_E2E_STATE: stateFile, DSH_E2E_HOME: home })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
 async function startInstance(dshBin, spec, registry) {
   const port = await findFreePort();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), `dsh-e2e-${spec.label}-`));
@@ -274,6 +394,12 @@ async function main() {
   // dist-web-layout spec 需要 3 个独立实例，走多实例模式
   if (/dist-web-layout\.cy\.js$/.test(specArg)) {
     await runDistWebLayoutProfile(dshBin, cypressArgs);
+    return;
+  }
+
+  // chat-scroll-streaming spec 走 fake SSE + 临时 DSH_HOME/工作区的单实例模式
+  if (/chat-scroll-streaming\.cy\.js$/.test(specArg)) {
+    await runScrollStreamingProfile(dshBin, cypressArgs);
     return;
   }
 

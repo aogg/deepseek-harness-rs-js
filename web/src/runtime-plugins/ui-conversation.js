@@ -5948,6 +5948,10 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region lib/types/client/chat/ChatView.js
 		const SCROLL_SAMPLE_INTERVAL_MS = 64;
+		/** Keep layout writes off the viewport this long after a reader scroll. */
+		const READER_SETTLE_MS = 250;
+		/** Only page older history when the reader is near the top of the retained window. */
+		const OLDER_PAGE_EDGE_PX = 160;
 		/** Active column host when present; otherwise the view-local scroller. */
 		function scrollerOf(from) {
 			return from.closest("[data-conversation-scroll]") ?? from;
@@ -6008,12 +6012,15 @@ window.__ModuleLoader__.load({
 				this.mode = "following"; this.direction = 0; this.intentUntil = 0;
 				this.anchor = null; this.page = null; this.opened = false;
 				this.observedTop = 0; this.observedFloor = 0; this.expectedTop = null; this.pointerActive = false;
+				this.readerUntil = 0;
 				this.navigationRevision = null; this.navigation = 0; this.returnReady = false;
-				this.timer = null; this.frame = null; this.disposed = false; this.lastPublished = null;
+				this.timer = null; this.frame = null; this.disposed = false; this.lastPublished = null; this.savedPosition = null;
 			}
 			floor() { return Math.max(0, this.el.scrollHeight - this.el.clientHeight); }
 			liveTail() { const m = this.model(); return !m.historyBrowsing && !m.hasMoreAfter; }
 			position() { return scrollPosition(this.list(), this.el); }
+			readerPending() { return this.pointerActive || Date.now() < this.readerUntil; }
+			setOverflowAnchor(enabled) { this.el.style.overflowAnchor = enabled ? "none" : this.originalAnchor ?? ""; }
 			write(top) {
 				const floor = this.floor();
 				const target = Math.max(0, Math.min(top, floor));
@@ -6030,34 +6037,64 @@ window.__ModuleLoader__.load({
 				// A folded or short live transcript has nowhere further to scroll.
 				const atBottom = this.liveTail() && (following || this.floor() - this.el.scrollTop <= 1);
 				if (this.lastPublished !== atBottom) { this.lastPublished = atBottom; this.publish(atBottom); }
-				if (following) { this.anchor = null; this.model().chatScroll.save(null); }
-				else if (this.anchor !== null) this.model().chatScroll.save({ ...this.anchor, scrollTop: this.el.scrollTop });
+				if (following) {
+					this.anchor = null; this.savedPosition = null;
+					this.model().chatScroll.save(null);
+				} else if (this.anchor !== null) {
+					const position = { ...this.anchor, scrollTop: this.el.scrollTop };
+					const previous = this.savedPosition;
+					if (previous === null || previous.anchorKey !== position.anchorKey || Math.abs(previous.anchorTop - position.anchorTop) > .5 || Math.abs(previous.scrollTop - position.scrollTop) > .5) {
+						this.savedPosition = position;
+						this.model().chatScroll.save(position);
+					}
+				}
 			}
 			read() {
 				const leavingFollow = this.mode !== "reading";
 				this.mode = "reading";
-				if (leavingFollow || this.anchor === null) this.anchor = this.position();
+				if (leavingFollow || this.anchor === null) { this.anchor = this.position(); this.savedPosition = null; }
+				// Native scroll anchoring is safe while reading; following needs it off so
+				// streaming growth cannot fight our floor writes.
+				this.setOverflowAnchor(false);
 				this.save();
 			}
-			maintain() {
-				// Compositor scrolling can precede dispatch of the main-thread
-				// scroll event. Do not let a streaming render undo that movement.
+			/** Position a following viewport wants, or null while the reader is moving/interacting. */
+			followingTarget() {
+				if (this.readerPending() || this.mode !== "following" || !this.liveTail()) return null;
 				const top = this.el.scrollTop, floor = this.floor();
-				const clamped = floor < this.observedFloor && this.observedTop > floor && Math.abs(top - floor) <= .5;
-				if (this.expectedTop === null && !clamped && (this.pointerActive || Date.now() <= this.intentUntil) && Math.abs(top - this.observedTop) > .5) {
-					if (this.anchor !== null) this.anchor.anchorTop -= top - this.observedTop;
-					this.observedTop = top; this.observedFloor = floor;
+				if (this.expectedTop !== null) {
+					if (Math.abs(top - this.expectedTop) > .5) return null;
+					this.expectedTop = null;
+				} else if (Math.abs(top - this.observedTop) > .5 && floor - top > 1) {
+					// The compositor already moved the viewport; wait for its scroll event.
+					return null;
 				}
-				if (this.anchor === null) { this.anchor = this.position(); return; }
+				return floor;
+			}
+			maintain() {
+				// Reader-driven scrolling (including scrollbar drags whose scroll event has
+				// not been dispatched yet) owns scrollTop until it settles.
+				if (this.readerPending()) { this.observedTop = this.el.scrollTop; this.observedFloor = this.floor(); return; }
+				const top = this.el.scrollTop, floor = this.floor();
+				if (this.expectedTop !== null) {
+					if (Math.abs(top - this.expectedTop) > .5) return;
+					this.expectedTop = null;
+					this.observedTop = top; this.observedFloor = floor;
+				} else if (Math.abs(top - this.observedTop) > .5) {
+					// Native movement whose scroll event is still queued; onScroll settles it.
+					return;
+				}
+				if (this.anchor === null) { this.anchor = this.position(); this.savedPosition = null; return; }
 				const row = anchorElement(this.list(), this.anchor.anchorKey);
-				if (row !== null) this.write(this.el.scrollTop + flowTop(row, this.el) - this.anchor.anchorTop);
-				else this.anchor = this.position();
+				if (row !== null) this.write(top + flowTop(row, this.el) - this.anchor.anchorTop);
+				else { this.anchor = this.position(); this.savedPosition = null; }
 			}
 			commit() {
 				if (this.disposed || !this.el) return;
 				const m = this.model(), revision = m.historyNavigationRevision ?? 0;
 				if (this.navigationRevision !== null && revision !== this.navigationRevision) {
-					this.page = null; this.direction = 0; this.intentUntil = 0;
+					this.page = null; this.direction = 0; this.intentUntil = 0; this.readerUntil = 0;
+					this.savedPosition = null;
 					if (m.historyNavigationReason === "latest") {
 						// Both Send and the jump button call the model's returnLatest,
 						// including its no-fetch fast path. That is an explicit follow intent.
@@ -6072,20 +6109,28 @@ window.__ModuleLoader__.load({
 				if (!this.opened) {
 					this.opened = true;
 					const saved = m.chatScroll.read();
-					if (saved !== null) { this.mode = "reading"; this.anchor = saved; this.write(saved.scrollTop); this.maintain(); }
-					else if (m.historyBrowsing || m.hasMoreAfter) { this.mode = "reading"; this.anchor = this.position(); }
-					else { this.mode = "following"; this.write(this.floor()); }
+					if (saved !== null) {
+						this.mode = "reading"; this.anchor = { ...saved }; this.savedPosition = { ...saved };
+						this.setOverflowAnchor(false); this.write(saved.scrollTop); this.maintain();
+					} else if (m.historyBrowsing || m.hasMoreAfter) {
+						this.mode = "reading"; this.anchor = this.position(); this.setOverflowAnchor(false);
+					} else {
+						this.mode = "following"; this.setOverflowAnchor(true); this.write(this.floor());
+					}
 				} else if (this.mode === "returning") {
+					this.setOverflowAnchor(true);
 					if (this.returnReady && this.liveTail()) { this.mode = "following"; this.write(this.floor()); }
 				} else if (this.mode === "following" && this.liveTail()) {
-					this.write(this.floor());
+					this.setOverflowAnchor(true);
+					const target = this.followingTarget();
+					if (target !== null) this.write(target);
 				} else {
 					this.mode = "reading";
+					this.setOverflowAnchor(false);
 					this.maintain();
 				}
 				if (this.page?.done && !m.loadingOlder && !m.loadingNewer) this.page = null;
 				this.save();
-				this.pageAtBoundary();
 			}
 			schedule() {
 				if (this.timer !== null || this.disposed) return;
@@ -6094,10 +6139,16 @@ window.__ModuleLoader__.load({
 			input(direction, distance = 0) {
 				if (!direction) return;
 				this.expectedTop = null;
+				const m = this.model();
+				const stayingAtTail = direction > 0 && this.mode === "following" && this.liveTail();
 				if (this.page && !this.page.cancelled && this.page.direction !== direction) {
-					this.page.cancelled = true; this.model().cancelHistoryPaging?.();
+					this.page.cancelled = true; m.cancelHistoryPaging?.();
 				}
-				this.direction = direction; this.intentUntil = Date.now() + 1000;
+				this.direction = direction;
+				if (!stayingAtTail) {
+					this.intentUntil = Date.now() + 1000;
+					this.readerUntil = Math.max(this.readerUntil, Date.now() + READER_SETTLE_MS);
+				}
 				if (direction < 0 || this.mode !== "following" || !this.liveTail()) this.read();
 				this.pageAtBoundary(distance);
 				this.schedule();
@@ -6106,35 +6157,45 @@ window.__ModuleLoader__.load({
 				const m = this.model();
 				if (this.page || m.openState !== "open" || m.loadingOlder || m.loadingNewer || this.mode === "returning") return;
 				if (Date.now() > this.intentUntil) { this.direction = 0; return; }
-				// Keep enough loaded content ahead of a wheel gesture to cover
-				// the request and render, instead of fetching at the visible edge.
-				const runway = Math.max(160, Math.min(2400, this.el.clientHeight * 2));
-				const edge = runway + Math.min(2400, Math.max(0, distance));
-				const older = this.direction < 0 && this.el.scrollTop <= edge && m.hasMoreBefore;
-				const newer = this.direction > 0 && this.floor() - this.el.scrollTop <= edge && m.hasMoreAfter;
-				if (!older && !newer) return;
-				const load = older ? m.loadOlder : m.loadNewer;
-				if (typeof load !== "function") return;
+				// Downward gestures never fetch intermediate pages (that loop used to
+				// chase a detached tail). At the true bottom, restore the live tail once.
+				if (this.direction > 0) {
+					if (m.hasMoreAfter && this.floor() - this.el.scrollTop <= 1) this.returnLatest();
+					return;
+				}
+				if (this.direction !== -1) return;
+				const edge = Math.max(OLDER_PAGE_EDGE_PX, Math.min(480, this.el.clientHeight * .5)) + Math.min(240, Math.max(0, distance));
+				if (this.el.scrollTop > edge || !m.hasMoreBefore || typeof m.loadOlder !== "function") return;
 				this.read(); this.anchor = this.position() ?? this.anchor;
-				const request = { direction: older ? -1 : 1, done: false, cancelled: false };
+				const request = { direction: -1, done: false, cancelled: false };
 				this.page = request; this.direction = 0;
-				Promise.resolve().then(load).catch(() => {}).finally(() => {
+				Promise.resolve().then(() => m.loadOlder()).catch(() => {}).finally(() => {
 					if (this.disposed || this.page !== request) return;
-					request.done = true; if (this.direction) this.intentUntil = Date.now() + 1000; this.schedule();
+					request.done = true; this.schedule();
 				});
 			}
 			sample() {
 				if (this.disposed || !this.el) return;
 				const m = this.model();
 				if (this.page?.done && !m.loadingOlder && !m.loadingNewer) this.page = null;
-				this.anchor = this.position() ?? this.anchor;
-				if (this.direction > 0 && Date.now() <= this.intentUntil && this.liveTail() && this.floor() - this.el.scrollTop <= 1) this.mode = "following";
-				this.pageAtBoundary(); this.save();
+				if (this.mode !== "returning" && this.liveTail() && this.floor() - this.el.scrollTop <= 1) {
+					// The reader returned to the live bottom (wheel, drag or keyboard):
+					// resume following instead of stranding them in reading mode.
+					if (this.mode !== "following") {
+						this.mode = "following"; this.anchor = null; this.savedPosition = null;
+						this.setOverflowAnchor(true); this.write(this.floor());
+					}
+				} else if (this.mode !== "returning") {
+					this.anchor = this.position() ?? this.anchor;
+				}
+				this.pageAtBoundary();
+				this.save();
 			}
 			returnLatest() {
 				const m = this.model(), token = ++this.navigation;
-				m.cancelHistoryPaging?.(); this.page = null; this.direction = 0; this.intentUntil = 0;
-				this.anchor = null; this.returnReady = false; this.mode = "returning";
+				m.cancelHistoryPaging?.(); this.page = null; this.direction = 0; this.intentUntil = 0; this.readerUntil = 0;
+				this.anchor = null; this.savedPosition = null; this.returnReady = false; this.mode = "returning";
+				this.setOverflowAnchor(true);
 				if (this.liveTail()) { this.returnReady = true; this.commit(); return; }
 				Promise.resolve().then(() => m.returnLatest?.()).then(() => {
 					if (!this.disposed && token === this.navigation && this.mode === "returning") { this.returnReady = true; this.commit(); }
@@ -6154,7 +6215,7 @@ window.__ModuleLoader__.load({
 			}
 			mount() {
 				this.disposed = false; this.el = scrollerOf(this.list()); this.observedTop = this.el.scrollTop; this.observedFloor = this.floor();
-				this.originalAnchor = this.el.style.overflowAnchor; this.el.style.overflowAnchor = "none";
+				this.originalAnchor = this.el.style.overflowAnchor; this.setOverflowAnchor(this.mode === "following" || this.mode === "returning");
 				const onWheel = event => { const direction = Math.sign(event.deltaY); const scale = event.deltaMode === 2 ? this.el.clientHeight : event.deltaMode === 1 ? 16 : 1; if (this.ownsGesture(event.target, direction)) this.input(direction, Math.abs(event.deltaY) * scale); };
 				const onKeyDown = event => {
 					if (event.defaultPrevented || event.altKey || event.metaKey || event.target?.closest?.("input,textarea,[contenteditable=true]")) return;
@@ -6165,15 +6226,27 @@ window.__ModuleLoader__.load({
 				let touchY = null, pointer = false;
 				const onTouchStart = event => { touchY = event.touches[0]?.clientY ?? null; };
 				const onTouchMove = event => { const y = event.touches[0]?.clientY; if (touchY !== null && y !== undefined && this.ownsGesture(event.target, touchY - y)) this.input(Math.sign(touchY - y)); touchY = y ?? null; };
-				const onPointerDown = event => { pointer = event.target === this.el; this.pointerActive = pointer; if (pointer) this.expectedTop = null; };
-				const onPointerUp = () => { pointer = false; this.pointerActive = false; };
+				const onPointerDown = event => {
+					// Pointer events on the scrollport itself are scrollbar interactions:
+					// suppress every layout write until the drag settles.
+					pointer = event.target === this.el;
+					this.pointerActive = pointer;
+					if (pointer) this.expectedTop = null;
+				};
+				const onPointerUp = () => {
+					const wasActive = this.pointerActive;
+					pointer = false; this.pointerActive = false;
+					if (wasActive) this.schedule();
+				};
 				const onScroll = () => {
 					const top = this.el.scrollTop;
-					if (this.expectedTop !== null && Math.abs(top - this.expectedTop) <= .5) { this.expectedTop = null; this.observedTop = top; return; }
+					if (this.expectedTop !== null && Math.abs(top - this.expectedTop) <= .5) { this.expectedTop = null; this.observedTop = top; this.observedFloor = this.floor(); return; }
 					this.expectedTop = null;
 					const delta = top - this.observedTop; this.observedTop = top; this.observedFloor = this.floor();
 					if (Math.abs(delta) > .5) {
-						if (this.anchor !== null) this.anchor.anchorTop -= delta;
+						// Reader movement owns the viewport; suppress layout writes briefly.
+						// sample() refreshes the anchor from the settled viewport.
+						this.readerUntil = Date.now() + READER_SETTLE_MS;
 						if (pointer) this.input(Math.sign(delta));
 						if (this.mode === "following" && this.floor() - top > .5) this.read();
 					}
@@ -6193,7 +6266,7 @@ window.__ModuleLoader__.load({
 				this.disposed = true; this.navigation++; this.cleanup?.();
 				if (this.timer !== null) window.clearTimeout(this.timer); if (this.frame !== null) window.cancelAnimationFrame(this.frame);
 				this.timer = null; this.frame = null;
-				if (this.el?.style.overflowAnchor === "none") this.el.style.overflowAnchor = this.originalAnchor;
+				if (this.el) this.el.style.overflowAnchor = this.originalAnchor ?? "";
 			}
 		}
 

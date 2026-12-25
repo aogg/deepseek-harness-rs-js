@@ -7340,6 +7340,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			/** Non-tail history window selected by the message rail. */
 			historyTargetSeq = null;
 			readingAwayFromTail = false;
+			/** True while the retained live tail ends inside an unfinished turn; trimming is deferred. */
+			liveTurnOpen = false;
 			pending = /* @__PURE__ */ new Map();
 			pendingRev = 0;
 			pendingCache = null;
@@ -7762,6 +7764,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 				this.openState = "cold";
 				this.openError = null;
 				this.events = []; this.views = []; this.historyPages = []; this.liveBuffer = [];
+				this.liveTurnOpen = false;
 				this.liveBufferBytes = 0; this.liveBufferDroppedThrough = -1; this.subscribedLastSeq = null;
 				this.tailRepairNeeded = false;
 				this.conversation.replaceWindow([], false);
@@ -7796,7 +7799,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 				try { return await pending.promise; }
 				finally { if (this.historyFetch === pending) this.historyFetch = null; }
 			}
+			/** Whether the retained live tail currently ends inside an unfinished turn. */
+			computeLiveTurnOpen() {
+				for (let index = this.events.length - 1; index >= 0; index -= 1) {
+					const type = this.events[index].type;
+					if (type === "turn/end") return false;
+					if (type === "turn/start") return true;
+				}
+				return false;
+			}
 			trimHistoryWindow(dropFrom) {
+				// Never evict pages from an open live turn: cutting its chunks or assistant
+				// message mid-stream is what made the transcript collapse while running.
+				if (this.liveTurnOpen) return false;
 				let drop = 0, changed = false;
 				let bytes = this.historyPages.reduce((sum, page) => sum + (page.bytes || 0), 0);
 				while (this.historyPages.length > 1 && (this.historyPages.length > HISTORY_WINDOW_PAGES || this.events.length - drop > HISTORY_WINDOW_EVENTS || bytes > HISTORY_WINDOW_BYTES)) {
@@ -8002,8 +8017,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			        }
 			    }
 			}
-			/** Preserve the reader's window when subsequent live traffic arrives. */
-			rememberReadingPosition(awayFromTail) { this.readingAwayFromTail = awayFromTail === true; }
+			/** Kept for API compatibility: reading position must not freeze live delivery.
+			*  A window detaches only when history paging actually evicts its tail pages. */
+			rememberReadingPosition() {}
 			/** Reconnect preserves the current reading anchor and invalidates every older request. */
 			async resync() {
 			    if (this.openState === "cold") return;
@@ -8232,6 +8248,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 				this.hasMoreAfter = windowState.hasMoreAfter ?? false;
 				this.hasMore = this.hasMoreBefore;
 				this.historyPages = entries.length === 0 ? [] : [this.pageMeta(entries)];
+				this.liveTurnOpen = this.historyTargetSeq === null && this.computeLiveTurnOpen();
 				if (this.events.some((event) => event.type === "turn/start")) this.firstPromptPendingTurn = false;
 				this.conversation.replaceWindow(entries.map(conversationInput), this.hasMoreBefore);
 				if (projections !== void 0) this.projections.seed(projections);
@@ -8245,6 +8262,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 if (tailSeq !== null && eventEndSeq(event) <= tailSeq) return "none";
                 const previous = this.events.at(-1);
                 this.events.push(event); this.views.push(view);
+                if (event.type === "turn/start") this.liveTurnOpen = true;
+                else if (event.type === "turn/end") this.liveTurnOpen = false;
                 if (trackPage) {
                     const page = this.historyPages.at(-1);
                     const full = page && ((page.messageCount || 0) >= HISTORY_PAGE_MESSAGES || (page.bytes || 0) >= HISTORY_LIVE_PAGE_BYTES || page.eventCount >= Math.ceil(HISTORY_WINDOW_EVENTS / HISTORY_WINDOW_PAGES));
@@ -8297,8 +8316,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
             acceptLiveEvent(event, view) {
                 const tailSeq = this.windowTailSeq();
                 if (tailSeq !== null && eventEndSeq(event) <= tailSeq) return;
-                if (this.historyTargetSeq !== null || (this.readingAwayFromTail && this.openState === "open" && tailSeq !== null)) {
-                    if (this.historyTargetSeq === null) this.historyTargetSeq = this.baseSeq;
+                if (this.historyTargetSeq !== null) {
                     const changed = !this.hasMoreAfter;
                     this.hasMoreAfter = true; this.bufferLive(event, view);
                     if (changed) this.notifier.markDirty();

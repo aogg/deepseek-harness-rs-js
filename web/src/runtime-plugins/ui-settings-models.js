@@ -226,7 +226,7 @@ window.__ModuleLoader__.load({
 		* @param value - user-owned `models` value, or undefined while inherited.
 		* @returns the first invalid row, or undefined when the adapter will accept it.
 		*/
-		function validateDeepSeekModels(value) {
+		function validateDeepSeekModels(value, only) {
 			if (value === void 0) return void 0;
 			const models = modelDrafts(value);
 			const seen = /* @__PURE__ */ new Set();
@@ -262,6 +262,21 @@ window.__ModuleLoader__.load({
 					index,
 					key: "modelMaxTokensKnownLimit"
 				};
+				const efforts = readReasoningEfforts(model);
+				if (efforts !== void 0) {
+					if (only !== void 0 && efforts.some(([level, wire]) => outsideReasoningLevels(only, level, wire))) return {
+						index,
+						key: "modelReasoningLevelsOnly"
+					};
+					if (efforts.some(([level, wire]) => !acceptedReasoningValue(level, wire))) return {
+						index,
+						key: "modelReasoningValueRequired"
+					};
+					if (!efforts.some(([level]) => level !== "off")) return {
+						index,
+						key: "modelReasoningNeedsLevel"
+					};
+				}
 			}
 		}
 		/**
@@ -510,6 +525,29 @@ window.__ModuleLoader__.load({
 			]);
 			if (list?.type !== "union" || list.list === void 0) return [];
 			return list.list.map((entry) => entry.value).filter((value) => typeof value === "string");
+		}
+		/** Reasoning level names offered by the llm-pi-ai schema (`false | { [level]: value }`). */
+		function reasoningLevelChoices(namespace, settingsPath) {
+			if (namespace === void 0) return [];
+			const node = (0, _deepseek_ai_dsh_client_schema_form.nodeAtPath)((0, _deepseek_ai_dsh_client_schema_form.rehydrateSchema)(namespace.schema), [
+				...settingsPath,
+				"models",
+				"0",
+				"reasoningEfforts"
+			]);
+			const branches = node?.list ?? [];
+			const keys = branches.find((branch) => branch.type === "dict")?.sKey;
+			return (keys?.list ?? []).map((entry) => entry.value).filter((value) => typeof value === "string");
+		}
+		/** pi-ai's Gemini protocol sends only these thinking levels under their own names. */
+		const GEMINI_PROTOCOL = "google-generative-ai";
+		const GEMINI_REASONING_LEVELS = ["minimal", "low", "medium", "high", "xhigh"];
+		function protocolReasoningLevels(protocol, levels) {
+			if (protocol !== GEMINI_PROTOCOL) return { levels, levelsOnly: false };
+			return { levels: levels.filter((level) => GEMINI_REASONING_LEVELS.includes(level)), levelsOnly: true };
+		}
+		function reasoningLevelsFor(namespace, settingsPath, protocol) {
+			return protocolReasoningLevels(protocol, reasoningLevelChoices(namespace, settingsPath));
 		}
 		/** The credential reference a resolved profile names (its `apiKeyEnv` field). */
 		function apiKeyEnvOf(namespace, path) {
@@ -765,6 +803,133 @@ window.__ModuleLoader__.load({
 		* @param props - the drafted rows, probe target, wire face, and copy.
 		* @returns the model-list editor.
 		*/
+		/** Levels a model offers when reasoning levels are switched on. */
+		const REASONING_INITIAL_LEVELS = ["low", "medium", "high"];
+		/** The wire value a level sends unless its row says otherwise; `null` is Off without a value of its own. */
+		function reasoningDefaultValue(level) {
+			return level === "off" ? null : level;
+		}
+		/** Whether pi-ai accepts a stored value: a non-empty string, or nothing for Off. */
+		function acceptedReasoningValue(level, wire) {
+			return typeof wire === "string" ? wire.length > 0 : wire === null && level === "off";
+		}
+		/** Declared levels in stored order, including keys the offered levels do not name. */
+		function readReasoningEfforts(model) {
+			const value = model.reasoningEfforts;
+			if (value === null) return [];
+			if (typeof value !== "object" || Array.isArray(value)) return void 0;
+			return Object.entries(value);
+		}
+		/** Replace a row's declared levels, preserving every other field. */
+		function withReasoningEfforts(model, entries) {
+			const next = { ...model };
+			if (entries === void 0) {
+				Reflect.deleteProperty(next, "reasoningEfforts");
+				return next;
+			}
+			next.reasoningEfforts = Object.fromEntries(entries);
+			return next;
+		}
+		/** Whether an entry breaks a protocol that accepts only its offered levels, each sent under its own name. */
+		function outsideReasoningLevels(only, level, wire) {
+			return !only.includes(level) || wire !== level;
+		}
+		/**
+		* Edit the `reasoningEfforts` a pi-ai model offers: a switch, then one row per
+		* level pairing the level with the value sent for it.
+		*/
+		function ModelReasoningEfforts(props) {
+			const { model, levels, levelsOnly, position, disabled, t, onChange } = props;
+			const entries = readReasoningEfforts(model);
+			const [typing, setTyping] = (0, react.useState)(void 0);
+			const label = `${t("modelReasoning")} ${String(position)}`;
+			const used = entries?.map(([level]) => level) ?? [];
+			const write = (next) => onChange(withReasoningEfforts(model, next));
+			const replaceAt = (current, index, entry) => current.map((existing, at) => at === index ? entry : existing);
+			const changeLevel = (current, index, from, wire, to) => {
+				const carried = !levelsOnly && typeof wire === "string" && wire.length > 0 && wire !== from && from !== "off" && to !== "off";
+				write(replaceAt(current, index, [to, carried ? wire : reasoningDefaultValue(to)]));
+			};
+			const addLevel = (current) => {
+				const highest = Math.max(-1, ...used.map((level) => levels.indexOf(level)));
+				const level = levels.find((candidate, index) => index > highest && !used.includes(candidate)) ?? levels.find((candidate) => !used.includes(candidate));
+				if (level === void 0) return;
+				write([...current, [level, reasoningDefaultValue(level)]]);
+			};
+			const editValue = (current, index, level, text) => {
+				setTyping({ level, text });
+				const trimmed = text.trim();
+				write(replaceAt(current, index, [level, trimmed.length === 0 ? reasoningDefaultValue(level) : trimmed]));
+			};
+			const leaveValue = (current, index, level, wire) => {
+				setTyping(void 0);
+				if (!acceptedReasoningValue(level, wire)) write(replaceAt(current, index, [level, reasoningDefaultValue(level)]));
+			};
+			const choicesFor = (level) => [...levels.includes(level) ? [] : [level], ...levels.filter((choice) => choice === level || !used.includes(choice))];
+			const initialEntries = REASONING_INITIAL_LEVELS.filter((level) => levels.includes(level)).map((level) => [level, reasoningDefaultValue(level)]);
+			const onReasoningChange = (on) => write(on ? initialEntries : void 0);
+			const refused = entries?.some(([level, wire]) => !acceptedReasoningValue(level, wire)) === true;
+			const missingLevel = entries !== void 0 && !used.some((level) => level !== "off");
+			const outside = levelsOnly && entries?.some(([level, wire]) => outsideReasoningLevels(levels, level, wire)) === true;
+			let levelRows = null;
+			if (entries !== void 0) {
+				levelRows = (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+					entries.length > 0 ? (0, react_jsx_runtime.jsxs)("div", { className: "dshReasoningRow dshReasoningLabels", "aria-hidden": true, children: [
+						(0, react_jsx_runtime.jsx)("span", { children: t("modelReasoningLevel") }),
+						(0, react_jsx_runtime.jsx)("span", { children: t("modelReasoningValue") }),
+						(0, react_jsx_runtime.jsx)("span", {})
+					] }) : null,
+					...entries.map(([level, wire], index) => (0, react_jsx_runtime.jsxs)("div", { className: "dshReasoningRow", children: [
+						(0, react_jsx_runtime.jsx)("select", {
+							className: `${ModelsSection_module_css_default["input"]} ${ModelsSection_module_css_default["selectInput"]}`,
+							value: level,
+							"aria-label": `${t("modelReasoningLevel")} ${String(index + 1)}`,
+							disabled,
+							onChange: (event) => changeLevel(entries, index, level, wire, event.target.value),
+							children: choicesFor(level).map((choice) => (0, react_jsx_runtime.jsx)("option", { value: choice, children: choice }, choice))
+						}),
+						(0, react_jsx_runtime.jsx)("input", {
+							className: ModelsSection_module_css_default["input"],
+							type: "text",
+							value: typing?.level === level ? typing.text : typeof wire === "string" ? wire : "",
+							placeholder: level === "off" ? t("modelReasoningOffValuePlaceholder") : level,
+							"aria-label": `${level} ${t("modelReasoningValue")}`,
+							"aria-invalid": !acceptedReasoningValue(level, wire),
+							disabled: disabled || levelsOnly,
+							onChange: (event) => editValue(entries, index, level, event.target.value),
+							onBlur: () => leaveValue(entries, index, level, wire)
+						}),
+						(0, react_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: `${ModelsSection_module_css_default["iconButton"]} ${ModelsSection_module_css_default["iconButtonDanger"]}`,
+							"aria-label": `${t("modelReasoningRemove")} ${level}`,
+							title: t("modelReasoningRemove"),
+							disabled,
+							onClick: () => write(entries.filter((_entry, at) => at !== index)),
+							children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconTrashOutline16, { size: 14 })
+						})
+					] }, index)),
+					outside ? (0, react_jsx_runtime.jsx)("p", { className: ModelsSection_module_css_default["error"], children: t("modelReasoningLevelsOnly") }) : refused ? (0, react_jsx_runtime.jsx)("p", { className: ModelsSection_module_css_default["error"], children: t("modelReasoningValueRequired") }) : missingLevel ? (0, react_jsx_runtime.jsx)("p", { className: ModelsSection_module_css_default["error"], children: t("modelReasoningNeedsLevel") }) : null,
+					(0, react_jsx_runtime.jsxs)("button", {
+						type: "button",
+						className: "dshReasoningAdd",
+						disabled: disabled || levels.length === 0 || levels.every((level) => used.includes(level)),
+						onClick: () => addLevel(entries),
+						children: [(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconPlusOutline16, { size: 14 }), t("modelReasoningAdd")]
+					})
+				] });
+			}
+			return (0, react_jsx_runtime.jsxs)("div", { className: "dshModelReasoning", role: "group", "aria-label": label, children: [
+				(0, react_jsx_runtime.jsxs)("div", { className: "dshReasoningHead", children: [
+					(0, react_jsx_runtime.jsxs)("label", { className: "dshReasoningToggle", children: [
+						(0, react_jsx_runtime.jsx)("input", { type: "checkbox", role: "switch", "aria-checked": entries !== void 0, checked: entries !== void 0, "aria-label": label, disabled, onChange: (event) => onReasoningChange(event.target.checked) }),
+						(0, react_jsx_runtime.jsx)("span", { children: t("modelReasoning") })
+					] }),
+					(0, react_jsx_runtime.jsx)("span", { className: "dshReasoningHelp", title: t("modelReasoningHelpText"), "aria-label": t("modelReasoningHelp"), children: "?" })
+				] }),
+				levelRows
+			] });
+		}
 		function ModelListEditor(props) {
 			const { models, onChange, probe, api, t, disabled } = props;
 			const [busy, setBusy] = (0, react.useState)(false);
@@ -1023,6 +1188,16 @@ window.__ModuleLoader__.load({
 										patch(index, { input: event.target.checked ? ["text", "image"] : ["text"] });
 									}
 								})]
+							}), (0, react_jsx_runtime.jsx)(ModelReasoningEfforts, {
+								model,
+								levels: props.reasoningLevels ?? [],
+								levelsOnly: props.reasoningLevelsOnly === true,
+								position: index + 1,
+								disabled,
+								t,
+								onChange: (next) => {
+									onChange(models.map((row, at) => at === index ? next : row));
+								}
 							})]
 						}) : null]
 					}, index)),
@@ -1173,7 +1348,8 @@ window.__ModuleLoader__.load({
 			const canonicalRoute = normalizeProviderRoute(route);
 			const routeInvalid = route.length > 0 && !ROUTE_PATTERN.test(canonicalRoute);
 			const routeTaken = taken.includes(canonicalRoute);
-			const modelFailure = validateDeepSeekModels(models);
+			const reasoning = protocolReasoningLevels(protocol, props.reasoningLevels ?? []);
+			const modelFailure = validateDeepSeekModels(models, reasoning.levelsOnly ? reasoning.levels : void 0);
 			const keyFailure = apiKeyFailure(keyDraft);
 			const keyValue = keyDraft.trim();
 			const ready = route.length > 0 && !routeInvalid && !routeTaken && baseURL.length > 0 && models.length > 0 && modelFailure === void 0 && keyFailure === void 0;
@@ -1365,6 +1541,8 @@ window.__ModuleLoader__.load({
 							...keyValue.length === 0 ? {} : { apiKey: keyValue }
 						},
 						probeBlocked: keyFailure === "keyBlank" ? "keyBlankNew" : keyFailure,
+						reasoningLevels: reasoning.levels,
+						reasoningLevelsOnly: reasoning.levelsOnly,
 						api,
 						t,
 						disabled: profileDisabled
@@ -1485,6 +1663,7 @@ window.__ModuleLoader__.load({
 			const layout = layoutOf(namespace.ns);
 			const keyRef = refFor(namespace, settingsPath, props.provider);
 			const protocols = (0, react.useMemo)(() => layout === "pi-ai" ? protocolChoices(namespace) : [], [layout, namespace]);
+			const reasoningLevels = (0, react.useMemo)(() => layout === "pi-ai" ? reasoningLevelChoices(namespace, settingsPath) : [], [layout, namespace, settingsPath]);
 			(0, react.useEffect)(() => {
 				let stale = false;
 				setKeyState(void 0);
@@ -1504,7 +1683,8 @@ window.__ModuleLoader__.load({
 				const value = next === void 0 || next.trim().length === 0 ? void 0 : next;
 				setDraft((current) => value === void 0 ? (0, _deepseek_ai_dsh_client_schema_form.deletePath)(current, [key]) : (0, _deepseek_ai_dsh_client_schema_form.setPath)(current, [key], value));
 			};
-			const modelFailure = validateDeepSeekModels((0, _deepseek_ai_dsh_client_schema_form.getPath)(draft, ["models"]));
+			const profileReasoning = protocolReasoningLevels(stringAt(draft, "api") ?? stringAt(fallback, "api"), reasoningLevels);
+			const modelFailure = validateDeepSeekModels((0, _deepseek_ai_dsh_client_schema_form.getPath)(draft, ["models"]), profileReasoning.levelsOnly ? profileReasoning.levels : void 0);
 			const keyFailure = apiKeyFailure(keyDraft);
 			const keyValue = keyDraft.trim();
 			const shownKeyFailure = (props.credentialRequired === true && keyDraft.length > 0 && keyValue.length === 0 ? "keyRequired" : void 0) ?? keyFailure;
@@ -1610,6 +1790,8 @@ window.__ModuleLoader__.load({
 				const catalogProps = {
 					models,
 					overridden: modelsOverridden,
+					reasoningLevels: profileReasoning.levels,
+					reasoningLevelsOnly: profileReasoning.levelsOnly,
 					t,
 					disabled,
 					onChange: (next) => {
@@ -1888,6 +2070,7 @@ window.__ModuleLoader__.load({
             let style=document.querySelector("style[data-dsh-model-manager]");
             if(!style){style=document.createElement("style");style.dataset.dshModelManager="";style.dataset.plugin="@deepseek-ai/dsh-client-ui-settings-models";style.dataset.pluginCss="@deepseek-ai/dsh-client-ui-settings-models/ModelManager.css";document.head.appendChild(style)}
             style.textContent=managerCss+'.dshProviderIndex{display:flex;flex-wrap:wrap;gap:6px}.dshProviderIndex button{font:inherit;font-size:13px;padding:7px 12px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;border-radius:8px}.dshProviderIndex button[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}.dshModelWorkspace .-\\35 oaCW_rows{margin-top:0}.dshModelWorkspace .-\\35 oaCW_rowHead{flex-wrap:wrap}.dshModelWorkspace .dshModelHint{line-height:20px}@media(min-width:769px){._7h7_Oq_panel:has(.dshModelWorkspace){width:min(1040px,calc(100vw - 48px));max-width:1040px}}'+'\n.dshModelWorkspace{width:100%;max-width:none;min-width:0;box-sizing:border-box}.dshModelWorkspace>[role=tabpanel]{width:100%;min-width:0;box-sizing:border-box}.dshModelWorkspace [data-task-models]{width:100%;min-width:0}.dshModelWorkspace [hidden]{display:none!important}\n.dshModelNav{display:flex;gap:6px;border-bottom:1px solid var(--dsw-alias-border-l2);padding:0 0 10px}\n.dshModelNav button{font:inherit;font-size:14px;min-height:38px;padding:8px 16px;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}\n.dshModelNav button[aria-selected=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:600}\n.dshProviderToolbar{display:flex;align-items:center;gap:10px}.dshProviderToolbar input{flex:1;min-width:100px}.dshProviderToolbar button{flex:none}\n.dshProviderToolbar button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}\n.dshModelWorkspace button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}\n.dshModelWorkspace button{min-height:34px;border-radius:8px}.dshModelWorkspace button svg{width:18px;height:18px;flex-shrink:0}\n.dshModelWorkspace input,.dshModelWorkspace select{min-height:36px}.dshModelToolbar select{width:auto;max-width:150px;flex:0 1 auto}\n.dshModelManagerHead strong{font-size:13px}.dshModelName{font-size:14px;line-height:21px}.dshModelId{font-size:12px;line-height:18px}.dshModelRow{min-height:46px;padding:8px}\n.dshModelRows{max-height:480px;gap:6px}.dshModelDetails{background:var(--dsw-alias-bg-module-platform);border:0}.dshModelDetails summary{min-height:28px;display:flex;align-items:center}\n.dshModelFooter{position:sticky;bottom:0;padding:10px;background:var(--dsw-alias-bg-base);border-top:1px solid var(--dsw-alias-border-l2);z-index:1}\n.dshModelCheckBox{width:18px;height:18px}.dshModelVisibility{min-height:36px;padding:0 4px}\n.dshAccountEntry{padding:12px 0}.dshAccountDisclosure{font-size:14px;gap:8px}.dshAccountDisclosure svg{width:18px;height:18px}\n@media(max-width:600px){.dshProviderToolbar{flex-wrap:wrap}.dshModelToolbar input{flex-basis:100%}.dshModelToolbar button{flex:1}.dshModelWorkspace button{min-height:38px}}\n';
+            style.textContent+=".dshModelReasoning{display:flex;flex-direction:column;gap:6px;margin-top:6px;min-width:0}.dshReasoningHead{display:flex;align-items:center;gap:8px}.dshReasoningToggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--dsw-alias-label-secondary);cursor:pointer}.dshReasoningHelp{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-secondary);cursor:help}.dshReasoningRow{display:grid;grid-template-columns:minmax(90px,1fr) minmax(90px,1fr) auto;gap:6px;align-items:center}.dshReasoningLabels{font-size:12px;color:var(--dsw-alias-label-secondary)}.dshReasoningAdd{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;font:inherit;font-size:12px;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);border-radius:6px;cursor:pointer}.dshReasoningAdd:disabled{opacity:.5;cursor:default}";
         }
         function ModelVisibility({checked,disabled,onChange,label,t}) {
             return (0,react_jsx_runtime.jsxs)("label",{className:"dshModelVisibility","data-checked":checked,"data-disabled":disabled||void 0,children:[
@@ -1954,7 +2137,7 @@ window.__ModuleLoader__.load({
             render(){return this.state.error?(0,react_jsx_runtime.jsxs)("div",{className:ModelsSection_module_css_default.error,role:"alert",children:[this.props.t("modelEditorFailed")," ",this.state.error,(0,react_jsx_runtime.jsx)("button",{type:"button",className:ModelsSection_module_css_default.secondaryButton,onClick:()=>this.setState({error:null}),children:this.props.t("retry")})]}):this.props.children;}
         }
         function validCapacityDraft(text) { const parsed=parseCapacity(text);return text.trim()===""||Number.isSafeInteger(parsed)&&parsed>0; }
-        function ProviderModelManager({provider,api,t,disabled,revision,onSaved,onDirtyChange,initialModels=[],embedded=false}) {
+        function ProviderModelManager({provider,api,t,disabled,revision,onSaved,onDirtyChange,initialModels=[],embedded=false,reasoningLevels=[],reasoningLevelsOnly=false}) {
             const [catalog,setCatalog]=(0,react.useState)(null),[changes,setChanges]=(0,react.useState)({}),[manual,setManual]=(0,react.useState)([]),[removed,setRemoved]=(0,react.useState)(()=>new Set()),[removeTarget,setRemoveTarget]=(0,react.useState)(null);
             const [expanded,setExpanded]=(0,react.useState)(embedded),[query,setQuery]=(0,react.useState)(""),[loading,setLoading]=(0,react.useState)(false),[saving,setSaving]=(0,react.useState)(false),[error,setError]=(0,react.useState)(null),[saved,setSaved]=(0,react.useState)(false),[nextAccount,setNextAccount]=(0,react.useState)(null);
             const [capacityText,setCapacityText]=(0,react.useState)({});
@@ -1992,6 +2175,7 @@ window.__ModuleLoader__.load({
                 });
             };
             const rows=draftModelRows(catalog??{models:initialModels},changes,manual,removed);
+            const reasoningFailure=rows.map((model,index)=>{const efforts=readReasoningEfforts(model);if(efforts===void 0)return null;if(reasoningLevelsOnly&&efforts.some(([level,wire])=>outsideReasoningLevels(reasoningLevels,level,wire)))return{index,key:"modelReasoningLevelsOnly"};if(efforts.some(([level,wire])=>!acceptedReasoningValue(level,wire)))return{index,key:"modelReasoningValueRequired"};if(!efforts.some(([level])=>level!=="off"))return{index,key:"modelReasoningNeedsLevel"};return null;}).find(Boolean)??null;
             const filter=query.trim().toLocaleLowerCase();
             const visible=rows.filter(model=>model._draftId||((!filter||(model.id+" "+(model.name??"")).toLocaleLowerCase().includes(filter))&&(visibility==="all"||(model.enabled!==false)===(visibility==="shown"))));
             const shown=expanded?[...visible.filter(model=>!model._draftId).slice(0,pageSize),...visible.filter(model=>model._draftId)]:[...visible.filter(model=>!model._draftId).slice(0,6),...visible.filter(model=>model._draftId)];
@@ -2002,7 +2186,7 @@ window.__ModuleLoader__.load({
                 edit(model.id,field,value);
             };
             const save=async()=>{
-                if(savingRef.current||!editable||!dirty||invalidCapacity||manualFailure)return;
+                if(savingRef.current||!editable||!dirty||invalidCapacity||manualFailure||reasoningFailure)return;
                 savingRef.current=true;setSaving(true);setSaved(false);setError(null);++generation.current;
                 try{
                     await savePreferenceDraft({provider,accountScope:catalog.accountScope,changes,manual,removed,read:id=>accountRequest("models",{provider:id}),write:payload=>api.settings.mutate(payload)});
@@ -2031,7 +2215,7 @@ window.__ModuleLoader__.load({
                 (0,react_jsx_runtime.jsx)("div",{className:"dshModelRows",children:shown.map((model,index)=>(0,react_jsx_runtime.jsxs)("div",{"data-model-id":model.id,"data-model-draft":model._draftId,className:model._draftId?ModelsSection_module_css_default.modelEntry:void 0,children:[
                     (0,react_jsx_runtime.jsxs)("div",{className:"dshModelRow",children:[(0,react_jsx_runtime.jsxs)("div",{className:"dshModelIdentity",children:[(0,react_jsx_runtime.jsx)("span",{className:"dshModelName",children:model._draftId?t("modelManualNew"):model.name||model.id}), !model._draftId&&(0,react_jsx_runtime.jsx)("span",{className:"dshModelId",children:model.id})]}),(0,react_jsx_runtime.jsx)(ModelVisibility,{checked:model.enabled!==false,disabled:!editable,label:`${t("modelVisible")} ${model.name||model.id||t("modelManualNew")}`,t,onChange:value=>update(model,"enabled",value)}),!model._draftId&&button((0,react_jsx_runtime.jsx)("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.6,"aria-hidden":true,children:(0,react_jsx_runtime.jsx)("path",{d:"M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6",strokeLinecap:"round",strokeLinejoin:"round"})}),()=>removeModel(model),{"aria-label":`${t("modelDelete")} ${model.name||model.id}`,title:t("modelDelete"),disabled:!editable,className:"dshModelDelete"})]}),
                     model._draftId&&(0,react_jsx_runtime.jsx)("div",{className:"dshModelFields",children:[modelField(model,index,"id"),modelField(model,index,"name")]}),
-                    expanded&&(0,react_jsx_runtime.jsxs)("details",{className:"dshModelDetails",children:[(0,react_jsx_runtime.jsx)("summary",{children:t("modelAdvanced")}), (0,react_jsx_runtime.jsx)("div",{className:"dshModelFields",children:[...(!model._draftId?["name"]:[]),"contextWindow","maxTokens"].map(field=>modelField(model,index,field))})]}),
+                    expanded&&(0,react_jsx_runtime.jsxs)("details",{className:"dshModelDetails",children:[(0,react_jsx_runtime.jsx)("summary",{children:t("modelAdvanced")}), (0,react_jsx_runtime.jsx)("div",{className:"dshModelFields",children:[...(!model._draftId?["name"]:[]),"contextWindow","maxTokens"].map(field=>modelField(model,index,field))}),(0,react_jsx_runtime.jsx)(ModelReasoningEfforts,{model,levels:reasoningLevels,levelsOnly:reasoningLevelsOnly,position:index+1,disabled:!editable,t,onChange:next=>{const value=next.reasoningEfforts;if(model._draftId){update(model,"reasoningEfforts",value);return}const original=catalogRef.current?.models.find(row=>row.id===model.id);const offValue=original?.reasoningEfforts===void 0||original.reasoningEfforts===false?void 0:false;update(model,"reasoningEfforts",value===void 0?offValue:value)}})]}),
                      model._draftId&&button(t("modelManualRemove"),()=>removeManual(model),{"aria-label":`${t("modelManualRemove")} ${index+1}`,disabled:!editable}),
                 ]},model._draftId??model.id??`new-${index}`))}),
                 expanded&&visible.length>shown.length&&button(t("modelLoadMore"),()=>setPageSize(value=>value+100)),
@@ -2042,7 +2226,8 @@ window.__ModuleLoader__.load({
                 error&&(0,react_jsx_runtime.jsx)("p",{className:ModelsSection_module_css_default.error,role:"alert",children:error}),
                 invalidCapacity&&(0,react_jsx_runtime.jsx)("p",{className:ModelsSection_module_css_default.error,role:"alert",children:t("modelCapacityDraftInvalid")}),
                 manualFailure&&(0,react_jsx_runtime.jsx)("p",{className:ModelsSection_module_css_default.error,role:"alert",children:t(manualFailure.key)}),
-                 (dirty||saved)&&(0,react_jsx_runtime.jsxs)("div",{className:"dshModelFooter",children:[(0,react_jsx_runtime.jsx)("span",{role:"status",children:t(saved?"modelPreferencesSaved":"modelUnsaved")}),dirty&&button(t("cancel"),cancel),dirty&&(0,react_jsx_runtime.jsx)("button",{type:"button",className:ModelsSection_module_css_default.primaryButton,disabled:!editable||invalidCapacity||manualFailure!==null,onClick:save,children:t(saving?"applying":"apply")})]}),
+                reasoningFailure&&(0,react_jsx_runtime.jsx)("p",{className:ModelsSection_module_css_default.error,role:"alert",children:t(reasoningFailure.key)}),
+                 (dirty||saved)&&(0,react_jsx_runtime.jsxs)("div",{className:"dshModelFooter",children:[(0,react_jsx_runtime.jsx)("span",{role:"status",children:t(saved?"modelPreferencesSaved":"modelUnsaved")}),dirty&&button(t("cancel"),cancel),dirty&&(0,react_jsx_runtime.jsx)("button",{type:"button",className:ModelsSection_module_css_default.primaryButton,disabled:!editable||invalidCapacity||manualFailure!==null||reasoningFailure!==null,onClick:save,children:t(saving?"applying":"apply")})]}),
                  (0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Modal,{open:removeTarget!==null,onClose:()=>setRemoveTarget(null),title:t("modelRemoveTitle"),closeLabel:t("cancel"),description:removeTarget?`${t(removeTarget.source==="manual"?"modelDeleteDescription":"modelRemoveDescription")} ${removeTarget.name||removeTarget.id}`:"",footer:(0,react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment,{children:[(0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button,{variant:"outline",autoFocus:true,onClick:()=>setRemoveTarget(null),children:t("cancel")}), (0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button,{variant:"outline",className:ModelsSection_module_css_default.deleteConfirm,onClick:()=>removeModelNow(removeTarget),children:t(removeTarget?.source==="manual"?"modelDeleteConfirm":"modelRemoveConfirm")})]})})
             ]});
         }
@@ -2394,7 +2579,7 @@ window.__ModuleLoader__.load({
                     account.error&&(0,react_jsx_runtime.jsx)("p",{role:"alert",className:ModelsSection_module_css_default.error,children:account.error}),
                     accountsOpen&&activeAccount===account.id&&account.scope!=="subagent"&&(0,react_jsx_runtime.jsx)(AccountSessionList,{account,t,disabled:disabled||busy||!!attempt||!!logoutSelection||dirtyAccounts.has(account.id),onSwitch:scope=>switchAccount(account.id,scope),onLogout:scope=>logout(account,typeof scope==="string"?scope:"")}),
                     accountsOpen&&activeAccount===account.id&&account.id==="openai-codex"&&account.signedIn&&!busy&&!attempt&&(0,react_jsx_runtime.jsx)(CodexUsagePanel,{account,disabled},account.accountScope),
-                    account.signedIn&&account.scope!=="subagent"&&((accountsOpen&&activeAccount===account.id)||dirtyAccounts.has(account.id))&&(0,react_jsx_runtime.jsx)("div",{hidden:!accountsOpen||activeAccount!==account.id,children:(0,react_jsx_runtime.jsx)(ModelEditorBoundary,{t,children:(0,react_jsx_runtime.jsx)(ProviderModelManager,{provider:account.provider||account.id,api,t,embedded:standalone,disabled:disabled||busy||!!attempt,revision:namespaces?.get(account.settingsNs)?.revision??account.catalog?.updatedAt,onDirtyChange:dirtyCallback(account.id),onSaved:async()=>{await Promise.all([refresh(),controller.load()])}})})})
+                    account.signedIn&&account.scope!=="subagent"&&((accountsOpen&&activeAccount===account.id)||dirtyAccounts.has(account.id))&&(0,react_jsx_runtime.jsx)("div",{hidden:!accountsOpen||activeAccount!==account.id,children:(0,react_jsx_runtime.jsx)(ModelEditorBoundary,{t,children:(0,react_jsx_runtime.jsx)(ProviderModelManager,{provider:account.provider||account.id,api,t,embedded:standalone,disabled:disabled||busy||!!attempt,revision:namespaces?.get(account.settingsNs)?.revision??account.catalog?.updatedAt,...(()=>{const ns=namespaces?.get(account.settingsNs);const r=reasoningLevelsFor(ns,["providers",account.provider||account.id],account.api);return{reasoningLevels:r.levels,reasoningLevelsOnly:r.levelsOnly}})(),onDirtyChange:dirtyCallback(account.id),onSaved:async()=>{await Promise.all([refresh(),controller.load()])}})})})
                 ]},account.id)),
                 (0,react_jsx_runtime.jsx)(AccountLoginPrompt,{attempt,t,busy,onCancel:cancel}),
                 failure&&(0,react_jsx_runtime.jsx)("p",{className:ModelsSection_module_css_default.error,role:"alert",children:failure})
@@ -2544,11 +2729,10 @@ window.__ModuleLoader__.load({
 									namespace,
 									api,
 									t,
-									readOnly: !state.writable,
 									onClose: (changed) => {
 										closeSetup(changed, target);
 									}
-                                }),(0,react_jsx_runtime.jsx)(ModelEditorBoundary,{t,children:(0,react_jsx_runtime.jsx)(ProviderModelManager,{provider:target.provider,api,t,disabled:!state.writable,revision:namespace.revision,initialModels:modelDrafts((0,_deepseek_ai_dsh_client_schema_form.getPath)(namespace.value,target.settingsPath)?.models),onSaved:()=>controller.load()})})]
+                                }),(0,react_jsx_runtime.jsx)(ModelEditorBoundary,{t,children:(0,react_jsx_runtime.jsx)(ProviderModelManager,{provider:target.provider,api,t,revision:namespace.revision,initialModels:modelDrafts((0,_deepseek_ai_dsh_client_schema_form.getPath)(namespace.value,target.settingsPath)?.models),...(()=>{const r=reasoningLevelsFor(namespace,target.settingsPath,(0,_deepseek_ai_dsh_client_schema_form.getPath)(namespace.value,target.settingsPath)?.api);return{reasoningLevels:r.levels,reasoningLevelsOnly:r.levelsOnly}})(),onSaved:()=>controller.load()})})]
 							}, row.entry.provider);
 							const open = !adding && editing?.provider === row.entry.provider;
 							const profile=(0,_deepseek_ai_dsh_client_schema_form.getPath)(namespace.value,target.settingsPath);
@@ -2601,7 +2785,6 @@ window.__ModuleLoader__.load({
 											type: "button",
 											className: ModelsSection_module_css_default["dangerButton"],
 											"aria-label": providerCopy(t("removeProvider"), target),
-											disabled: !state.writable,
 											onClick: () => {
 												setSavedTarget(void 0);
 												setDeleteFailure(void 0);
@@ -2610,12 +2793,11 @@ window.__ModuleLoader__.load({
 											children: t("remove")
 										}) : null]
 									})]
-								}), (0,react_jsx_runtime.jsxs)(react.Fragment,{children:[(0,react_jsx_runtime.jsx)("button",{type:"button",className:ModelsSection_module_css_default["linkButton"],"aria-expanded":!expandedProviders.has(target.provider),onClick:()=>toggleProviderModels(target.provider),children:!expandedProviders.has(target.provider)?t("collapseModels"):t("expandModels")}), (0,react_jsx_runtime.jsx)("div",{hidden:!!expandedProviders.has(target.provider),children:(0,react_jsx_runtime.jsx)(ModelEditorBoundary,{t,children:(0,react_jsx_runtime.jsx)(ProviderModelManager,{provider:target.provider,api,t,embedded:true,disabled:!state.writable,revision:namespace.revision,initialModels,onSaved:()=>controller.load()})},target.provider+"-models")})] }), open ? renderProviderEditor({
+								}), (0,react_jsx_runtime.jsxs)(react.Fragment,{children:[(0,react_jsx_runtime.jsx)("button",{type:"button",className:ModelsSection_module_css_default["linkButton"],"aria-expanded":!expandedProviders.has(target.provider),onClick:()=>toggleProviderModels(target.provider),children:!expandedProviders.has(target.provider)?t("collapseModels"):t("expandModels")}), (0,react_jsx_runtime.jsx)("div",{hidden:!!expandedProviders.has(target.provider),children:(0,react_jsx_runtime.jsx)(ModelEditorBoundary,{t,children:(0,react_jsx_runtime.jsx)(ProviderModelManager,{provider:target.provider,api,t,embedded:true,revision:namespace.revision,initialModels,...(()=>{const r=reasoningLevelsFor(namespace,target.settingsPath,profile?.api);return{reasoningLevels:r.levels,reasoningLevelsOnly:r.levelsOnly}})(),onSaved:()=>controller.load()})},target.provider+"-models")})] }), open ? renderProviderEditor({
 									target,
 									namespace,
 									api,
 									t,
-									readOnly: !state.writable,
 									onClose: (changed) => {
 										closeEditor(changed, target);
 									}
@@ -2655,7 +2837,6 @@ window.__ModuleLoader__.load({
 								settingsPath: addTarget.settingsPath,
 								api,
 								t,
-								readOnly: !state.writable,
 								onClose: (changed) => {
 									closeEditor(changed, addTarget);
 								}
@@ -2665,11 +2846,11 @@ window.__ModuleLoader__.load({
 							children: (0, react_jsx_runtime.jsx)(CustomProviderCard, {
 								taken: state.rows.map((row) => row.entry.provider),
 								protocols,
+								reasoningLevels: reasoningLevelChoices(state.namespaces.get("llm-pi-ai"), ["providers", PROBE_ROUTE]),
 								/* v8 ignore next -- the card only opens from a button disabled without this namespace */
 								revision: state.namespaces.get("llm-pi-ai")?.revision ?? 0,
 								api,
 								t,
-								readOnly: !state.writable,
 								onClose: (changed) => {
 									setDeclaring(false);
 									if (changed) controller.load();
@@ -2680,7 +2861,7 @@ window.__ModuleLoader__.load({
 							children: [(0, react_jsx_runtime.jsxs)("button", {
 								type: "button",
 								className: ModelsSection_module_css_default["addButton"],
-								disabled: addable.length === 0 || !state.writable,
+								disabled: addable.length === 0,
 								onClick: () => {
 									const first = addable[0];
 									/* v8 ignore next -- the button is disabled while nothing is addable */
@@ -2694,7 +2875,7 @@ window.__ModuleLoader__.load({
 							}), (0, react_jsx_runtime.jsxs)("button", {
 								type: "button",
 								className: ModelsSection_module_css_default["addButton"],
-								disabled: protocols.length === 0 || !state.writable,
+								disabled: protocols.length === 0,
 								onClick: () => {
 									setSavedTarget(void 0);
 									setAdding(false);
@@ -3208,6 +3389,17 @@ window.__ModuleLoader__.load({
 			modelContextWindow: "Context window",
 			modelMaxTokens: "Max output tokens",
 			modelImageInput: "Accepts image input",
+			modelReasoning: "Reasoning levels",
+			modelReasoningLevel: "Level",
+			modelReasoningValue: "API value",
+			modelReasoningHelp: "About reasoning levels",
+			modelReasoningHelpText: "The API value is sent in the request's reasoning-effort field, such as OpenAI's reasoning_effort. It defaults to the level name; where the model provider's API documentation specifies a different value, follow it. Add Off only for a model that can turn reasoning off. Its API value is optional: when empty, the API protocol's own off instruction is sent, if the protocol has one; when set, protocols that accept a value send it as written.",
+			modelReasoningNeedsLevel: "Add at least one level besides Off, or turn reasoning levels off.",
+			modelReasoningValueRequired: "Every level besides Off needs an API value, and no value can be empty.",
+			modelReasoningLevelsOnly: "This API protocol accepts only the minimal, low, medium, high, and xhigh levels, each with its level name as the API value. Change or remove the other levels.",
+			modelReasoningAdd: "Add level",
+			modelReasoningRemove: "Delete level",
+			modelReasoningOffValuePlaceholder: "Optional",
 			fetchModels: "Fetch available models",
             modelVisible: "Show", providerPreset: "Provider", providerKeyless: "Connect without an API key",
             accountSubagent: "Subagent", accountInstallCli: "Install official client", accountRefresh: "Refresh status", accountCliVerify: "Complete sign-in in the official Claude Code client. Its credentials remain with that client.",
@@ -3361,6 +3553,17 @@ window.__ModuleLoader__.load({
 			modelContextWindow: "上下文窗口",
 			modelMaxTokens: "最大输出 token",
 			modelImageInput: "支持图片输入",
+			modelReasoning: "推理等级",
+			modelReasoningLevel: "档位",
+			modelReasoningValue: "API 参数值",
+			modelReasoningHelp: "推理等级说明",
+			modelReasoningHelpText: "API 参数值会写入请求的推理强度字段（如 OpenAI 的 reasoning_effort），默认与档位名相同；如有不同，以模型提供商的 API 文档为准。只有模型支持关闭思考时才添加 Off。它的参数值可以留空：留空时发送 API 协议自带的关闭指令，协议没有则不发送；填写后，接受参数值的协议会原样发送。",
+			modelReasoningNeedsLevel: "至少添加一个 Off 以外的档位；不需要思考请关闭推理等级。",
+			modelReasoningValueRequired: "Off 以外的档位都需要填写 API 参数值，且参数值不能为空字符串。",
+			modelReasoningLevelsOnly: "此 API 协议仅接受 minimal、low、medium、high 和 xhigh 档位，且每个档位的 API 参数值须与档位名称相同。请修改或删除其他档位。",
+			modelReasoningAdd: "添加档位",
+			modelReasoningRemove: "删除档位",
+			modelReasoningOffValuePlaceholder: "可选",
 			fetchModels: "获取可用模型",
             modelVisible: "显示", providerPreset: "供应商预设", providerKeyless: "无需 API 密钥",
             accountSubagent: "子智能体", accountInstallCli: "安装官方客户端", accountRefresh: "刷新状态", accountCliVerify: "请在官方 Claude Code 客户端打开的页面完成登录；凭据由该客户端管理。",

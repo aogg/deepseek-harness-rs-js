@@ -10,10 +10,21 @@
 //   node tests/e2e/cypress/launch-dsh.cjs --browser electron --config retries=0 \
 //     --spec "tests/e2e/cypress/e2e/dsh-rs/web/settings-panel.cy.js"
 //
-// 退出：透传 cypress 退出码；无论 Cypress 成功/失败，都按 pid 结束本启动器拉起的 dsh 并清理临时目录。
+// 双模式：
+//   1. 默认单实例模式（settings-panel 等既有 spec）：状态文件为 { port, home, baseUrl, pid }。
+//   2. dist-web-layout 多实例模式（--spec 含 dist-web-layout.cy.js）：
+//      独立拉起 3 个实例——s1/s2 以 --js-dir 指向 JS 仓库（前端成品位于 dist/web），
+//      s3 以 --js-url + --js-sha256 从本地回环静态 HTTP 服务加载 dist/bundle/*.tar.gz；
+//      每个实例各自独立临时 DSH_HOME 与动态空闲端口。状态文件为
+//      { mode: 'dist-web-layout', jsRepo, distWeb, bundle, instances: { s1, s2, s3 } }。
+//
+// 退出：透传 cypress 退出码；无论 Cypress 成功/失败，都按 pid 结束本启动器拉起的 dsh、
+// 关闭本地静态服务并清理全部临时目录。
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
@@ -74,8 +85,198 @@ async function waitReady(port, home, child, timeoutMs) {
   throw new Error(`等待 dsh web 就绪超时 ${url}: ${last}\n--- dsh 输出 ---\n${output.slice(-4000)}`);
 }
 
+function readSpecArg(argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--spec' && i + 1 < argv.length) return argv[i + 1];
+    if (argv[i].startsWith('--spec=')) return argv[i].slice('--spec='.length);
+  }
+  return '';
+}
+
+// 读取 JS 仓库 dist/web 新布局的关键信息（入口脚本、manifest 条目数），供用例断言服务端返回的
+// HTML/manifest 与 dist/web 成品一致。
+function resolveDistWebInfo() {
+  const distWebDir = path.join(JS_REPO, 'dist', 'web');
+  const indexPath = path.join(distWebDir, 'index.html');
+  const manifestPath = path.join(distWebDir, 'plugins', 'manifest.json');
+  for (const file of [indexPath, manifestPath]) {
+    if (!fs.existsSync(file)) {
+      throw new Error(`JS 仓库缺少 dist/web 新布局成品: ${file}（请先在 JS 仓库执行 npm run build）`);
+    }
+  }
+  const indexHtml = fs.readFileSync(indexPath, 'utf-8');
+  const scriptMatch = indexHtml.match(/\/assets\/index-[A-Za-z0-9_-]+\.js/);
+  if (!scriptMatch) throw new Error(`dist/web/index.html 未找到 /assets/index-*.js 入口脚本: ${indexPath}`);
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+  const entries = Array.isArray(manifest.entries) ? manifest.entries.length : 0;
+  if (entries === 0) throw new Error(`dist/web/plugins/manifest.json 的 entries 为空: ${manifestPath}`);
+  return { dir: distWebDir, indexScript: scriptMatch[0], manifestEntries: entries };
+}
+
+// 定位 dist/bundle 下的发布压缩包并计算 sha256（与 SHA256SUMS.txt 交叉校验）。
+function resolveBundleInfo() {
+  const bundleDir = path.join(JS_REPO, 'dist', 'bundle');
+  if (!fs.existsSync(bundleDir)) throw new Error(`缺少 dist/bundle 目录: ${bundleDir}`);
+  const names = fs
+    .readdirSync(bundleDir)
+    .filter((name) => /^dsh-js-bundle-.*\.tar\.gz$/.test(name))
+    .sort();
+  if (names.length === 0) throw new Error(`dist/bundle 下没有 dsh-js-bundle-*.tar.gz: ${bundleDir}`);
+  const name = names[names.length - 1];
+  const bundlePath = path.join(bundleDir, name);
+  const sha256 = crypto.createHash('sha256').update(fs.readFileSync(bundlePath)).digest('hex');
+  const sumsPath = path.join(bundleDir, 'SHA256SUMS.txt');
+  if (fs.existsSync(sumsPath)) {
+    const line = fs
+      .readFileSync(sumsPath, 'utf-8')
+      .split('\n')
+      .find((row) => row.trim().endsWith(name));
+    if (!line) throw new Error(`SHA256SUMS.txt 未列出 ${name}`);
+    const recorded = line.trim().split(/\s+/)[0].toLowerCase();
+    if (recorded !== sha256) {
+      throw new Error(`bundle sha256 与 SHA256SUMS.txt 不一致: 实际 ${sha256}，记录 ${recorded}`);
+    }
+  }
+  return { name, path: bundlePath, sha256 };
+}
+
+// 本地回环静态服务：只提供 dist/bundle 下的 bundle 文件（--js-url 测试用）。
+function startBundleStaticServer(bundle) {
+  return new Promise((resolve, reject) => {
+    const size = fs.statSync(bundle.path).size;
+    let downloads = 0;
+    const server = http.createServer((req, res) => {
+      const urlPath = (req.url || '').split('?')[0];
+      if (urlPath === `/${bundle.name}`) {
+        downloads += 1;
+        res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': size });
+        fs.createReadStream(bundle.path).pipe(res);
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('not found');
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      resolve({ server, port: server.address().port, downloads: () => downloads });
+    });
+  });
+}
+
+async function startInstance(dshBin, spec, registry) {
+  const port = await findFreePort();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), `dsh-e2e-${spec.label}-`));
+  registry.homes.push(home);
+  const env = {
+    ...process.env,
+    DSH_HOME: home,
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+  };
+  const child = spawn(dshBin, ['web', '--port', String(port), ...spec.args], {
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: false,
+  });
+  registry.children.push(child);
+  try {
+    await waitReady(port, home, child, spec.timeoutMs || 60000);
+  } catch (error) {
+    throw new Error(`实例 ${spec.key}（${spec.label}）启动失败: ${error.message}`);
+  }
+  return { port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid };
+}
+
+function spawnCypress(cypressArgs, extraEnv) {
+  return new Promise((resolve) => {
+    const cy = spawn('npx', ['cypress', 'run', ...cypressArgs], {
+      env: { ...process.env, ...extraEnv },
+      stdio: 'inherit',
+    });
+    cy.on('exit', (code) => resolve(code == null ? 0 : code));
+    cy.on('error', (err) => {
+      console.error(`启动 Cypress 失败: ${err && err.message}`);
+      resolve(2);
+    });
+  });
+}
+
+// dist-web-layout 多实例模式：s1/s2 用 --js-dir 指向 JS 仓库 dist/web；s3 用 --js-url + --js-sha256 加载 dist/bundle。
+async function runDistWebLayoutProfile(dshBin, cypressArgs) {
+  const distWeb = resolveDistWebInfo();
+  const bundle = resolveBundleInfo();
+  const staticInfo = await startBundleStaticServer(bundle);
+  const bundleUrl = `http://127.0.0.1:${staticInfo.port}/${bundle.name}`;
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-dist-web-layout-state-'));
+  const stateFile = path.join(stateDir, 'state.json');
+  const registry = { children: [], homes: [stateDir] };
+
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL'); } catch (_) { /* 已退出则忽略 */ }
+    }
+    try { staticInfo.server.close(); } catch (_) { /* 忽略 */ }
+    for (const dir of registry.homes) {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 忽略 */ }
+    }
+  };
+  process.on('exit', cleanup);
+
+  let code;
+  try {
+    const specs = [
+      { key: 's1', label: 'dist-web-layout-s1', args: ['--js-dir', JS_REPO], timeoutMs: 60000 },
+      { key: 's2', label: 'dist-web-layout-s2', args: ['--js-dir', JS_REPO], timeoutMs: 60000 },
+      {
+        key: 's3',
+        label: 'dist-web-layout-s3',
+        args: ['--js-url', bundleUrl, '--js-sha256', bundle.sha256],
+        timeoutMs: 120000,
+      },
+    ];
+    const started = await Promise.all(specs.map((spec) => startInstance(dshBin, spec, registry)));
+    const instances = {};
+    specs.forEach((spec, index) => { instances[spec.key] = started[index]; });
+
+    const state = {
+      mode: 'dist-web-layout',
+      jsRepo: JS_REPO,
+      distWeb: { dir: distWeb.dir, indexScript: distWeb.indexScript, manifestEntries: distWeb.manifestEntries },
+      bundle: {
+        name: bundle.name,
+        sha256: bundle.sha256,
+        url: bundleUrl,
+        staticPort: staticInfo.port,
+        downloads: staticInfo.downloads(),
+      },
+      instances,
+    };
+    fs.writeFileSync(stateFile, JSON.stringify(state));
+
+    code = await spawnCypress(cypressArgs, {
+      DSH_E2E_STATE: stateFile,
+      DSH_E2E_MODE: 'dist-web-layout',
+    });
+  } finally {
+    cleanup();
+  }
+  process.exit(code);
+}
+
 async function main() {
   const dshBin = resolveDshBin();
+  const cypressArgs = process.argv.slice(2);
+  const specArg = readSpecArg(cypressArgs);
+
+  // dist-web-layout spec 需要 3 个独立实例，走多实例模式
+  if (/dist-web-layout\.cy\.js$/.test(specArg)) {
+    await runDistWebLayoutProfile(dshBin, cypressArgs);
+    return;
+  }
+
   const port = await findFreePort();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-settings-panel-'));
 
@@ -107,21 +308,13 @@ async function main() {
   };
   process.on('exit', cleanup);
 
-  const cypressArgs = process.argv.slice(2);
-  const cy = spawn('npx', ['cypress', 'run', ...cypressArgs], {
-    env: { ...process.env, DSH_E2E_STATE: stateFile, DSH_E2E_HOME: home, DSH_E2E_BASE_URL: state.baseUrl },
-    stdio: 'inherit',
+  const code = await spawnCypress(cypressArgs, {
+    DSH_E2E_STATE: stateFile,
+    DSH_E2E_HOME: home,
+    DSH_E2E_BASE_URL: state.baseUrl,
   });
-
-  cy.on('exit', (code) => {
-    cleanup();
-    process.exit(code == null ? 0 : code);
-  });
-  cy.on('error', (err) => {
-    console.error(`启动 Cypress 失败: ${err && err.message}`);
-    cleanup();
-    process.exit(2);
-  });
+  cleanup();
+  process.exit(code);
 }
 
 main().catch((error) => {

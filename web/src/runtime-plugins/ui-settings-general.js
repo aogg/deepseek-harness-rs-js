@@ -705,6 +705,97 @@ window.__ModuleLoader__.load({
 				state.error && (0, react_jsx_runtime.jsx)("div", { className: "dshSubError", role: "alert", children: state.error })
 			] });
 		}
+		const SUBAGENT_MODEL_SELECTION_NS = "subagent-model-selection-settings";
+		/** Host-owned `subagent-model-selection-settings` allowlist editor. */
+		function SubagentModelSelectionSection({ api }) {
+			const h = react.createElement;
+			const [state, setState] = (0, react.useState)({ namespace: null, loading: true, error: null });
+			const [defaultDraft, setDefaultDraft] = (0, react.useState)({ provider: "", model: "" });
+			const [newRoute, setNewRoute] = (0, react.useState)({ provider: "", model: "" });
+			const load = (0, react.useCallback)(async () => {
+				try {
+					const reply = await api.settings.describe({});
+					if (!reply.result.ok) throw new Error(reply.result.error.message);
+					const ns = reply.result.value.namespaces.find((n) => n.ns === SUBAGENT_MODEL_SELECTION_NS) ?? null;
+					const dm = ns?.value?.defaultModel;
+					setDefaultDraft({
+						provider: typeof dm?.provider === "string" ? dm.provider : "",
+						model: typeof dm?.model === "string" ? dm.model : ""
+					});
+					setState({ namespace: ns, loading: false, error: null });
+				} catch (cause) {
+					setState((s) => ({ ...s, loading: false, error: cause instanceof Error ? cause.message : String(cause) }));
+				}
+			}, [api]);
+			(0, react.useEffect)(() => { load(); }, [load]);
+			const mutate = async (ops) => {
+				const ns = state.namespace;
+				if (!ns) return;
+				const reply = await api.settings.mutate({ ns: SUBAGENT_MODEL_SELECTION_NS, ops, expectedRevision: ns.revision });
+				if (!reply.result.ok) {
+					setState((s) => ({ ...s, error: reply.result.error.message }));
+					await load();
+					return;
+				}
+				setState((s) => ({ ...s, namespace: reply.result.value, error: null }));
+			};
+			const value = state.namespace?.value ?? {};
+			const routes = Array.isArray(value.allowedModels) ? value.allowedModels : [];
+			const commitRoutes = (next) => mutate([{ op: "set", path: ["allowedModels"], value: next }]);
+			const updateRoute = (index, patch) => commitRoutes(routes.map((route, i) => i === index ? { ...(route && typeof route === "object" ? route : { provider: "", model: "" }), ...patch } : route));
+			const removeRoute = (index) => commitRoutes(routes.filter((_, i) => i !== index));
+			const addRoute = () => {
+				const provider = newRoute.provider.trim();
+				const model = newRoute.model.trim();
+				if (!provider || !model) {
+					setState((s) => ({ ...s, error: "请同时填写提供方 ID 和模型 ID" }));
+					return;
+				}
+				setNewRoute({ provider: "", model: "" });
+				commitRoutes([...routes, { provider, model }]);
+			};
+			const commitDefault = (draft) => {
+				const provider = draft.provider.trim();
+				const model = draft.model.trim();
+				if (!provider && !model) return mutate([{ op: "set", path: ["defaultModel"], value: null }]);
+				if (provider && model) return mutate([{ op: "set", path: ["defaultModel"], value: { provider, model } }]);
+			};
+			if (state.loading) return h("section", { className: "dshSub" }, h("div", { className: "dshSubHint" }, "正在加载子智能体模型选择设置…"));
+			return h("section", { className: "dshSub" },
+				h("h2", null, "子智能体模型选择"),
+				h("div", { className: "dshSubHint" }, "允许模型在委派时显式选择子智能体模型；开启后需至少配置一条允许路由。关闭时只能选择父会话当前路由。"),
+				!state.namespace ? h("div", { className: "dshSubHint" }, "当前宿主未注册子智能体模型选择设置。") : h(react.Fragment, null,
+					h("div", { className: "dshSubGroup" },
+						h("div", { className: "dshSubGrid" },
+							h("label", { htmlFor: "subms-enabled" }, h("span", null, "允许显式选择"), h("small", null, "开启后模型可通过 subagent 工具选择允许的路由，并用 list_subagent_models 发现可用路由")),
+							h("div", { className: "dshSubRow" }, h("input", { id: "subms-enabled", type: "checkbox", "aria-label": "允许子智能体显式选择模型", checked: Boolean(value.enabled), onChange: (e) => mutate([{ op: "set", path: ["enabled"], value: e.target.checked }]) }))
+						)
+					),
+					h("div", { className: "dshSubSectionTitle" }, h("h3", null, "允许的子智能体模型路由")),
+					h("div", { className: "dshSubGroup" },
+						routes.length === 0 ? h("div", { className: "dshSubHint" }, "尚未配置允许的路由。") : routes.map((route, index) => h("div", { className: "dshSubRow", key: index },
+							h("input", { "aria-label": `允许路由 ${index + 1} 提供方`, placeholder: "提供方 ID", value: route?.provider ?? "", onChange: (e) => updateRoute(index, { provider: e.target.value }) }),
+							h("input", { "aria-label": `允许路由 ${index + 1} 模型`, placeholder: "模型 ID", value: route?.model ?? "", onChange: (e) => updateRoute(index, { model: e.target.value }) }),
+							h("button", { type: "button", onClick: () => removeRoute(index) }, "删除")
+						)),
+						h("div", { className: "dshSubRow" },
+							h("input", { "aria-label": "新增允许路由提供方", placeholder: "提供方 ID", value: newRoute.provider, onChange: (e) => setNewRoute({ ...newRoute, provider: e.target.value }) }),
+							h("input", { "aria-label": "新增允许路由模型", placeholder: "模型 ID", value: newRoute.model, onChange: (e) => setNewRoute({ ...newRoute, model: e.target.value }) }),
+							h("button", { type: "button", onClick: addRoute }, "添加路由")
+						)
+					),
+					h("div", { className: "dshSubSectionTitle" }, h("h3", null, "默认子智能体模型（可选）")),
+					h("div", { className: "dshSubGroup" },
+						h("div", { className: "dshSubHint" }, "委派调用未指定路由时使用；留空则继承父会话当前路由。"),
+						h("div", { className: "dshSubRow" },
+							h("input", { "aria-label": "默认子智能体提供方", placeholder: "提供方 ID（留空继承）", value: defaultDraft.provider, onChange: (e) => { const next = { ...defaultDraft, provider: e.target.value }; setDefaultDraft(next); if (Boolean(next.provider.trim()) === Boolean(next.model.trim())) commitDefault(next); } }),
+							h("input", { "aria-label": "默认子智能体模型", placeholder: "模型 ID（留空继承）", value: defaultDraft.model, onChange: (e) => { const next = { ...defaultDraft, model: e.target.value }; setDefaultDraft(next); if (Boolean(next.provider.trim()) === Boolean(next.model.trim())) commitDefault(next); } })
+						)
+					)
+				),
+				state.error && h("div", { className: "dshSubError", role: "alert" }, state.error)
+			);
+		}
 		const css = ".S1Gy-G_action{align-items:center;gap:8px;min-width:0;display:flex}.S1Gy-G_error{max-width:180px;color:var(--dsw-alias-state-error-primary);text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;overflow:hidden}";
 		const tagId = "@deepseek-ai/dsh-client-ui-settings-general/SettingsDocumentAction.module.css";
 		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") === null) {
@@ -1080,6 +1171,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		exports.SubagentDefaultsSection = SubagentSection;
+		exports.SubagentModelSelectionSection = SubagentModelSelectionSection;
 		exports.SettingsDocumentStore = SettingsDocumentStore;
 		exports.apply = apply;
 		exports.inject = inject;

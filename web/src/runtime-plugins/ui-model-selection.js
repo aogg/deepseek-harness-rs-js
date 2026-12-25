@@ -45,6 +45,17 @@ window.__ModuleLoader__.load({
 				this.available = available;
 				this.saveDefault = saveDefault;
 			}
+			/** Direct-parent address when this session is an addressed subagent child. */
+			subagentAddress() {
+				const value = typeof this.available === "function" ? this.available() : undefined;
+				return value !== null && typeof value === "object" ? value : void 0;
+			}
+			/** Ordinary sessions and continuable child sessions offer model selection. */
+			isSelectable() {
+				const value = typeof this.available === "function" ? this.available() : false;
+				if (typeof value === "boolean") return value;
+				return value === void 0 || value === null || value.mode === "continuable";
+			}
 			/**
 			* Refresh the advisory directory (both entries call this on open).
 			* Failure preserves the last good groups and current selection.
@@ -82,7 +93,7 @@ window.__ModuleLoader__.load({
                 return this.loadPromise;
             }
             refresh() {
-                if (this.disposed || !this.available()) return Promise.resolve(this.store.getSnapshot());
+                if (this.disposed || !this.isSelectable()) return Promise.resolve(this.store.getSnapshot());
                 if (this.selectionPromise !== null) return this.selectionPromise.then(() => this.load(), () => this.load());
                 if (this.loadPromise !== null) {
                     ++this.generation;
@@ -108,7 +119,10 @@ window.__ModuleLoader__.load({
                 this.selectionPromise = (async () => {
                     await Promise.resolve();
                     try {
-                        const { result } = await this.sessions.selectModel({sessionId:this.sessionId,provider:selection.provider,model:selection.model,executionMode:selection.executionMode??"standard",...selection.reasoningEffort===void 0?{}:{reasoningEffort:selection.reasoningEffort}});
+                        const address = this.subagentAddress();
+                        const { result } = address !== void 0 && typeof this.sessions.selectModelByUser === "function"
+                            ? await this.sessions.selectModelByUser({childSessionId:address.childSessionId ?? this.sessionId,provider:selection.provider,model:selection.model,...selection.reasoningEffort===void 0?{}:{reasoningEffort:selection.reasoningEffort}})
+                            : await this.sessions.selectModel({sessionId:this.sessionId,provider:selection.provider,model:selection.model,executionMode:selection.executionMode??"standard",...selection.reasoningEffort===void 0?{}:{reasoningEffort:selection.reasoningEffort}});
                         if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
                         if (this.disposed || generation !== this.generation) return;
                         this.store.update((state) => {
@@ -118,7 +132,7 @@ window.__ModuleLoader__.load({
                             state.currentHidden=state.current?.provider===selected.provider&&state.current?.model===selected.model&&state.currentHidden===true;
                             state.current=selected;state.routable=true;state.status="ready";state.error=null;
                         });
-						try { if(options.saveDefault!==false) await this.saveDefault(result.value.selected); }
+						try { if(options.saveDefault!==false && address === void 0) await this.saveDefault(result.value.selected); }
                         catch (error) {
                             // The session selection already succeeded and is durable. A
                             // failed global-default write must not report it as rolled back.
@@ -150,7 +164,7 @@ window.__ModuleLoader__.load({
 				this.disposed = true;
 			}
 			assertAvailable() {
-				if (!this.available()) throw new Error("model selection is unavailable for addressed subagent sessions");
+				if (!this.isSelectable()) throw new Error("model selection is unavailable for addressed subagent sessions");
 			}
 		};
 		//#endregion
@@ -209,7 +223,12 @@ window.__ModuleLoader__.load({
 				const actx = sessions.scope(sessionId);
 				if (actx === void 0) throw new Error(`ui-model-selection: session "${String(sessionId)}" resolved no scope`);
 				const api = this.ctx.get("connection").api;
-				const directory = new ModelDirectory(api.sessions, sessionId, () => sessions.subagentAddress(sessionId) === void 0, async (selection) => {
+				const wire = {
+					models: (payload, signal) => api.sessions.models(payload, signal),
+					selectModel: (payload, signal) => api.sessions.selectModel(payload, signal),
+					selectModelByUser: (payload, signal) => api.subagents.selectModelByUser(payload, signal)
+				};
+				const directory = new ModelDirectory(wire, sessionId, () => sessions.subagentAddress(sessionId), async (selection) => {
 					const response = await api.settings.replace({
 						ns: "agent-default-model",
 						section: {
@@ -926,18 +945,22 @@ window.__ModuleLoader__.load({
 				const command = scope.get("commandUi");
 				const models = scope.modelDirectories;
 				const sessions = scope.sessions;
+				const modelSelectable = (sessionId) => {
+					const address = sessions.subagentAddress(sessionId);
+					return address === void 0 || address.mode === "continuable";
+				};
 				scope.effect(() => command.register({
 					name: "model",
 					description: t("command.description"),
-					available: (session) => sessions.subagentAddress(session.sessionId) === void 0,
+					available: (session) => modelSelectable(session.sessionId),
 					ui: {
 						kind: "popupSelect",
 						options: async (session) => {
-							if (sessions.subagentAddress(session.sessionId) !== void 0) throw new Error("model selection is unavailable for addressed subagent sessions");
+							if (!modelSelectable(session.sessionId)) throw new Error("model selection is unavailable for addressed subagent sessions");
 							return optionsOf(await models.directoryFor(session.sessionId).load(), t);
 						},
 						onSelect: async (option, session) => {
-							if (sessions.subagentAddress(session.sessionId) !== void 0) throw new Error("model selection is unavailable for addressed subagent sessions");
+							if (!modelSelectable(session.sessionId)) throw new Error("model selection is unavailable for addressed subagent sessions");
 							const directory = models.directoryFor(session.sessionId);
 							const selection = selectionOf(directory.store.getSnapshot(), option.id);
 							if (selection === void 0) throw new Error("this provider's catalog failed to load — pick a model from a loaded group");
@@ -962,7 +985,7 @@ window.__ModuleLoader__.load({
 					locale: NS,
 					inject: (sessionId) => {
 						const directory = models.directoryFor(sessionId);
-						const available = sessions.subagentAddress(sessionId) === void 0;
+						const available = modelSelectable(sessionId);
 						return {
 							available,
 							directory: directory.store,

@@ -6027,6 +6027,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 		});
 		/** subagent.interrupt response value. */
 		const subagentInterruptValueSchema = object({ accepted: literal(true) });
+		/** subagent.selectModelByUser response value. */
+		const subagentSelectModelValueSchema = object({ selected: modelSelectionSchema });
 		//#endregion
 		//#region ../../host/apiproxy/lib/types/fetch/client.js
 		/**
@@ -6058,6 +6060,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			"subagent.history": subagentHistoryValueSchema,
 			"subagent.prompt": object({ messageId: string(), requestId: string().optional(), running: boolean().optional() }),
 			"subagent.interrupt": subagentInterruptValueSchema,
+			"subagent.selectModelByUser": subagentSelectModelValueSchema,
 			"host.describe": hostDescribeValueSchema,
 			"host.pickDirectory": hostPickDirectoryValueSchema,
 			"host.listDirectory": hostListDirectoryValueSchema,
@@ -6319,7 +6322,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 				list: (payload, signal) => this.callUnary("subagent.list", payload, signal),
 				history: (payload, signal) => this.callUnary("subagent.history", payload, signal),
 				prompt: (payload, signal) => this.callUnary("subagent.prompt", payload, signal),
-				interrupt: (payload, signal) => this.callUnary("subagent.interrupt", payload, signal)
+				interrupt: (payload, signal) => this.callUnary("subagent.interrupt", payload, signal),
+				selectModelByUser: (payload, signal) => this.callUnary("subagent.selectModelByUser", payload, signal)
 			};
 			host = {
 				describe: (payload, signal) => this.callUnary("host.describe", payload, signal),
@@ -9385,7 +9389,16 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 							return Promise.resolve(ok(request, pageOf(log, request.payload.beforeSeq, request.payload.maxMessages ?? 50)));
 						},
 						prompt: (request) => Promise.resolve(ok(request, { messageId: `fixture-message-${request.payload.childSessionId}` })),
-						interrupt: (request) => Promise.resolve(ok(request, { accepted: true }))
+						interrupt: (request) => Promise.resolve(ok(request, { accepted: true })),
+						selectModelByUser: (request) => {
+							const selected = {
+								provider: request.payload.provider,
+								model: request.payload.model,
+								executionMode: "standard",
+								...request.payload.reasoningEffort === void 0 ? {} : { reasoningEffort: request.payload.reasoningEffort }
+							};
+							return ok(request, { selected });
+						}
 					},
 					host: {
 						describe: (request) => ok(request, {
@@ -10020,6 +10033,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 					case "subagent.history": return this.api.subagents.history(request);
 					case "subagent.prompt": return this.api.subagents.prompt(request, signal);
 					case "subagent.interrupt": return this.api.subagents.interrupt(request);
+					case "subagent.selectModelByUser": return this.api.subagents.selectModelByUser(request, signal);
 					case "host.describe": return this.api.host.describe(request);
 					case "host.pickDirectory": return this.api.host.pickDirectory(request, new AbortController().signal);
 					case "host.listDirectory": return this.api.host.listDirectory(request, new AbortController().signal);

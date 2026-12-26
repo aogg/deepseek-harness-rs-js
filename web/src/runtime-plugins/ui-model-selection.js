@@ -23,8 +23,6 @@ window.__ModuleLoader__.load({
 			/** The shared snapshot both entries render from (uSES-safe store). */
 			store = (0, _deepseek_ai_dsh_client_runtime_client.createSnapshotStore)({
 				current: null,
-				currentName: null,
-				currentHidden: false,
 				routable: null,
 				groups: [],
 				failures: [],
@@ -78,11 +76,9 @@ window.__ModuleLoader__.load({
                         const { result } = await this.sessions.models({ sessionId: this.sessionId });
                         if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
                         if (this.disposed || generation !== this.generation) return result.value;
-                        const { current, currentHidden, routable, groups, failures } = result.value;
+                        const { current, routable, groups, failures } = result.value;
                         this.store.update((state) => {
-                            const known = groups.find(group => group.id === current?.provider)?.models.find(model => model.id === current?.model)?.name;
-                            state.currentName = known ?? (state.current?.provider === current?.provider && state.current?.model === current?.model ? state.currentName : null);
-                            state.current = current; state.currentHidden = currentHidden === true; state.routable = routable;
+                            state.current = current; state.routable = routable;
                             state.groups = groups; state.failures = failures;
                             state.status = "ready"; state.error = null;
                         });
@@ -130,11 +126,8 @@ window.__ModuleLoader__.load({
                         if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
                         if (this.disposed || generation !== this.generation) return;
                         this.store.update((state) => {
-                            const selected=result.value.selected;
-                            const known=state.groups.find(group=>group.id===selected.provider)?.models.find(model=>model.id===selected.model)?.name;
-                            state.currentName=known??(state.current?.provider===selected.provider&&state.current?.model===selected.model?state.currentName:null);
-                            state.currentHidden=state.current?.provider===selected.provider&&state.current?.model===selected.model&&state.currentHidden===true;
-                            state.current=selected;state.routable=true;state.status="ready";state.error=null;
+                            const selected = result.value.selected;
+                            state.current = selected; state.routable = true; state.status = "ready"; state.error = null;
                         });
 						try { if(options.saveDefault!==false && address === void 0) await this.saveDefault(result.value.selected); }
                         catch (error) {
@@ -195,15 +188,11 @@ window.__ModuleLoader__.load({
 				"remote"
 			];
 			live = { directories: /* @__PURE__ */ new Map() };
-			/** Localized composer-block copy; this plugin owns the string it raises. */
-			blockReason;
 			/**
 			* @param ctx - owning root context (the service registers itself as `models`).
-			* @param config - the bound translator for this plugin's own dictionary.
 			*/
-			constructor(ctx, config) {
+			constructor(ctx) {
 				super(ctx, "modelDirectories");
-				this.blockReason = config.blockReason;
 				ctx.on("connection/reset", () => {
 					for (const directory of this.live.directories.values()) directory.resetConnected();
 				});
@@ -245,20 +234,6 @@ window.__ModuleLoader__.load({
 					if (!response.result.ok) throw new Error(`default model update failed: ${response.result.error.message}`);
 				});
 				live.directories.set(sessionId, directory);
-				const conversation = this.ctx.get("conversation");
-				if (conversation !== void 0) {
-					const publish = () => {
-						conversation.blocks.set(sessionId, directory.store.getSnapshot().routable === false ? { reason: this.blockReason() } : void 0);
-					};
-					publish();
-					actx.effect(() => {
-						const stop = directory.store.subscribe(publish);
-						return () => {
-							stop();
-							conversation.blocks.set(sessionId, void 0);
-						};
-					}, "ui-model-selection: composer block");
-				}
 				actx.effect(() => () => {
 					directory.dispose();
 					live.directories.delete(sessionId);
@@ -457,7 +432,7 @@ window.__ModuleLoader__.load({
 			const filteredGroups=(0,react.useMemo)(()=>{const needle=modelQuery.trim().toLocaleLowerCase();if(!needle)return state.groups;return state.groups.map(group=>({...group,models:group.models.filter(model=>(group.name+" "+model.name+" "+model.id).toLocaleLowerCase().includes(needle))})).filter(group=>group.models.length>0)},[state.groups,modelQuery]);
 			const currentChoice = choices[state.current === null ? -1 : choices.findIndex((c) => c.selection.provider === state.current?.provider && c.selection.model === state.current.model)];
 			const reasoning = currentChoice?.model.reasoning;
-			const ultra = state.current?.executionMode === "ultra";
+			const ultra = currentChoice !== void 0 && state.current?.executionMode === "ultra";
             const effectiveEffort = ultra ? "ultra" : state.current?.reasoningEffort ?? reasoning?.defaultEffort;
 			const effortLabel = ultra ? t("effort.ultra") : reasoning === void 0 ? void 0 : effectiveEffort === void 0 ? t("effort.providerDefault") : reasoningEffortLabel(reasoning.efforts.find((level) => level.id === effectiveEffort) ?? effectiveEffort, t);
 			const effortChoices = (0, react.useMemo)(() => reasoning === void 0 ? [] : [...reasoning.defaultEffort === void 0 ? [{
@@ -493,7 +468,7 @@ window.__ModuleLoader__.load({
 			}, [open]);
 			if (!available) return null;
 			const show = () => {
-				setPane("root");
+				setPane(currentChoice === void 0 ? "model" : "root");
 				setModelQuery("");
 				setOpen(true);
 				reload();
@@ -514,7 +489,7 @@ window.__ModuleLoader__.load({
 			const onRootKeyDown = (event) => {
 				if (event.key === "Escape" && open) {
 					event.preventDefault();
-					if (pane !== "root") setPane("root");
+					if (pane !== "root" && currentChoice !== void 0) setPane("root");
 					else close(true);
 					return;
 				}
@@ -583,14 +558,14 @@ window.__ModuleLoader__.load({
 					}
 				});
 			};
-			const currentName = currentChoice?.model.name ?? state.currentName ?? state.current?.model;
-			const currentStatus = state.current === null ? void 0 : state.routable === false ? "unavailable" : state.routable === true && state.currentHidden === true ? "hidden" : void 0;
-			const modelLabel = currentName === void 0 ? t("trigger.fallback") : currentStatus === void 0 ? currentName : `${currentName} · ${t(`trigger.${currentStatus}`)}`;
+			const waiting = currentChoice === void 0 && state.status === "loading";
+			const modelLabel = waiting ? t("trigger.loading") : currentChoice?.model.name ?? t("trigger.fallback");
 			const triggerLabel = effortLabel === void 0 ? modelLabel : `${modelLabel} · ${effortLabel}`;
-			const triggerAria = state.current === null ? t("trigger.selectAria") : effortLabel === void 0 ? t("trigger.aria", { model: modelLabel }) : t("trigger.ariaEffort", {
-				model: modelLabel,
-				effort: effortLabel
-			});
+			let triggerAria;
+			if (waiting) triggerAria = modelLabel;
+			else if (currentChoice === void 0) triggerAria = t("trigger.selectAria");
+			else if (effortLabel === void 0) triggerAria = t("trigger.aria", { model: modelLabel });
+			else triggerAria = t("trigger.ariaEffort", { model: modelLabel, effort: effortLabel });
 			itemRefs.current = [];
 			let itemIndex = 0;
 			const itemRef = () => {
@@ -609,7 +584,6 @@ window.__ModuleLoader__.load({
 						ref: triggerRef,
 						type: "button",
 						className: ModelSelect_module_css_default.trigger,
-						"data-current-model-state": currentStatus,
 						"aria-label": triggerAria,
 						"aria-haspopup": "menu",
 						"aria-expanded": open,
@@ -658,9 +632,9 @@ window.__ModuleLoader__.load({
 									}),
 									(0, react_jsx_runtime.jsx)(DshModelChevron, { dir: "right", className: ModelSelect_module_css_default.cellChevron })
 								]
-							}), reasoning !== void 0 && effortChoices.length > 0 && (0, react_jsx_runtime.jsx)(EffortSlider, { choices: effortChoices, current: ultra ? "ultra" : effectiveEffort, disabled: busy, onCommit: commitEffort, t }), (0, react_jsx_runtime.jsx)(ContextSection, { useProjection, current: state.current, compact, t })] }),
+							}), reasoning !== void 0 && effortChoices.length > 0 && (0, react_jsx_runtime.jsx)(EffortSlider, { choices: effortChoices, current: ultra ? "ultra" : effectiveEffort, disabled: busy, onCommit: commitEffort, t }), currentChoice !== void 0 && (0, react_jsx_runtime.jsx)(ContextSection, { useProjection, current: state.current, compact, t })] }),
 							pane === "model" && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
-								(0,react_jsx_runtime.jsx)("input",{type:"search",className:ModelSelect_module_css_default.search,value:modelQuery,"aria-label":t("search"),placeholder:t("search"),autoFocus:true,onChange:event=>setModelQuery(event.target.value),onKeyDown:event=>{if(event.key==="Escape"){event.preventDefault();setPane("root")}}}),
+								(0,react_jsx_runtime.jsx)("input",{type:"search",className:ModelSelect_module_css_default.search,value:modelQuery,"aria-label":t("search"),placeholder:t("search"),autoFocus:true,onChange:event=>setModelQuery(event.target.value),onKeyDown:event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(currentChoice===void 0)close(true);else setPane("root")}}}),
 								state.status === "loading" && (0, react_jsx_runtime.jsx)("div", {
 									className: ModelSelect_module_css_default.status,
 									children: t("status.loading")
@@ -688,6 +662,7 @@ window.__ModuleLoader__.load({
 								}, failure.id)),
 								(0, react_jsx_runtime.jsx)("div", {
 									className: clsx(ModelSelect_module_css_default.groups, "scrollable"),
+									hidden: filteredGroups.length === 0,
 									children: filteredGroups.map((group) => {
 										const headingId = `${id}-${group.id}`;
 										return (0, react_jsx_runtime.jsxs)("section", {
@@ -734,7 +709,8 @@ window.__ModuleLoader__.load({
 								}),
 								state.status === "ready" && filteredGroups.length === 0 && (0, react_jsx_runtime.jsx)("div", {
 									className: ModelSelect_module_css_default.empty,
-									children: t("empty.models")
+									role: "status",
+									children: t(choices.length === 0 ? "empty.models" : "search.empty")
 								})
 							] }),
 							pane === "effort" && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [state.error !== null && lastActionRef.current === "load" && (0, react_jsx_runtime.jsxs)("div", {
@@ -810,10 +786,9 @@ window.__ModuleLoader__.load({
 			"effort.ultraDescription": "最高支持推理与有界子任务并行",
 			"command.description": "选择本会话使用的模型",
 			"option.loadError": "目录加载失败：{message}",
-			"trigger.fallback": "选择模型",
-			"trigger.hidden": "已隐藏",
-			"trigger.unavailable": "不可用",
-			"trigger.selectAria": "选择模型",
+			"trigger.fallback": "请选择模型",
+			"trigger.loading": "正在加载模型…",
+			"trigger.selectAria": "请选择模型",
 			"trigger.aria": "选择模型，当前 {model}",
 			"trigger.ariaEffort": "选择模型，当前 {model}，推理等级 {effort}",
 			"menu.aria": "模型与推理等级",
@@ -834,8 +809,8 @@ window.__ModuleLoader__.load({
 			"error.action": "模型操作失败：{message}",
 			"action.reload": "重新加载",
 			"warning.groupLoad": "{name} 加载失败：{message}",
-			"empty.models": "没有可用的模型。",
-			"blocked.composer": "当前模型不可用，请先选择模型",
+			"empty.models": "暂无可用模型",
+			"search.empty": "没有匹配的模型。",
 			"empty.efforts": "当前模型未提供推理等级。"
 		};
 		/** English dictionary, checked complete against the zh key set. */
@@ -853,8 +828,7 @@ window.__ModuleLoader__.load({
 			"command.description": "Select the model for this conversation",
 			"option.loadError": "Catalog failed to load: {message}",
 			"trigger.fallback": "Select model",
-			"trigger.hidden": "Hidden",
-			"trigger.unavailable": "Unavailable",
+			"trigger.loading": "Loading models…",
 			"trigger.selectAria": "Select model",
 			"trigger.aria": "Select model, current {model}",
 			"trigger.ariaEffort": "Select model, current {model}, reasoning effort {effort}",
@@ -877,7 +851,7 @@ window.__ModuleLoader__.load({
 			"action.reload": "Reload",
 			"warning.groupLoad": "{name} failed to load: {message}",
 			"empty.models": "No models available.",
-			"blocked.composer": "This model is unavailable — select one to continue",
+			"search.empty": "No matching models.",
 			"empty.efforts": "This model provides no reasoning effort levels."
 		};
 		//#endregion
@@ -893,7 +867,7 @@ window.__ModuleLoader__.load({
 				id: rowId(group.id, model.id),
 				label: model.name,
 				detail: model.description !== void 0 ? `${group.name} · ${model.description}` : group.name,
-				...directory.current.provider === group.id && directory.current.model === model.id ? { active: true } : {}
+				...directory.current !== null && directory.current.provider === group.id && directory.current.model === model.id ? { active: true } : {}
 			});
 			for (const failure of directory.failures) rows.push({
 				id: `failure/${failure.id}`,
@@ -956,7 +930,7 @@ window.__ModuleLoader__.load({
 				en
 			}), "ui-model-selection: dictionaries");
 			const t = ctx.locale.bind(NS);
-			ctx.plugin(ModelDirectoryResolver, { blockReason: () => t("blocked.composer") });
+			ctx.plugin(ModelDirectoryResolver);
 			ctx.inject(["commandUi", "modelDirectories"], (scope) => {
 				const command = scope.get("commandUi");
 				const models = scope.modelDirectories;

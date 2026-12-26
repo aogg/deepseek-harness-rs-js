@@ -23,7 +23,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0dsh-css:D:\HermesTemp\deepseek-harness\packages\client\ui-sidebar\src\client\SidebarRoot.module.css.mjs
-		const css = "._6m6vMW_root{--dsh-sidebar-inline-padding:12px;height:100%;padding:6px var(--dsh-sidebar-inline-padding);box-sizing:border-box;background:var(--dsw-specific-sidebar-fill);color:var(--dsw-alias-label-primary);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);flex-direction:column;font-size:14px;display:flex}._6m6vMW_root._6m6vMW_collapsed{padding:18px 10px 6px}._6m6vMW_root._6m6vMW_quietBars{--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:transparent}._6m6vMW_fading>*{opacity:0;transition:opacity .15s var(--ds-ease-in-out)}._6m6vMW_wide{animation:_6m6vMW_wide-in .2s var(--ds-ease-in-out)}@keyframes _6m6vMW_wide-in{0%{opacity:0}}._6m6vMW_railIn ._6m6vMW_iconButton,._6m6vMW_railIn ._6m6vMW_newSession,._6m6vMW_railIn ._6m6vMW_regionArea{animation:_6m6vMW_rail-in .15s var(--ds-ease-in-out) backwards}._6m6vMW_railIn ._6m6vMW_footArea{animation:_6m6vMW_rail-fade-in .15s var(--ds-ease-in-out) backwards}@keyframes _6m6vMW_rail-in{0%{opacity:0;transform:translate(49px)}}@keyframes _6m6vMW_rail-fade-in{0%{opacity:0}}._6m6vMW_logoRow{box-sizing:border-box;flex:none;justify-content:flex-end;align-items:center;gap:8px;height:60px;margin-bottom:8px;padding:8px 0 8px 4px;display:flex;overflow:hidden}._6m6vMW_collapsed ._6m6vMW_logoRow{justify-content:flex-start;height:36px;margin-bottom:12px;padding:0}._6m6vMW_brand{min-width:0;color:inherit;cursor:pointer;background:0 0;border:none;flex:1;align-items:center;padding:0;display:inline-flex;overflow:hidden}._6m6vMW_iconButton{cursor:pointer;width:28px;height:28px;color:var(--dsw-alias-label-secondary);background:0 0;border:none;border-radius:50%;flex:none;justify-content:center;align-items:center;padding:0;display:inline-flex}._6m6vMW_iconButton:hover{background:var(--dsw-alias-interactive-bg-hover)}._6m6vMW_collapsed ._6m6vMW_iconButton{width:36px;height:36px}._6m6vMW_collapsed ._6m6vMW_toggle ._6m6vMW_panelIcon{display:none}._6m6vMW_collapsed ._6m6vMW_toggle:hover ._6m6vMW_panelIcon{display:inline}._6m6vMW_collapsed ._6m6vMW_toggle:hover ._6m6vMW_railFish{display:none}._6m6vMW_collapsed ._6m6vMW_iconButton{color:var(--dsw-alias-label-primary)}._6m6vMW_newSession{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-button-elevated-fill);height:38px;color:var(--dsw-alias-label-primary);cursor:pointer;border-radius:12px;flex:none;justify-content:center;align-items:center;gap:6px;margin:0 2px 8px;padding:8px 16px;font-size:14px;font-weight:500;line-height:22px;display:flex;overflow:hidden}._6m6vMW_newSession:hover{background:var(--dsw-alias-button-floating-hover)}._6m6vMW_collapsed ._6m6vMW_newSession{background:0 0;border-color:#0000;align-self:flex-start;gap:0;width:36px;height:36px;margin:0 0 12px;padding:0}._6m6vMW_collapsed ._6m6vMW_newSession:hover{background:var(--dsw-alias-interactive-bg-hover)}._6m6vMW_newSessionLabel{white-space:nowrap;max-width:200px;overflow:hidden}._6m6vMW_collapsed ._6m6vMW_newSessionLabel{max-width:0}._6m6vMW_regionArea{min-height:0;margin-left:-4px;margin-right:calc(-1 * var(--dsh-sidebar-inline-padding));flex-direction:column;flex:1;padding-left:4px;display:flex;overflow:hidden}._6m6vMW_collapsed ._6m6vMW_regionArea{margin-left:0;margin-right:0;padding-left:0}._6m6vMW_footArea{flex-direction:column;flex:none;display:flex}._6m6vMW_settingsArea,._6m6vMW_footerActions{flex:none;width:100%;min-width:0}._6m6vMW_footerActions{display:flex}._6m6vMW_collapsed ._6m6vMW_footArea{align-items:center}._6m6vMW_collapsed ._6m6vMW_settingsArea,._6m6vMW_collapsed ._6m6vMW_footerActions{justify-content:center;align-items:center;flex-direction:column;width:auto;display:flex}@media (prefers-reduced-motion:reduce){._6m6vMW_wide,._6m6vMW_fading>*,._6m6vMW_railIn ._6m6vMW_iconButton,._6m6vMW_railIn ._6m6vMW_newSession,._6m6vMW_railIn ._6m6vMW_footArea,._6m6vMW_railIn ._6m6vMW_regionArea{transition:none;animation:none}}";
+		const css = "._6m6vMW_root{--dsh-sidebar-inline-padding:8px;height:100%;padding:6px var(--dsh-sidebar-inline-padding);box-sizing:border-box;background:var(--dsw-specific-sidebar-fill);color:var(--dsw-alias-label-primary);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);flex-direction:column;font-size:14px;display:flex}._6m6vMW_root._6m6vMW_collapsed{padding:18px 10px 6px}._6m6vMW_root._6m6vMW_quietBars{--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:transparent}._6m6vMW_fading>*{opacity:0;transition:opacity .15s var(--ds-ease-in-out)}._6m6vMW_wide{animation:_6m6vMW_wide-in .2s var(--ds-ease-in-out)}@keyframes _6m6vMW_wide-in{0%{opacity:0}}._6m6vMW_railIn ._6m6vMW_iconButton,._6m6vMW_railIn ._6m6vMW_newSession,._6m6vMW_railIn ._6m6vMW_regionArea{animation:_6m6vMW_rail-in .15s var(--ds-ease-in-out) backwards}._6m6vMW_railIn ._6m6vMW_footArea{animation:_6m6vMW_rail-fade-in .15s var(--ds-ease-in-out) backwards}@keyframes _6m6vMW_rail-in{0%{opacity:0;transform:translate(49px)}}@keyframes _6m6vMW_rail-fade-in{0%{opacity:0}}._6m6vMW_logoRow{box-sizing:border-box;flex:none;justify-content:flex-end;align-items:center;gap:8px;height:60px;margin-bottom:8px;padding:8px 0 8px 4px;display:flex;overflow:hidden}._6m6vMW_collapsed ._6m6vMW_logoRow{justify-content:flex-start;height:36px;margin-bottom:12px;padding:0}._6m6vMW_brand{min-width:0;color:inherit;cursor:pointer;background:0 0;border:none;flex:1;align-items:center;padding:0;display:inline-flex;overflow:hidden}._6m6vMW_iconButton{cursor:pointer;width:28px;height:28px;color:var(--dsw-alias-label-secondary);background:0 0;border:none;border-radius:50%;flex:none;justify-content:center;align-items:center;padding:0;display:inline-flex}._6m6vMW_iconButton:hover{background:var(--dsw-alias-interactive-bg-hover)}._6m6vMW_collapsed ._6m6vMW_iconButton{width:36px;height:36px}._6m6vMW_collapsed ._6m6vMW_toggle ._6m6vMW_panelIcon{display:none}._6m6vMW_collapsed ._6m6vMW_toggle:hover ._6m6vMW_panelIcon{display:inline}._6m6vMW_collapsed ._6m6vMW_toggle:hover ._6m6vMW_railFish{display:none}._6m6vMW_collapsed ._6m6vMW_iconButton{color:var(--dsw-alias-label-primary)}._6m6vMW_newSession{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-button-elevated-fill);height:38px;color:var(--dsw-alias-label-primary);cursor:pointer;border-radius:12px;flex:none;justify-content:center;align-items:center;gap:6px;margin:0 2px 8px;padding:8px 16px;font-size:14px;font-weight:500;line-height:22px;display:flex;overflow:hidden}._6m6vMW_newSession:hover{background:var(--dsw-alias-button-floating-hover)}._6m6vMW_collapsed ._6m6vMW_newSession{background:0 0;border-color:#0000;align-self:flex-start;gap:0;width:36px;height:36px;margin:0 0 12px;padding:0}._6m6vMW_collapsed ._6m6vMW_newSession:hover{background:var(--dsw-alias-interactive-bg-hover)}._6m6vMW_newSessionLabel{white-space:nowrap;max-width:200px;overflow:hidden}._6m6vMW_collapsed ._6m6vMW_newSessionLabel{max-width:0}._6m6vMW_regionArea{min-height:0;margin-left:-4px;margin-right:calc(-1 * var(--dsh-sidebar-inline-padding));flex-direction:column;flex:1;padding-left:4px;display:flex;overflow:hidden}._6m6vMW_collapsed ._6m6vMW_regionArea{margin-left:0;margin-right:0;padding-left:0}._6m6vMW_footArea{flex-direction:column;flex:none;display:flex}._6m6vMW_settingsArea,._6m6vMW_footerActions{flex:none;width:100%;min-width:0}._6m6vMW_footerActions{display:flex}._6m6vMW_collapsed ._6m6vMW_footArea{align-items:center}._6m6vMW_collapsed ._6m6vMW_settingsArea,._6m6vMW_collapsed ._6m6vMW_footerActions{justify-content:center;align-items:center;flex-direction:column;width:auto;display:flex}@media (prefers-reduced-motion:reduce){._6m6vMW_wide,._6m6vMW_fading>*,._6m6vMW_railIn ._6m6vMW_iconButton,._6m6vMW_railIn ._6m6vMW_newSession,._6m6vMW_railIn ._6m6vMW_footArea,._6m6vMW_railIn ._6m6vMW_regionArea{transition:none;animation:none}}";
 		const tagId = "@deepseek-ai/dsh-client-ui-sidebar/SidebarRoot.module.css";
 		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") === null) {
 			const tag = document.createElement("style");
@@ -31,6 +31,13 @@ window.__ModuleLoader__.load({
 			tag.dataset.pluginCss = tagId;
 			tag.textContent = css;
 			document.head.appendChild(tag);
+		}
+		const sidebarPanelsCss = ".dshSidebarPanels{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.dshSidebarPanelEntry{position:relative;display:flex;border-inline:3px solid transparent;border-radius:var(--dsw-radius-md,12px);background-clip:padding-box}.dshSidebarPanelEntryActive{background-color:var(--dsw-alias-interactive-bg-hover)}.dshSidebarPanelRow{display:flex;align-items:center;gap:6px;margin:0;width:100%;min-height:32px;padding:5px 9px;box-sizing:border-box;border:none;border-radius:var(--dsw-radius-md,12px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;text-align:left;cursor:pointer}.dshSidebarPanelRow:hover{background-color:var(--dsw-alias-interactive-bg-hover)}.dshSidebarPanelRow:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}.dshSidebarPanelGlyph{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px}.dshSidebarPanelGlyph svg{display:block}.dshSidebarPanelTitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshSidebarPanelsCollapsed{gap:12px;margin-bottom:12px}.dshSidebarPanelsCollapsed .dshSidebarPanelEntry{border-inline:0}.dshSidebarPanelsCollapsed .dshSidebarPanelRow{width:36px;height:36px;min-height:36px;justify-content:center;padding:0;border-inline:0;background-clip:border-box}";
+		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css='dshSidebarPanels']") === null) {
+			const style = document.createElement("style");
+			style.dataset.pluginCss = "dshSidebarPanels";
+			style.textContent = sidebarPanelsCss;
+			document.head.appendChild(style);
 		}
 		var SidebarRoot_module_css_default = {
 			"collapsed": "_6m6vMW_collapsed",
@@ -196,7 +203,61 @@ window.__ModuleLoader__.load({
 							})]
 						})
 					}),
-					panels.length>0&&(0,react_jsx_runtime.jsxs)("nav",{"aria-label":t("panels.label"),style:{display:"grid",gap:4,marginBottom:8},children:[activePanel!==null&&(0,react_jsx_runtime.jsx)("button",{type:"button",className:"dshSidebarAction",title:t("panels.conversation"),"aria-label":t("panels.conversation"),style:{justifyContent:wide?"flex-start":"center",textAlign:"left"},onClick:()=>selectPanel(null),children:wide?t("panels.conversation"):(0,react_jsx_runtime.jsx)("svg",{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true,children:(0,react_jsx_runtime.jsx)("path",{d:"M15 6l-6 6 6 6"})})}),(0,react_jsx_runtime.jsx)("div",{"data-panel-row":"",style:wide?{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(72px,1fr))",gap:6}:{display:"grid",gap:4},children:panels.map(panel=>(0,react_jsx_runtime.jsxs)("button",{type:"button",className:"dshSidebarAction",title:panel.label,"aria-label":panel.label,"aria-current":activePanel===panel.id?"page":undefined,style:{display:"flex",gap:6,alignItems:"center",justifyContent:"center",minWidth:0,width:"100%",border:wide?"1px solid var(--dsw-alias-border-l2)":undefined,borderRadius:wide?10:undefined,background:activePanel===panel.id?"var(--dsw-alias-interactive-bg-hover)":undefined,...(wide?{margin:0,padding:"6px 8px"}:{})},onClick:()=>selectPanel(panel.id),children:[renderSlot("sidebar.panellist",{size:wide?16:18,active:activePanel===panel.id},{only:panel.id}),wide&&(0,react_jsx_runtime.jsx)("span",{style:{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},children:panel.label})]},panel.id))})]}),
+					panels.length > 0 && (0, react_jsx_runtime.jsxs)("nav", {
+						"aria-label": t("panels.label"),
+						className: clsx("dshSidebarPanels", !wide && "dshSidebarPanelsCollapsed"),
+						children: [
+							activePanel !== null && (0, react_jsx_runtime.jsx)("div", {
+								className: "dshSidebarPanelEntry",
+								children: (0, react_jsx_runtime.jsxs)("button", {
+									type: "button",
+									className: "dshSidebarPanelRow",
+									title: t("panels.conversation"),
+									"aria-label": t("panels.conversation"),
+									onClick: () => { selectPanel(null); },
+									children: [
+										(0, react_jsx_runtime.jsx)("span", {
+											className: "dshSidebarPanelGlyph",
+											"aria-hidden": true,
+											children: (0, react_jsx_runtime.jsx)("svg", {
+												width: wide ? 16 : 18,
+												height: wide ? 16 : 18,
+												viewBox: "1 1 14 14",
+												fill: "none",
+												stroke: "currentColor",
+												strokeWidth: 1,
+												"aria-hidden": true,
+												children: (0, react_jsx_runtime.jsx)("path", {
+													d: "M10 4L6.70711 7.29289C6.31658 7.68342 6.31658 8.31658 6.70711 8.70711L10 12",
+													vectorEffect: "non-scaling-stroke"
+												})
+											})
+										}),
+										wide && (0, react_jsx_runtime.jsx)("span", { className: "dshSidebarPanelTitle", children: t("panels.conversation") })
+									]
+								})
+							}),
+							panels.map((panel) => (0, react_jsx_runtime.jsx)("div", {
+								className: clsx("dshSidebarPanelEntry", activePanel === panel.id && "dshSidebarPanelEntryActive"),
+								children: (0, react_jsx_runtime.jsxs)("button", {
+									type: "button",
+									className: "dshSidebarPanelRow",
+									title: panel.label,
+									"aria-label": panel.label,
+									"aria-current": activePanel === panel.id ? "page" : void 0,
+									onClick: () => { selectPanel(panel.id); },
+									children: [
+										(0, react_jsx_runtime.jsx)("span", {
+											className: "dshSidebarPanelGlyph",
+											"aria-hidden": true,
+											children: renderSlot("sidebar.panellist", { size: wide ? 16 : 18, active: activePanel === panel.id }, { only: panel.id })
+										}),
+										wide && (0, react_jsx_runtime.jsx)("span", { className: "dshSidebarPanelTitle", children: panel.label })
+									]
+								})
+							}, panel.id))
+						]
+					}),
 					(0, react_jsx_runtime.jsx)("div", {
 						className: SidebarRoot_module_css_default.regionArea,
 						children: renderSlot("sidebar.workspaces", {

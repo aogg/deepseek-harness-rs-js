@@ -12,6 +12,16 @@ window.__ModuleLoader__.load({
 		let react_dom = require("react-dom");
 		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 		let _deepseek_ai_dsh_client_ui_attachment = require("@deepseek-ai/dsh-client-ui-attachment");
+		//#region official composer glyphs (dsh 0.4.0-alpha.1 icon artwork)
+		const DshStrokeIcon = ({ paths, size = 16, viewBox = "0 0 16 16", strokeWidth = 1.3, strokeLinecap, strokeLinejoin }) => (0, react_jsx_runtime.jsx)("svg", {
+			width: size, height: size, viewBox, fill: "none", stroke: "currentColor", strokeWidth, strokeLinecap, strokeLinejoin, "aria-hidden": true,
+			children: paths.map((d, index) => (0, react_jsx_runtime.jsx)("path", { d, stroke: "currentColor", vectorEffect: "non-scaling-stroke" }, String(index)))
+		});
+		const DshIconPlusOutline = ({ size = 14 }) => (0, react_jsx_runtime.jsx)(DshStrokeIcon, { paths: ["M8 2V14", "M2 8H14"], size });
+		const DshIconLinkOutline = ({ size = 16 }) => (0, react_jsx_runtime.jsx)(DshStrokeIcon, { paths: ["M6.59961 9.40051C6.82779 9.6334 7.10015 9.81842 7.40074 9.94472C7.70132 10.071 8.02409 10.1361 8.35013 10.1361C8.67618 10.1361 8.99894 10.071 9.29953 9.94472C9.60011 9.81842 9.87247 9.6334 10.1007 9.40051L12.9015 6.59967C13.3658 6.13541 13.6266 5.50572 13.6266 4.84915C13.6266 4.19258 13.3658 3.56289 12.9015 3.09863C12.4372 2.63436 11.8075 2.37354 11.151 2.37354C10.4944 2.37354 9.86472 2.63436 9.40045 3.09863L9.05034 3.44873", "M9.40051 6.59959C9.17233 6.3667 8.89997 6.18169 8.59939 6.05538C8.2988 5.92907 7.97603 5.86401 7.64999 5.86401C7.32395 5.86401 7.00118 5.92907 6.70059 6.05538C6.40001 6.18169 6.12765 6.3667 5.89946 6.59959L3.09863 9.40043C2.63436 9.8647 2.37354 10.4944 2.37354 11.151C2.37354 11.8075 2.63436 12.4372 3.09863 12.9015C3.56289 13.3657 4.19258 13.6266 4.84915 13.6266C5.50572 13.6266 6.13541 13.3657 6.59967 12.9015L6.94978 12.5514"], size });
+		const DshIconPaperclipOutline = ({ size = 16 }) => (0, react_jsx_runtime.jsx)(DshStrokeIcon, { paths: ["M12.75 4.5V9.5C12.75 10.7598 12.2496 11.968 11.3588 12.8588C10.468 13.7496 9.25978 14.25 8 14.25C6.74022 14.25 5.53204 13.7496 4.64124 12.8588C3.75045 11.968 3.25 10.7598 3.25 9.5V5C3.25 4.13805 3.59241 3.3114 4.2019 2.7019C4.8114 2.09241 5.63805 1.75 6.5 1.75C7.36195 1.75 8.1886 2.09241 8.7981 2.7019C9.40759 3.3114 9.75 4.13805 9.75 5V9.5C9.75 9.96413 9.56563 10.4092 9.23744 10.7374C8.90925 11.0656 8.46413 11.25 8 11.25C7.53587 11.25 7.09075 11.0656 6.76256 10.7374C6.43437 10.4092 6.25 9.96413 6.25 9.5V5.5"], size });
+		const DshIconChevronDown = ({ size = 14, className }) => (0, react_jsx_runtime.jsx)("span", { className, children: (0, react_jsx_runtime.jsx)(DshStrokeIcon, { paths: ["M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6"], size, viewBox: "1 1 14 14", strokeWidth: 1 }) });
+		//#endregion
 		//#region lib/types/client/stores.js
 		/**
 		* Per-session chat store shared by conversation and details registrations.
@@ -3530,7 +3540,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0dsh-css:D:\HermesTemp\deepseek-harness\packages\client\ui-conversation\src\client\skeleton\PermissionSelect.module.css.mjs
-		const css$18 = ".tMJkdG_trigger{min-width:0;max-width:220px;height:28px;color:var(--dsw-alias-label-secondary);cursor:pointer;background:0 0;border:none;border-radius:24px;outline:none;align-items:center;gap:4px;padding:0 4px 0 8px;font-size:13px;font-weight:500;line-height:20px;display:inline-flex}.tMJkdG_trigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.tMJkdG_trigger:focus-visible{box-shadow:0 0 0 2px var(--dsw-alias-border-l3)}.tMJkdG_trigger:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}.tMJkdG_triggerIcon{flex:none;display:inline-flex}.tMJkdG_triggerIcon svg{width:14px;height:14px}.tMJkdG_triggerLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}.tMJkdG_chevron{color:var(--dsw-alias-label-caption);flex:none;transition:transform .12s;display:inline-flex}@container (width<=460px){.tMJkdG_trigger:has(.tMJkdG_triggerIcon) .tMJkdG_triggerLabel{display:none}}.tMJkdG_chevronOpen{transform:rotate(180deg)}";
+		const css$18 = ".tMJkdG_trigger{min-width:0;max-width:220px;height:28px;color:var(--dsw-alias-label-secondary);cursor:pointer;background:0 0;border:none;border-radius:var(--dsw-radius-sm,8px);outline:none;align-items:center;gap:4px;padding:0 4px 0 12px;font-size:13px;font-weight:500;line-height:20px;display:inline-flex}.tMJkdG_trigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.tMJkdG_trigger:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}.tMJkdG_trigger:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}.tMJkdG_triggerIcon{flex:0 0 auto;display:inline-flex}.tMJkdG_triggerIcon svg{width:16px;height:16px}.tMJkdG_triggerLabel{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.tMJkdG_chevron{flex:0 0 auto;color:var(--dsw-alias-label-caption);transition:transform .12s;display:inline-flex}.tMJkdG_chevronOpen{transform:rotate(180deg)}@container (max-width:460px){.tMJkdG_triggerIcon~.tMJkdG_triggerLabel{display:none}}";
 		const tagId$18 = "@deepseek-ai/dsh-client-ui-conversation/PermissionSelect.module.css";
 		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId$18) + "]") === null) {
 			const tag = document.createElement("style");
@@ -3549,80 +3559,23 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region lib/types/client/skeleton/PermissionSelect.js
 		const FULL_ACCESS = "danger-full-access";
-		const shieldOutline = "M8.20554 0.899994L14.7901 3.36857V7.01026C14.7901 12 11.0466 14.2103 8.20554 15.3C5.36446 14.2103 1.62012 12 1.62012 7.01026V3.36857L8.20554 0.899994Z";
-		const permissionGlyphs = {
-			"read-only": (0, react_jsx_runtime.jsxs)("svg", {
-				width: "16",
-				height: "16",
-				viewBox: "0 0 16 16",
-				fill: "none",
-				"aria-hidden": true,
-				children: [(0, react_jsx_runtime.jsx)("path", {
-					d: shieldOutline,
-					stroke: "currentColor",
-					strokeWidth: "1.31831",
-					strokeLinejoin: "round"
-				}), (0, react_jsx_runtime.jsx)("path", {
-					d: "M12.1654 5.7552L8.9447 9.41475C8.73044 9.65816 8.53628 9.8804 8.35774 10.0423C8.1713 10.2114 7.94235 10.3717 7.64016 10.4254C7.48207 10.4535 7.32 10.4552 7.16151 10.4294C6.85843 10.3801 6.62728 10.2223 6.43836 10.0559C6.25752 9.89653 6.06037 9.67732 5.84264 9.43705L4.72925 8.20897L5.63557 7.38707L6.74897 8.61594C6.98603 8.87755 7.12974 9.03533 7.24673 9.13839C7.31033 9.19443 7.34485 9.21476 7.35823 9.22122C7.38068 9.22484 7.40352 9.22515 7.42593 9.22122C7.40522 9.22502 7.42893 9.23294 7.53583 9.136C7.65132 9.03126 7.79316 8.87139 8.02643 8.60638L11.2479 4.94763L12.1654 5.7552Z",
-					fill: "currentColor"
-				})]
-			}),
-			"workspace-write": (0, react_jsx_runtime.jsxs)("svg", {
-				width: "16",
-				height: "16",
-				viewBox: "0 0 16 16",
-				fill: "none",
-				"aria-hidden": true,
-				children: [
-					(0, react_jsx_runtime.jsx)("path", {
-						d: "M8.08887 0.251709C8.20479 0.23085 8.32486 0.241168 8.43652 0.282959L15.0215 2.75171C15.2787 2.84819 15.4492 3.09414 15.4492 3.3689V7.0105C15.4492 7.10986 15.4441 7.2081 15.4414 7.30542C15.0285 7.07175 14.5905 6.87695 14.1309 6.73022V3.82495L8.20508 1.60327L2.2793 3.82495V7.0105C2.27936 9.7171 3.4745 11.5379 5.02734 12.7947C5.01025 12.9942 5 13.1962 5 13.4001C5.00001 13.7617 5.02722 14.1169 5.08008 14.4636C2.91555 13.0393 0.961014 10.752 0.960938 7.0105V3.3689C0.960938 3.09417 1.13146 2.84821 1.38867 2.75171L7.97461 0.282959L8.08887 0.251709Z",
-						fill: "currentColor"
-					}),
-					(0, react_jsx_runtime.jsx)("path", {
-						d: "M11.3525 5.64688V6.85688H5V5.64688H11.3525Z",
-						fill: "currentColor"
-					}),
-					(0, react_jsx_runtime.jsx)("path", {
-						d: "M9.5824 8.29376V9.50376H5V8.29376H9.5824Z",
-						fill: "currentColor"
-					}),
-					(0, react_jsx_runtime.jsx)("path", {
-						d: "M14.6647 15.6852H10.0338C10.3878 15.3751 10.7567 15.0517 11.0772 14.7706C11.2531 14.6164 11.4144 14.4746 11.5511 14.3547H14.6647V15.6852Z",
-						fill: "currentColor"
-					}),
-					(0, react_jsx_runtime.jsx)("path", {
-						d: "M8.14852 14.1308L7.33925 15.4976C7.22458 15.6912 7.42245 15.9194 7.63037 15.8333L9.09785 15.2254L15.0399 10.0719L14.0905 8.97733L8.14852 14.1308Z",
-						fill: "currentColor"
-					})
-				]
-			}),
-			[FULL_ACCESS]: (0, react_jsx_runtime.jsxs)("svg", {
-				width: "16",
-				height: "16",
-				viewBox: "0 0 16 16",
-				fill: "none",
-				"aria-hidden": true,
-				children: [
-					(0, react_jsx_runtime.jsx)("path", {
-						d: shieldOutline,
-						stroke: "currentColor",
-						strokeWidth: "1.31831",
-						strokeLinejoin: "round"
-					}),
-					(0, react_jsx_runtime.jsx)("path", {
-						d: "M9.10094 4.5V8.75939H7.59888V4.5H9.10094Z",
-						fill: "currentColor"
-					}),
-					(0, react_jsx_runtime.jsx)("path", {
-						d: "M9.10094 9.8114V11.5H7.59888V9.8114H9.10094Z",
-						fill: "currentColor"
-					})
-				]
-			})
+		const permissionGlyphPaths = {
+			"read-only": ["M5.08545 8.13775L7.18455 10.2368C7.26636 10.3187 7.4003 10.3142 7.47649 10.2271L11.5148 5.61194", "M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z"],
+			"workspace-write": ["M14 6.68994V4L9.40444 2.14859C8.49914 1.80919 7.50155 1.80917 6.59624 2.14853L2 4V7.11961C2 11.6089 5.44423 13.5975 8.00035 14.5779C8.404 14.4231 8.8303 14.2432 9.264 14.035", "M5.5 6.5H10.5M5.5 10H8.5", "M10.37865 13.47795L14.23015 8.23882M12.5 13H15.5"],
+			"danger-full-access": ["M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z", "M8 4.5V10", "M8 11V12"],
+			"auto": ["M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z", "M5.75 10.15L8 4.95L10.25 10.15M6.5 8.5H9.5"],
 		};
 		/** Glyph for a permission option value; host-configured names outside the design set get none. */
-		function permissionGlyph(value) {
-			return permissionGlyphs[value];
+		function permissionGlyph(value, weight) {
+			const paths = permissionGlyphPaths[value];
+			if (paths === void 0) return void 0;
+			return (0, react_jsx_runtime.jsx)(DshStrokeIcon, {
+				paths,
+				size: 16,
+				strokeWidth: weight === "medium" ? 1.3 : 1,
+				strokeLinecap: value === "auto" ? "round" : void 0,
+				strokeLinejoin: "round"
+			});
 		}
 		/**
 		* Display transform: kebab-case machine names render as title-case labels
@@ -3662,7 +3615,7 @@ window.__ModuleLoader__.load({
 			const current = value.options.find((option) => option.value === currentValue);
 			const busy = pick !== null || confirmation !== null;
 			const items = value.options.filter((o) => o.value !== "custom").map((option) => {
-				const icon = permissionGlyph(option.value);
+				const icon = permissionGlyph(option.value, "regular");
 				return {
 					id: option.value,
 					label: optionLabel(option, t),
@@ -3718,10 +3671,9 @@ window.__ModuleLoader__.load({
 					},
 					children: [
 						(0, react_jsx_runtime.jsx)("span", {
-							className: PermissionSelect_module_css_default.triggerIcon + (currentValue === FULL_ACCESS ? " dshPermissionFullAccess" : ""),
-							style: currentValue === FULL_ACCESS ? { color: "#f97316" } : void 0,
+							className: PermissionSelect_module_css_default.triggerIcon,
 							"aria-hidden": true,
-							children: permissionGlyph(currentValue) ?? permissionGlyph("workspace-write")
+							children: permissionGlyph(currentValue, "medium") ?? permissionGlyph("workspace-write", "medium")
 						}),
 						(0, react_jsx_runtime.jsx)("span", {
 							className: PermissionSelect_module_css_default.triggerLabel + " dshComposerPermissionLabel",
@@ -3730,7 +3682,7 @@ window.__ModuleLoader__.load({
 						(0, react_jsx_runtime.jsx)("span", {
 							className: clsx(PermissionSelect_module_css_default.chevron, open && PermissionSelect_module_css_default.chevronOpen) + " dshComposerPermissionChevron",
 							"aria-hidden": true,
-							children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconChevronDownOutline14, {})
+							children: (0, react_jsx_runtime.jsx)(DshIconChevronDown, {})
 						})
 					]
 				})
@@ -3750,7 +3702,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0dsh-css:D:\HermesTemp\deepseek-harness\packages\client\ui-conversation\src\client\skeleton\InputBar.module.css.mjs
-		const css$17 = "@font-face{font-family:DshChipCell;src:url(data:font/ttf;base64,AAEAAAAKAIAAAwAgT1MvMkT8SmIAAAEoAAAAYGNtYXAADQBPAAABkAAAADRnbHlmAAAAAAAAAcwAAAABaGVhZCwtPGoAAACsAAAANmhoZWEDIg7bAAAA5AAAACRobXR4EZQAAAAAAYgAAAAIbG9jYQAAAAAAAAHEAAAABm1heHAAAwACAAABCAAAACBuYW1lvljk2gAAAdAAAABscG9zdNNweNQAAAI8AAAALQABAAAAAQAAdia1tV8PPPUAAwPoAAAAAOaLfcUAAAAA5ot9xQAAAAAAAAAAAAAAAwACAAAAAAAAAAEAAAMg/zgAAA+gAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwjKAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAPz8/PwAA//z//AMg/zgAAAMgAMgAAAAAAAAAAAAAAAAAAAAgAAAB9AAAD6AAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQAIAAAAAQABAABAAD//P//AAD//P//AAUAAQAAAAAAAAAAAAAAAAAAAAAAAAAEADYAAQAAAAAAAQALAAAAAQAAAAAAAgAHAAsAAwABBAkAAQAWABIAAwABBAkAAgAOAChEc2hDaGlwQ2VsbFJlZ3VsYXIARABzAGgAQwBoAGkAcABDAGUAbABsAFIAZQBnAHUAbABhAHIAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAABAgZvYmpyZXAAAAA=)format(\"truetype\")}.dshComposerTip{box-sizing:border-box;width:100%;max-width:var(--dsh-composer-card-max-width);padding:6px 14px 0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;overflow-wrap:anywhere}.Uzx--a_root{padding:0 var(--dsh-composer-side-clearance) 8px;flex-direction:column;align-items:center;display:flex}.Uzx--a_hero{padding:0 var(--dsh-composer-side-clearance)}.Uzx--a_notice{width:100%;max-width:var(--dsh-composer-card-max-width);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:8px;margin-bottom:6px;padding:4px 8px;font-size:12px;line-height:18px}.Uzx--a_noticeError{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}.Uzx--a_card{box-sizing:border-box;width:100%;max-width:var(--dsh-composer-card-max-width);border:1px solid var(--dsw-alias-border-l2-darkmode-thin);background:var(--dsw-specific-input-major);box-shadow:var(--dsw-shadow-lv2);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);border-radius:22px;flex-direction:column;gap:12px;padding-top:10px;font-size:16px;line-height:24px;display:flex;position:relative}.Uzx--a_cardWorkspaceTrigger{cursor:pointer;border-color:#0000}.Uzx--a_cardWorkspaceTrigger:after{content:\"\";background:var(--dsw-alias-border-l4);pointer-events:none;border-radius:22px;transition:background-color .1s;position:absolute;inset:-1px;-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' fill='none' rx='22' ry='22' stroke='black' stroke-width='2' stroke-dasharray='4 4'/%3E%3C/svg%3E\");mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' fill='none' rx='22' ry='22' stroke='black' stroke-width='2' stroke-dasharray='4 4'/%3E%3C/svg%3E\")}.Uzx--a_cardWorkspaceTrigger :disabled{pointer-events:none}.Uzx--a_cardWorkspaceTrigger:hover:after{background:var(--dsw-alias-state-business-primary)}.Uzx--a_accessory{align-items:center;gap:8px;padding:10px 12px 0;display:flex}.Uzx--a_attachments{min-width:0;padding:4px 12px 0}.Uzx--a_overlayAnchor{height:0;position:absolute;inset:0 0 auto}.Uzx--a_scroll{max-height:var(--dsh-composer-text-max-height);margin-right:4px;overflow-y:auto}.Uzx--a_scroll::-webkit-scrollbar-track{margin-top:8px}.Uzx--a_grow{position:relative}.Uzx--a_backdrop{color:var(--dsw-alias-label-primary);pointer-events:none;position:absolute;inset:0;overflow:hidden}.Uzx--a_hlToken{color:var(--dsw-alias-state-warn-label);background-color:#0000}.Uzx--a_hlSegment{color:#0000;background-color:#0000;border-radius:4px}.Uzx--a_hint{color:var(--dsw-alias-label-caption)}.Uzx--a_pending{background:var(--dsw-alias-state-business-primary);border-radius:50%;width:8px;height:8px;animation:1s ease-in-out infinite alternate Uzx--a_input-pending}@keyframes Uzx--a_input-pending{0%{opacity:.35}to{opacity:1}}.Uzx--a_input{resize:none;color:var(--dsw-alias-label-primary);width:100%;height:100%;caret-color:var(--dsw-alias-state-business-primary);background:0 0;border:none;outline:none;position:absolute;inset:0;overflow:hidden}.Uzx--a_input,.Uzx--a_mirror,.Uzx--a_backdrop{box-sizing:border-box;font-family:\"DshChipCell\", var(--dsw-font-family);font-size:inherit;line-height:inherit;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;padding:4px 12px 0 16px}.Uzx--a_input::placeholder{color:var(--dsw-alias-label-caption);user-select:none}.Uzx--a_input:disabled{color:var(--dsw-alias-label-tertiary);cursor:not-allowed}.Uzx--a_input[aria-haspopup=menu]{cursor:pointer}.Uzx--a_mirror{visibility:hidden;pointer-events:none}.Uzx--a_hero .Uzx--a_mirror{min-height:52px}.Uzx--a_row{justify-content:space-between;align-items:center;gap:12px;min-width:0;padding:2px 8px 6px;display:flex;container-type:inline-size}.Uzx--a_tools,.Uzx--a_modes,.Uzx--a_trailing{align-items:center;min-width:0;display:flex}.Uzx--a_tools{gap:16px}.Uzx--a_modes{gap:12px}.Uzx--a_trailing{flex:none;gap:12px}.Uzx--a_add{background:var(--dsw-specific-selector);width:28px;height:28px;color:var(--dsw-alias-label-primary);cursor:pointer;border:none;border-radius:999px;flex:none;place-items:center;display:grid}.Uzx--a_add:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid)}.Uzx--a_add:disabled{opacity:.5;cursor:default}.Uzx--a_select{max-width:220px;height:28px;color:var(--dsw-alias-label-secondary);white-space:nowrap;cursor:pointer;appearance:none;background-color:#0000;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\");background-position:right 4px center;background-repeat:no-repeat;background-size:12px 12px;border:none;border-radius:8px;outline:none;padding:0 20px 0 8px;font-size:13px;font-weight:500;line-height:20px}.Uzx--a_select:hover:not(:disabled){background-color:var(--dsw-alias-interactive-bg-hover)}.Uzx--a_select:disabled{opacity:.5;cursor:default}.Uzx--a_primary{background:var(--dsw-alias-button-info-fill);color:#fff;cursor:pointer;border:none;border-radius:999px;flex:none;place-items:center;width:34px;height:34px;transition:background-color .1s;display:grid;transform:translateY(-2px)}.Uzx--a_primary:hover:not(:disabled){background:var(--dsw-alias-button-info-hover)}.Uzx--a_primary:disabled{opacity:.4;cursor:default}.Uzx--a_retry{color:inherit;cursor:pointer;background:0 0;border:1px solid;border-radius:4px;margin-left:8px;padding:1px 8px;font-size:12px}.Uzx--a_textRef{color:var(--dsw-alias-state-business-primary);-webkit-box-decoration-break:clone;box-decoration-break:clone;background-color:#0000}.Uzx--a_textRef:after{display:none}.Uzx--a_chip{background:#6187d838;border-radius:6px;position:relative}.Uzx--a_chip:before{content:\"￼\";color:#0000}.Uzx--a_chipLabel{width:calc(138.889% - 10px);color:var(--dsw-alias-label-primary);white-space:nowrap;justify-content:center;align-items:center;display:flex;position:absolute;top:50%;left:50%;overflow:hidden;transform:translate(-50%,-50%)scale(.72)}.Uzx--a_chipInvalid{opacity:.7;background:#d8616133;text-decoration:line-through}";
+		const css$17 = "@font-face{font-family:DshChipCell;src:url(data:font/ttf;base64,AAEAAAAKAIAAAwAgT1MvMkT8SmIAAAEoAAAAYGNtYXAADQBPAAABkAAAADRnbHlmAAAAAAAAAcwAAAABaGVhZCwtPGoAAACsAAAANmhoZWEDIg7bAAAA5AAAACRobXR4EZQAAAAAAYgAAAAIbG9jYQAAAAAAAAHEAAAABm1heHAAAwACAAABCAAAACBuYW1lvljk2gAAAdAAAABscG9zdNNweNQAAAI8AAAALQABAAAAAQAAdia1tV8PPPUAAwPoAAAAAOaLfcUAAAAA5ot9xQAAAAAAAAAAAAAAAwACAAAAAAAAAAEAAAMg/zgAAA+gAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwjKAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAPz8/PwAA//z//AMg/zgAAAMgAMgAAAAAAAAAAAAAAAAAAAAgAAAB9AAAD6AAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQAIAAAAAQABAABAAD//P//AAD//P//AAUAAQAAAAAAAAAAAAAAAAAAAAAAAAAEADYAAQAAAAAAAQALAAAAAQAAAAAAAgAHAAsAAwABBAkAAQAWABIAAwABBAkAAgAOAChEc2hDaGlwQ2VsbFJlZ3VsYXIARABzAGgAQwBoAGkAcABDAGUAbABsAFIAZQBnAHUAbABhAHIAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAABAgZvYmpyZXAAAAA=)format(\"truetype\")}.dshComposerTip{box-sizing:border-box;width:100%;max-width:var(--dsh-composer-card-max-width);padding:6px 14px 0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;overflow-wrap:anywhere}.Uzx--a_root{padding:0 var(--dsh-composer-side-clearance) 8px;flex-direction:column;align-items:center;display:flex}.Uzx--a_hero{padding:0 var(--dsh-composer-side-clearance)}.Uzx--a_notice{width:100%;max-width:var(--dsh-composer-card-max-width);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:8px;margin-bottom:6px;padding:4px 8px;font-size:12px;line-height:18px}.Uzx--a_noticeError{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}.Uzx--a_card{box-sizing:border-box;width:100%;max-width:var(--dsh-composer-card-max-width);border:1px solid var(--dsw-alias-border-l2-darkmode-thin);background:var(--dsw-specific-input-major);box-shadow:var(--dsw-shadow-lv2);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);border-radius:22px;flex-direction:column;gap:12px;padding-top:10px;font-size:16px;line-height:24px;display:flex;position:relative}.Uzx--a_cardWorkspaceTrigger{cursor:pointer;border-color:#0000}.Uzx--a_cardWorkspaceTrigger:after{content:\"\";background:var(--dsw-alias-border-l4);pointer-events:none;border-radius:22px;transition:background-color .1s;position:absolute;inset:-1px;-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' fill='none' rx='22' ry='22' stroke='black' stroke-width='2' stroke-dasharray='4 4'/%3E%3C/svg%3E\");mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' fill='none' rx='22' ry='22' stroke='black' stroke-width='2' stroke-dasharray='4 4'/%3E%3C/svg%3E\")}.Uzx--a_cardWorkspaceTrigger :disabled{pointer-events:none}.Uzx--a_cardWorkspaceTrigger:hover:after{background:var(--dsw-alias-state-business-primary)}.Uzx--a_accessory{align-items:center;gap:8px;padding:10px 12px 0;display:flex}.Uzx--a_attachments{min-width:0;padding:4px 12px 0}.Uzx--a_overlayAnchor{height:0;position:absolute;inset:0 0 auto}.Uzx--a_scroll{max-height:var(--dsh-composer-text-max-height);margin-right:4px;overflow-y:auto}.Uzx--a_scroll::-webkit-scrollbar-track{margin-top:8px}.Uzx--a_grow{position:relative}.Uzx--a_backdrop{color:var(--dsw-alias-label-primary);pointer-events:none;position:absolute;inset:0;overflow:hidden}.Uzx--a_hlToken{color:var(--dsw-alias-state-warn-label);background-color:#0000}.Uzx--a_hlSegment{color:#0000;background-color:#0000;border-radius:4px}.Uzx--a_hint{color:var(--dsw-alias-label-caption)}.Uzx--a_pending{background:var(--dsw-alias-state-business-primary);border-radius:50%;width:8px;height:8px;animation:1s ease-in-out infinite alternate Uzx--a_input-pending}@keyframes Uzx--a_input-pending{0%{opacity:.35}to{opacity:1}}.Uzx--a_input{resize:none;color:var(--dsw-alias-label-primary);width:100%;height:100%;caret-color:var(--dsw-alias-state-business-primary);background:0 0;border:none;outline:none;position:absolute;inset:0;overflow:hidden}.Uzx--a_input,.Uzx--a_mirror,.Uzx--a_backdrop{box-sizing:border-box;font-family:\"DshChipCell\", var(--dsw-font-family);font-size:inherit;line-height:inherit;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;padding:4px 12px 0 16px}.Uzx--a_input::placeholder{color:var(--dsw-alias-label-caption);user-select:none}.Uzx--a_input:disabled{color:var(--dsw-alias-label-tertiary);cursor:not-allowed}.Uzx--a_input[aria-haspopup=menu]{cursor:pointer}.Uzx--a_mirror{visibility:hidden;pointer-events:none}.Uzx--a_hero .Uzx--a_mirror{min-height:52px}.Uzx--a_row{justify-content:space-between;flex-wrap:wrap;align-items:center;gap:12px;min-width:0;padding:4px 8px 8px;display:flex;container-type:inline-size}.Uzx--a_tools,.Uzx--a_modes,.Uzx--a_trailing{align-items:center;min-width:0;display:flex}.Uzx--a_tools{gap:12px}.Uzx--a_modes{gap:12px}.Uzx--a_trailing{flex:none;margin-left:auto;gap:12px}.Uzx--a_add{background:var(--dsw-specific-selector);width:32px;height:32px;color:var(--dsw-alias-label-primary);cursor:pointer;border:none;border-radius:999px;corner-shape:round;flex:none;place-items:center;display:grid}.Uzx--a_add:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid)}.Uzx--a_add:disabled{opacity:.5;cursor:default}.Uzx--a_select{max-width:220px;height:28px;color:var(--dsw-alias-label-secondary);white-space:nowrap;cursor:pointer;appearance:none;background-color:#0000;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\");background-position:right 4px center;background-repeat:no-repeat;background-size:12px 12px;border:none;border-radius:8px;outline:none;padding:0 20px 0 8px;font-size:13px;font-weight:500;line-height:20px}.Uzx--a_select:hover:not(:disabled){background-color:var(--dsw-alias-interactive-bg-hover)}.Uzx--a_select:disabled{opacity:.5;cursor:default}.Uzx--a_primary{background:var(--dsw-alias-button-info-fill);color:var(--dsw-alias-label-on-color,#fff);cursor:pointer;border:none;border-radius:999px;corner-shape:round;flex:none;place-items:center;width:32px;height:32px;transition:background-color .1s;display:grid}.Uzx--a_primary:hover:not(:disabled){background:var(--dsw-alias-button-info-hover)}.Uzx--a_primary:disabled{opacity:.4;cursor:default}.Uzx--a_retry{color:inherit;cursor:pointer;background:0 0;border:1px solid;border-radius:4px;margin-left:8px;padding:1px 8px;font-size:12px}.Uzx--a_textRef{color:var(--dsw-alias-state-business-primary);-webkit-box-decoration-break:clone;box-decoration-break:clone;background-color:#0000}.Uzx--a_textRef:after{display:none}.Uzx--a_chip{background:#6187d838;border-radius:6px;position:relative}.Uzx--a_chip:before{content:\"￼\";color:#0000}.Uzx--a_chipLabel{width:calc(138.889% - 10px);color:var(--dsw-alias-label-primary);white-space:nowrap;justify-content:center;align-items:center;display:flex;position:absolute;top:50%;left:50%;overflow:hidden;transform:translate(-50%,-50%)scale(.72)}.Uzx--a_chipInvalid{opacity:.7;background:#d8616133;text-decoration:line-through}";
 		const tagId$17 = "@deepseek-ai/dsh-client-ui-conversation/InputBar.module.css";
 		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId$17) + "]") === null) {
 			const tag = document.createElement("style");
@@ -4427,18 +4379,18 @@ window.__ModuleLoader__.load({
 												disabled: locked || toggleCommandMenu === void 0,
 												onMouseDown: keepFocus,
 												onClick: onToggleCommandMenu,
-												children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconPlusOutline16, { size: 14 })
+												children: (0, react_jsx_runtime.jsx)(DshIconPlusOutline, { size: 14 })
 											})
 										}),
 										toggleReferenceMenu !== undefined && (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
 											label: t("input.insertConversation"), side: "top", delayMs: 500,
-											children: (0, react_jsx_runtime.jsx)("button", { type: "button", className: InputBar_module_css_default.add, "data-composer-control": "reference", "aria-label": t("input.insertConversation"), "aria-haspopup": "listbox", disabled: locked || machineBusy, onMouseDown: keepFocus, onClick: () => { const el = inputRef.current; if (el !== null) toggleReferenceMenu(selectionOf(el)); }, children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconLinkOutline16, { size: 14 }) })
+											children: (0, react_jsx_runtime.jsx)("button", { type: "button", className: InputBar_module_css_default.add, "data-composer-control": "reference", "aria-label": t("input.insertConversation"), "aria-haspopup": "listbox", disabled: locked || machineBusy, onMouseDown: keepFocus, onClick: () => { const el = inputRef.current; if (el !== null) toggleReferenceMenu(selectionOf(el)); }, children: (0, react_jsx_runtime.jsx)(DshIconLinkOutline, { size: 16 }) })
 										}),
                                         addImages !== undefined && react.createElement(react.Fragment, null,
                                             react.createElement("input", { ref: uploadRef, type: "file", multiple: true, hidden: true, "data-file-picker": true,
                                                 onChange: event => { const files = Array.from(event.target.files ?? []); event.target.value = ""; if (!locked && !machineBusy) intakeImages(files); } }),
                                             react.createElement("button", { type: "button", className: InputBar_module_css_default.add, "data-composer-control": "attachment", disabled: locked || machineBusy, "aria-label": t("file.upload"), title: t("file.upload"), onClick: () => uploadRef.current?.click() },
-                                                react.createElement(_deepseek_ai_dsh_client_ui_primitives.IconPaperclipOutline16, { size: 18, "aria-hidden": true }))),
+                                                react.createElement(DshIconPaperclipOutline, { size: 16, "aria-hidden": true }))),
 										(0, react_jsx_runtime.jsxs)("div", {
 											className: InputBar_module_css_default.modes,
 											children: [accessSelect, renderSlot("conversation.input.plan", { locked })]

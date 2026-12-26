@@ -13,6 +13,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -150,6 +151,72 @@ async function rcPairingStatus(options = {}) {
   return { status: lastStatus, cookie: null };
 }
 
+// alpha2-ui-alignment 用例支撑：读取启动器 fake LLM 服务捕获的请求体 JSONL。
+// 返回 [{ at, path, body }]；文件不存在返回空数组。
+async function readCapture(options = {}) {
+  const { home } = options;
+  if (!home) return [];
+  const captureFile = path.join(home, 'captured-requests.jsonl');
+  if (!fs.existsSync(captureFile)) return [];
+  return fs.readFileSync(captureFile, 'utf-8')
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line));
+}
+
+// alpha2-ui-alignment 用例支撑：解码捕获请求体中的图片数据 URL（data:image/...;base64,...）。
+// Node 侧 spawn python3 + PIL 解码，按出现顺序返回 [{ mime, width, height, bytes }]。
+// 仅测试支撑：解码目的是校验请求图片尺寸/字节预算，不访问外网、不读写业务数据库。
+async function decodeCaptureImagesOnce(captureFile) {
+  if (!fs.existsSync(captureFile)) return [];
+  const script = [
+    'import json, sys, base64, re, io',
+    'from PIL import Image',
+    'records = []',
+    "with open(sys.argv[1], 'r', encoding='utf-8') as f:",
+    '    for line in f:',
+    '        line = line.strip()',
+    '        if line: records.append(json.loads(line))',
+    "url_re = re.compile(r'data:image/([a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)')",
+    'def walk(node, out):',
+    '    if isinstance(node, dict):',
+    '        for v in node.values(): walk(v, out)',
+    '    elif isinstance(node, list):',
+    '        for v in node: walk(v, out)',
+    '    elif isinstance(node, str):',
+    '        for m in url_re.finditer(node): out.append((m.group(1), m.group(2)))',
+    'images = []',
+    'for rec in records:',
+    '    urls = []',
+    "    walk(rec.get('body'), urls)",
+    '    for mime, b64 in urls:',
+    '        raw = base64.b64decode(b64)',
+    '        im = Image.open(io.BytesIO(raw)); im.load()',
+    "        images.append({'mime': mime, 'width': im.width, 'height': im.height, 'bytes': len(raw)})",
+    'print(json.dumps(images))',
+  ].join('\n');
+  const out = execFileSync('python3', ['-c', script, captureFile], {
+    encoding: 'utf-8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  return JSON.parse(out || '[]');
+}
+
+// 轮询等待捕获到至少 minImages 张图（fake 服务写入 JSONL 可能略晚于助手回复上屏）。
+async function decodeCaptureImages(options = {}) {
+  const { home, minImages = 0, timeoutMs = 10000 } = options;
+  if (!home) return [];
+  const captureFile = path.join(home, 'captured-requests.jsonl');
+  const deadline = Date.now() + timeoutMs;
+  let images = [];
+  do {
+    images = await decodeCaptureImagesOnce(captureFile);
+    if (images.length >= minImages) break;
+    await delay(300);
+  } while (Date.now() < deadline);
+  return images;
+}
+
 module.exports = {
   readState,
   killDsh,
@@ -161,4 +228,6 @@ module.exports = {
   makeDirs,
   rcPairingRequest,
   rcPairingStatus,
+  readCapture,
+  decodeCaptureImages,
 };

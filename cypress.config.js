@@ -53,6 +53,8 @@ module.exports = defineConfig({
         makeDirs: (options) => dsh.makeDirs(options || {}),
         rcPairingRequest: (options) => dsh.rcPairingRequest(options || {}),
         rcPairingStatus: (options) => dsh.rcPairingStatus(options || {}),
+        readCapture: (options) => dsh.readCapture(options || {}),
+        decodeCaptureImages: (options) => dsh.decodeCaptureImages(options || {}),
       })
       return config
     },

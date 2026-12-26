@@ -28,7 +28,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 
 const JS_REPO = process.env.DSH_JS_REPO || path.resolve(__dirname, '../../..');
 const RUST_REPO = process.env.DSH_RS_REPO || '/home/user/Doubao/chats/38461371115827970';
@@ -1040,6 +1040,182 @@ async function runRemoteConnectionProfile(dshBin, cypressArgs) {
   process.exit(code);
 }
 
+// alpha2-ui-alignment：fake OpenAI-compatible SSE 服务，把每条请求体追加到捕获 JSONL。
+// 仅绑定 127.0.0.1，不访问外网；结束时由启动器兜底关闭连接与服务。
+function startAlpha2FakeLlm(captureFile) {
+  const sockets = new Set()
+  const server = http.createServer((req, res) => {
+    const bufs = []
+    req.on('data', (c) => bufs.push(c))
+    req.on('end', () => {
+      const raw = Buffer.concat(bufs).toString('utf-8')
+      let body = {}
+      try { body = JSON.parse(raw) } catch (_) { body = { raw } }
+      const record = { at: Date.now(), path: req.url || '', body }
+      try { fs.appendFileSync(captureFile, JSON.stringify(record) + '\n') } catch (_) { /* 捕获文件缺失不阻断回复 */ }
+      sockets.add(res)
+      res.on('close', () => sockets.delete(res))
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'connection': 'keep-alive' })
+      const model = (body && typeof body.model === 'string' && body.model) || 'vision-flash'
+      const write = (delta, finishReason) => {
+        res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model, choices: [{ index: 0, delta, finish_reason: finishReason === undefined ? null : finishReason }] })}\n\n`)
+      }
+      write({ role: 'assistant', content: '' })
+      write({ content: '图片已收到，测试回复完成。\n' })
+      write({}, 'stop')
+      res.write('data: [DONE]\n\n')
+      res.end()
+      sockets.delete(res)
+    })
+  })
+  return new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve({ server, sockets, port: server.address().port }))
+  })
+}
+
+// alpha2-ui-alignment：本地 HTTP JSON-RPC MCP fixture。
+// /old → initialize/tools/list/tools/call 正常响应（1 个工具）；/broken → 503。
+// 协议对齐 crates/host/apiproxy/src/capabilities_mcp_tests.rs 的 Rust 测试 fixture。
+function startAlpha2McpFixture() {
+  const server = http.createServer((req, res) => {
+    const bufs = []
+    req.on('data', (c) => bufs.push(c))
+    req.on('end', () => {
+      const raw = Buffer.concat(bufs).toString('utf-8')
+      let body = {}
+      try { body = JSON.parse(raw) } catch (_) { body = {} }
+      const path = (req.url || '').split('?')[0]
+      if (path === '/broken') {
+        res.writeHead(503, { 'content-type': 'application/json' })
+        res.end('{"error":"503 Service Unavailable"}')
+        return
+      }
+      const method = body.method
+      let result = {}
+      if (method === 'initialize') {
+        result = {
+          protocolVersion: (body.params && body.params.protocolVersion) || '2024-11-05',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'alpha2-fixture', version: '1' },
+        }
+      } else if (method === 'tools/list') {
+        result = { tools: [{ name: 'old', description: 'Fixture', inputSchema: { type: 'object', properties: {} } }] }
+      } else if (method === 'tools/call') {
+        result = { content: [{ type: 'text', text: String((body.params && body.params.name) || 'old') }] }
+      }
+      const out = JSON.stringify({ jsonrpc: '2.0', id: body.id == null ? null : body.id, result })
+      res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(out) })
+      res.end(out)
+    })
+  })
+  return new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }))
+  })
+}
+
+// 用 Python PIL 生成 S2 所需的 4 张 fixture PNG（纯色 ×3 + 噪点 ×1）到临时目录。
+function generateAlpha2Fixtures(fixtureDir) {
+  const script = [
+    'import os, sys, random',
+    'from PIL import Image',
+    'out = sys.argv[1]',
+    'Image.new("RGB", (256, 256), (64, 128, 200)).save(os.path.join(out, "img-256.png"))',
+    'Image.new("RGB", (5000, 5000), (200, 80, 80)).save(os.path.join(out, "img-5000.png"))',
+    'Image.new("RGB", (8192, 100), (80, 180, 90)).save(os.path.join(out, "img-8192.png"))',
+    'random.seed(7)',
+    'Image.frombytes("RGB", (512, 512), random.randbytes(512 * 512 * 3)).save(os.path.join(out, "img-noise.png"))',
+  ].join('\n')
+  execFileSync('python3', ['-c', script, fixtureDir], { stdio: ['ignore', 'pipe', 'pipe'] })
+}
+
+// alpha2-ui-alignment 单实例模式：fake LLM SSE（捕获请求体）+ 本地 HTTP MCP fixture
+// + 临时 DSH_HOME/工作区目录 + settings.json 注入两个 vision 模型（正常预算 / 小字节预算）。
+async function runAlpha2Profile(dshBin, cypressArgs) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-alpha2-home-'))
+  const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-alpha2-homebase-'))
+  const workspaceName = `ws-${Date.now()}`
+  const workspaceDir = path.join(homeBase, workspaceName)
+  fs.mkdirSync(workspaceDir, { recursive: true })
+  const fixtureDir = path.join(home, 'fixtures')
+  fs.mkdirSync(fixtureDir, { recursive: true })
+  generateAlpha2Fixtures(fixtureDir)
+  const captureFile = path.join(home, 'captured-requests.jsonl')
+
+  const fake = await startAlpha2FakeLlm(captureFile)
+  const mcp = await startAlpha2McpFixture()
+  const registry = { children: [], homes: [home, homeBase] }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL') } catch (_) { /* 已退出则忽略 */ }
+    }
+    for (const socket of fake.sockets) { try { socket.destroy() } catch (_) { /* 忽略 */ } }
+    try { fake.server.close() } catch (_) { /* 忽略 */ }
+    try { mcp.server.close() } catch (_) { /* 忽略 */ }
+    if (!process.env.KEEP_ALPHA_HOME) {
+      for (const dir of registry.homes) {
+        try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) { /* 忽略 */ }
+      }
+    }
+  }
+  process.on('exit', cleanup)
+
+  let code
+  try {
+    const port = await findFreePort()
+    const settings = {
+      'ui-onboarding': { welcomeNoticeVersion: '2026-08-13.1' },
+      locale: { preference: 'zh' },
+      'llm-deepseek': {
+        api: 'openai-completions',
+        baseURL: `http://127.0.0.1:${fake.port}/api/paas/v4`,
+        apiKeyEnv: 'FAKE_KEY',
+        // 匿名路由：跳过 Files API 多段上传，图片以 inline base64 data URL 进入请求体，便于 fake 服务捕获解码校验。
+        keyless: true,
+        models: [
+          { id: 'vision-flash', name: 'Vision Flash', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text', 'image'] },
+          { id: 'vision-small-bytes', name: 'Vision Small Bytes', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text', 'image'], imageTargetBytes: 40000 },
+        ],
+      },
+      'agent-default-model': { provider: 'deepseek-official', model: 'vision-flash' },
+    }
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2))
+
+    const env = {
+      ...process.env,
+      DSH_HOME: home,
+      HOME: homeBase,
+      FAKE_KEY: 'fake',
+      NO_PROXY: '127.0.0.1,localhost',
+      no_proxy: '127.0.0.1,localhost',
+    }
+    const child = spawn(dshBin, ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open'], {
+      env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+    })
+    registry.children.push(child)
+    await waitReady(port, home, child, 60000)
+
+    const state = {
+      mode: 'alpha2-ui-alignment',
+      port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
+      fakeLlmPort: fake.port, mcpPort: mcp.port,
+      workspaceDir, workspaceName, fixtureDir, captureFile,
+    }
+    const stateFile = path.join(home, 'state.json')
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+
+    code = await spawnCypress(cypressArgs, { DSH_E2E_STATE: stateFile, DSH_E2E_HOME: home })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
 async function main() {
   const dshBin = resolveDshBin();
   const cypressArgs = process.argv.slice(2);
@@ -1096,6 +1272,12 @@ async function main() {
   // remote-connection spec 走多实例模式：available 实例（render/qr/pairing）+ unreachable-host 实例（loopback）
   if (/remote-connection\.cy\.js$/.test(specArg)) {
     await runRemoteConnectionProfile(dshBin, cypressArgs);
+    return;
+  }
+
+  // alpha2-ui-alignment spec 走 fake LLM SSE（捕获请求体）+ 本地 HTTP MCP fixture + 两个 vision 模型 fixture 的单实例模式
+  if (/alpha2-ui-alignment\.cy\.js$/.test(specArg)) {
+    await runAlpha2Profile(dshBin, cypressArgs);
     return;
   }
 

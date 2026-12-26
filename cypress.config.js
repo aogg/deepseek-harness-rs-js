@@ -50,6 +50,7 @@ module.exports = defineConfig({
         sampleTimer: (options) => dsh.sampleTimer(options || {}),
         debugRecord: (options) => dsh.debugRecord(options || {}),
         pluginFixture: () => dsh.pluginFixture(),
+        makeDirs: (options) => dsh.makeDirs(options || {}),
       })
       return config
     },

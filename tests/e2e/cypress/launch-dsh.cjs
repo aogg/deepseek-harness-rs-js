@@ -386,6 +386,63 @@ async function runDistWebLayoutProfile(dshBin, cypressArgs) {
   process.exit(code);
 }
 
+// auxiliary-models-workspace 单实例模式：全新临时 DSH_HOME，仅预置本地测试 fixture settings.json，
+// 让模型目录（models.catalog）拥有可选的 deepseek-official 模型路由与推理等级（不访问外网）。
+async function runAuxiliaryModelsWorkspaceProfile(dshBin, cypressArgs) {
+  const port = await findFreePort();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-auxiliary-models-workspace-'));
+  const settings = {
+    'llm-deepseek': {
+      api: 'openai-completions',
+      baseURL: 'http://127.0.0.1:9/v1',
+      apiKeyEnv: 'FAKE_KEY',
+      models: [
+        { id: 'deepseek-flash', name: 'DeepSeek Flash', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text'] },
+        { id: 'deepseek-pro', name: 'DeepSeek Pro', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text'] },
+      ],
+    },
+    'agent-default-model': { provider: 'deepseek-official', model: 'deepseek-flash' },
+  };
+  fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2));
+
+  const env = {
+    ...process.env,
+    DSH_HOME: home,
+    FAKE_KEY: 'fake',
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+  };
+  const child = spawn(dshBin, ['web', '--port', String(port), '--js-dir', JS_REPO], {
+    env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+  });
+
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    try { child.kill('SIGKILL'); } catch (_) { /* 已退出则忽略 */ }
+    try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) { /* 忽略 */ }
+  };
+  process.on('exit', cleanup);
+
+  let code;
+  try {
+    await waitReady(port, home, child, 60000);
+    const state = { port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid };
+    const stateFile = path.join(home, 'state.json');
+    fs.writeFileSync(stateFile, JSON.stringify(state));
+
+    code = await spawnCypress(cypressArgs, {
+      DSH_E2E_STATE: stateFile,
+      DSH_E2E_HOME: home,
+      DSH_E2E_BASE_URL: state.baseUrl,
+    });
+  } finally {
+    cleanup();
+  }
+  process.exit(code);
+}
+
 async function main() {
   const dshBin = resolveDshBin();
   const cypressArgs = process.argv.slice(2);
@@ -394,6 +451,12 @@ async function main() {
   // dist-web-layout spec 需要 3 个独立实例，走多实例模式
   if (/dist-web-layout\.cy\.js$/.test(specArg)) {
     await runDistWebLayoutProfile(dshBin, cypressArgs);
+    return;
+  }
+
+  // auxiliary-models-workspace spec 走带模型目录 fixture 的单实例模式
+  if (/auxiliary-models-workspace\.cy\.js$/.test(specArg)) {
+    await runAuxiliaryModelsWorkspaceProfile(dshBin, cypressArgs);
     return;
   }
 

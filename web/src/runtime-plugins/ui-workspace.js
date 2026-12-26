@@ -507,6 +507,10 @@ window.__ModuleLoader__.load({
 				label: t("rename"),
 				icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconEditOutline16, {})
 			}, {
+				id: "directories",
+				label: t("directories.menu"),
+				icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconFolderOpen16, {})
+			}, {
 				id: "delete",
 				label: t("delete.workspace"),
 				icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconTrashOutline16, {}),
@@ -551,10 +555,9 @@ window.__ModuleLoader__.load({
 							onSelect: (id) => {
 								if (id.startsWith("app:")) { void openApp(id.slice(4)); return; }
 								setMenuOpen(false);
-								/* v8 ignore next -- workspaceMenuItems carries exactly these two rows today. */
-								if (id !== "rename" && id !== "delete") return;
 								if (id === "rename") actions.rename();
-								else actions.delete();
+								else if (id === "directories") actions.directories?.();
+								else if (id === "delete") actions.delete();
 							},
 							portal: true,
 							closeOnPointerLeave: true,
@@ -1479,7 +1482,7 @@ window.__ModuleLoader__.load({
 			return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
 		}
 		/** The scrolling session tree; unmounting drops the sessions subscription and expand-all state. */
-		function SessionTree({ revealSessionId, useSessions, startSession, open, forkSession, workspaces, archivedSessionIds, archiveFilter, onRenameRequest, onDeleteRequest, onSessionRename, onSessionArchive, insertWorkspaceBefore, insertSessionBefore, orderBy, groupExpansion, setGroupExpanded, sessionOrderByAccount, sessionUpdatedAtByAccount, syncSessionOrderAccount, setSessionOrder, t }) {
+		function SessionTree({ revealSessionId, useSessions, startSession, open, forkSession, workspaces, archivedSessionIds, archiveFilter, onRenameRequest, onDirectoriesRequest, onDeleteRequest, onSessionRename, onSessionArchive, insertWorkspaceBefore, insertSessionBefore, orderBy, groupExpansion, setGroupExpanded, sessionOrderByAccount, sessionUpdatedAtByAccount, syncSessionOrderAccount, setSessionOrder, t }) {
 			const list = useSessions((s) => s);
 			const current = list.current;
 			const [expandedSessionGroups, setExpandedSessionGroups] = (0, react.useState)([]);
@@ -1683,6 +1686,9 @@ window.__ModuleLoader__.load({
 											rename: () => {
 												/* v8 ignore next -- narrowing guard: the actions object exists only for real-workspace groups. */
 												if (group.workspaceId !== void 0) onRenameRequest(group.workspaceId, group.label);
+											},
+											directories: () => {
+												if (group.workspaceId !== void 0) onDirectoriesRequest(group.workspaceId, group.label);
 											},
 											delete: () => {
 												/* v8 ignore next -- narrowing guard: the actions object exists only for real-workspace groups. */
@@ -1957,7 +1963,7 @@ window.__ModuleLoader__.load({
             return react.createElement(_deepseek_ai_dsh_client_ui_primitives.Modal,{open:true,title:t("archive.stopSchedulesTitle"),closeLabel:t("close"),onClose:close,
                 footer:react.createElement(react.Fragment,null,react.createElement("button",{type:"button",disabled:state.busy,onClick:close},t("cancel")),react.createElement("button",{type:"button",disabled:state.busy,onClick:()=>void controller?.confirm()},t("archive.stopSchedulesConfirm")))},react.createElement("p",null,t("archive.stopSchedulesHint")));
         }
-		function WorkspaceBrowser({ wide, expandSidebar, useSessions, useWorkspaces, useStore, actions, startSession, open, renameSession, readSessionTitle, forkSession, renameWorkspace, deleteWorkspace, insertWorkspaceBefore, archiveSession, unarchiveSession, archiveConnection, insertSessionBefore, createWorkspace, searchSessions, searchResultLimit, useDirectoryFlow, renderSlot, shortcuts, t }) {
+		function WorkspaceBrowser({ wide, expandSidebar, useSessions, useWorkspaces, useStore, actions, startSession, open, renameSession, readSessionTitle, forkSession, renameWorkspace, deleteWorkspace, setWorkspaceDirectories, insertWorkspaceBefore, archiveSession, unarchiveSession, archiveConnection, insertSessionBefore, createWorkspace, searchSessions, searchResultLimit, useDirectoryFlow, renderSlot, shortcuts, t }) {
 			const shortcutSession = useSessions(state => state.current === undefined ? null : state.byId[state.current]);
 			const shortcutOwner = react.useRef(null);
 			const workspaces = useWorkspaces((state) => state.items);
@@ -2096,6 +2102,10 @@ window.__ModuleLoader__.load({
 					controller.abort();
 				};
 			}, [normalizedQuery, searchSessions]);
+			const [dirTarget, setDirTarget] = (0, react.useState)(null);
+			const [dirDraft, setDirDraft] = (0, react.useState)([]);
+			const [dirBusy, setDirBusy] = (0, react.useState)(false);
+			const [dirError, setDirError] = (0, react.useState)(null);
 			const [renameTarget, setRenameTarget] = (0, react.useState)(null);
 			const [renameDraft, setRenameDraft] = (0, react.useState)("");
 			const [renaming, setRenaming] = (0, react.useState)(false);
@@ -2118,6 +2128,24 @@ window.__ModuleLoader__.load({
 				}).catch((reason) => {
 					setRenaming(false);
 					setRenameError(reason instanceof Error ? reason.message : String(reason));
+				});
+			};
+			const closeDirs = () => {
+				if (dirBusy) return;
+				setDirTarget(null);
+				setDirError(null);
+			};
+			const confirmDirs = () => {
+				if (dirBusy || dirTarget === null) return;
+				setDirBusy(true);
+				setDirError(null);
+				const directories = [dirTarget.path, ...dirDraft.map((entry) => (typeof entry === "string" ? entry : entry?.value ?? "").trim()).filter(Boolean)];
+				setWorkspaceDirectories(dirTarget.workspaceId, directories).then(() => {
+					setDirBusy(false);
+					setDirTarget(null);
+				}).catch((reason) => {
+					setDirBusy(false);
+					setDirError(reason instanceof Error ? reason.message : String(reason));
 				});
 			};
 			const [sessionRenameTarget, setSessionRenameTarget] = (0, react.useState)(null);
@@ -2406,6 +2434,14 @@ window.__ModuleLoader__.load({
 								setRenameDraft(currentTitle);
 								setRenameError(null);
 							},
+							onDirectoriesRequest: (workspaceId, title) => {
+								const workspace = workspaces.find((item) => item.workspaceId === workspaceId);
+								if (workspace === void 0) return;
+								const all = workspace.directories && workspace.directories.length > 0 ? workspace.directories : [workspace.path];
+								setDirTarget({ workspaceId, title, path: all[0] || workspace.path });
+								setDirDraft(all.slice(1).map((entry) => ({ value: entry })));
+								setDirError(null);
+							},
 							onDeleteRequest: (workspaceId, title) => {
 								setDeleteTarget({
 									workspaceId,
@@ -2414,6 +2450,59 @@ window.__ModuleLoader__.load({
 								setDeleteError(null);
 							}
 						}))
+					}),
+					(0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
+						open: dirTarget !== null,
+						onClose: closeDirs,
+						closeLabel: t("close"),
+						title: t("directories.title"),
+						footer: (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+							variant: "outline",
+							disabled: dirBusy,
+							onClick: closeDirs,
+							children: t("cancel")
+						}), (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+							variant: "primary",
+							disabled: dirBusy || dirTarget === null,
+							onClick: confirmDirs,
+							children: t("directories.save")
+						})] }),
+						children: [
+							(0, react_jsx_runtime.jsx)("p", { style: { margin: "0 0 8px", color: "var(--dsw-alias-label-secondary)" }, children: t("directories.hint") }),
+							(0, react_jsx_runtime.jsx)("div", { "data-workspace-directory": "main", style: { display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }, children: [
+								(0, react_jsx_runtime.jsx)("strong", { style: { minWidth: 76 }, children: t("directories.main") }),
+								(0, react_jsx_runtime.jsx)("input", { className: WorkspaceBrowser_module_css_default.renameInput, value: dirTarget?.path ?? "", readOnly: true, "aria-label": t("directories.main") })
+							] }),
+							...dirDraft.map((entry, index) => (0, react_jsx_runtime.jsxs)("div", { key: index, "data-workspace-directory": "extra", style: { display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }, children: [
+								(0, react_jsx_runtime.jsx)("input", {
+									className: WorkspaceBrowser_module_css_default.renameInput,
+									value: entry.value,
+									placeholder: t("directories.placeholder"),
+									"aria-label": t("directories.extra", { n: index + 1 }),
+									disabled: dirBusy,
+									onChange: (e) => {
+										const value = e.target.value;
+										setDirDraft((rows) => rows.map((row, rowIndex) => rowIndex === index ? { value } : row));
+										setDirError(null);
+									}
+								}),
+								(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+									variant: "outline",
+									disabled: dirBusy,
+									"aria-label": `${t("directories.remove")} ${index + 1}`,
+									onClick: () => setDirDraft((rows) => rows.filter((_, rowIndex) => rowIndex !== index)),
+									children: t("directories.remove")
+								})
+							] })),
+							dirDraft.length === 0 ? (0, react_jsx_runtime.jsx)("p", { style: { margin: "0 0 8px", fontSize: 13, color: "var(--dsw-alias-label-secondary)" }, children: t("directories.empty") }) : null,
+							(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+								variant: "outline",
+								disabled: dirBusy,
+								onClick: () => { setDirDraft((rows) => [...rows, { value: "" }]); setDirError(null); },
+								children: t("directories.add")
+							}),
+							dirError !== null && (0, react_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_module_css_default.renameError, role: "alert", children: dirError })
+						]
 					}),
 					(0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
 						open: renameTarget !== null,
@@ -2774,6 +2863,16 @@ window.__ModuleLoader__.load({
 			"folderError.retry": "重新选择",
 			"rename": "重命名",
 			"rename.workspace.title": "重命名工作区",
+			"directories.menu": "工作区目录",
+			"directories.title": "工作区目录",
+			"directories.hint": "可添加多个本地目录，主模型可跨目录读写；第一个目录为工作区根目录。",
+			"directories.main": "主目录",
+			"directories.add": "添加目录",
+			"directories.remove": "移除目录",
+			"directories.placeholder": "输入本地目录绝对路径",
+			"directories.save": "保存目录",
+			"directories.extra": "附加目录 {n}",
+			"directories.empty": "尚未添加附加目录。",
 			"rename.session.title": "重命名会话",
 			"rename.session.conflict": "标题已更新为“{title}”。草稿已保留，采用最新版本后可再次保存。",
 			"rename.session.loading": "标题尚未加载，请读取最新版本后保存。",
@@ -2876,6 +2975,16 @@ window.__ModuleLoader__.load({
 			"folderError.retry": "Choose again",
 			"rename": "Rename",
 			"rename.workspace.title": "Rename workspace",
+			"directories.menu": "Workspace directories",
+			"directories.title": "Workspace directories",
+			"directories.hint": "Attach additional local directories so the model can read and edit across them; the first directory is the workspace root.",
+			"directories.main": "Main directory",
+			"directories.add": "Add directory",
+			"directories.remove": "Remove directory",
+			"directories.placeholder": "Enter an absolute local directory path",
+			"directories.save": "Save directories",
+			"directories.extra": "Extra directory {n}",
+			"directories.empty": "No extra directories attached.",
 			"rename.session.title": "Rename session",
 			"rename.session.conflict": "The title changed to “{title}”. Your draft is preserved. Adopt the latest version before saving.",
 			"rename.session.loading": "The title has not loaded. Read the latest version before saving.",
@@ -3008,6 +3117,11 @@ window.__ModuleLoader__.load({
 				},
 				renameWorkspace: async (workspaceId, title) => {
 					await ctx.workspaces.rename(workspaceId, title);
+				},
+				setWorkspaceDirectories: async (workspaceId, directories) => {
+					const response = await ctx.connection.api.workspace.setDirectories({ workspaceId, directories });
+					if (!response.result.ok) throw new Error(response.result.error?.message || "workspace.setDirectories failed");
+					return response.result.value.workspace;
 				},
 				deleteWorkspace: async (workspaceId) => {
 					await ctx.workspaces.delete(workspaceId);

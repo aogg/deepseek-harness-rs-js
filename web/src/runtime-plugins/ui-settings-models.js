@@ -2045,6 +2045,12 @@ window.__ModuleLoader__.load({
 		* @param props - slot-delivered injected dependencies.
 		* @returns the section, or null while the shell has not injected yet.
 		*/
+		function h3Legacy(t) {
+			return (0, react_jsx_runtime.jsx)("h3", {
+				style: { margin: "18px 0 6px", fontSize: 15, borderTop: "1px solid var(--dsw-alias-border-l2)", paddingTop: 14 },
+				children: t("auxiliaryLegacy")
+			});
+		}
 		function ModelsSection(props) {
 			const { controller, useSnapshot, api, t, renderSlot } = props;
 			if (controller === void 0 || useSnapshot === void 0 || api === void 0 || t === void 0) return null;
@@ -2315,6 +2321,183 @@ window.__ModuleLoader__.load({
                 h("div",null,[t(data.registered?"nativeRegistered":"nativeUnregistered"),label(data.authorization),label(data.state)].join(" · ")),
                 h("div",null,t("nativeScope")),
                 ...(data.observations||[]).map((row,i)=>h("div",{key:i,"data-native-observation":row.model},`${row.model} / ${row.operation}${row.driverModel?` · ${t("nativeDriver")} ${row.driverModel}`:""} · ${label(row.expiresAt*1000<=Date.now()?"unverified":row.state)}${row.expired?` · ${t("nativeExpired")}`:""}`)));
+        }
+
+        const AUXILIARY_LABELS = {
+            "session-title": { en: "Titles", zh: "标题" },
+            "timeline-report": { en: "Reports", zh: "报告" },
+            "auto-review": { en: "Review", zh: "自动审查" },
+            "translation": { en: "Translation", zh: "翻译" }
+        };
+        function auxiliaryRouteValue(selection) {
+            if (selection === "automatic" || selection === "auxiliary" || selection === "primary" || !selection) return selection || "";
+            if (typeof selection === "object" && selection.provider && selection.model) return `route::${selection.provider}::${selection.model}`;
+            return "";
+        }
+        function auxiliaryDecode(encoded) {
+            if (encoded.startsWith("route::")) {
+                const parts = encoded.split("::");
+                if (parts.length === 3) return { provider: parts[1], model: parts[2] };
+                return "";
+            }
+            return encoded;
+        }
+        function auxiliaryEncode(encoded) {
+            const value = auxiliaryDecode(encoded);
+            if (typeof value === "object" && value.provider && value.model) return { provider: value.provider, model: value.model };
+            return value;
+        }
+        function AuxiliaryModelsPanel({ api, t, disabled }) {
+            const h = react.createElement;
+            const [catalog, setCatalog] = react.useState(null);
+            const [views, setViews] = react.useState(new Map());
+            const [sharedModel, setSharedModel] = react.useState("automatic");
+            const [sharedEffort, setSharedEffort] = react.useState("");
+            const [slots, setSlots] = react.useState([]);
+            const [drafts, setDrafts] = react.useState({});
+            const [initial, setInitial] = react.useState("{}");
+            const [loading, setLoading] = react.useState(true);
+            const [busy, setBusy] = react.useState(false);
+            const [error, setError] = react.useState("");
+            const [status, setStatus] = react.useState("");
+            const alive = react.useRef(true);
+            const load = react.useCallback(async () => {
+                setLoading(true); setError("");
+                try {
+                    const [catalogResponse, settingsResponse] = await Promise.all([api.models.catalog({}), api.settings.describe({})]);
+                    if (!catalogResponse.result.ok) throw new Error(catalogResponse.result.error?.message || t("auxiliarySettingsFailed"));
+                    if (!settingsResponse.result.ok) throw new Error(settingsResponse.result.error?.message || t("auxiliarySettingsFailed"));
+                    const nextCatalog = catalogResponse.result.value;
+                    const namespaceViews = new Map((settingsResponse.result.value.namespaces || []).map((item) => [item.ns, item]));
+                    const readValue = (ns) => namespaceViews.get(ns)?.value || {};
+                    const shared = readValue("auxiliary-model");
+                    const nextSharedModel = auxiliaryRouteValue(shared.model || "automatic") || "automatic";
+                    const nextSharedEffort = shared.reasoningEffort || "";
+                    const nextSlots = nextCatalog.auxiliarySlots || [];
+                    const nextDrafts = {};
+                    for (const slot of nextSlots) {
+                        const value = readValue(slot.settingsNs);
+                        nextDrafts[slot.id] = { model: auxiliaryRouteValue(value.model || ""), effort: value.reasoningEffort || "" };
+                    }
+                    if (!alive.current) return;
+                    setCatalog(nextCatalog); setViews(namespaceViews);
+                    setSharedModel(nextSharedModel); setSharedEffort(nextSharedEffort);
+                    setSlots(nextSlots); setDrafts(nextDrafts);
+                    setInitial(JSON.stringify({ sharedModel: nextSharedModel, sharedEffort: nextSharedEffort, drafts: nextDrafts }));
+                } catch (reason) {
+                    if (alive.current) setError(reason instanceof Error ? reason.message : String(reason));
+                } finally {
+                    if (alive.current) setLoading(false);
+                }
+            }, [api, t]);
+            react.useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, [load]);
+            const labelFor = (slot) => {
+                const zh = String(t("auxiliaryModels") || "").indexOf("辅助") === 0;
+                return (AUXILIARY_LABELS[slot.id] && AUXILIARY_LABELS[slot.id][zh ? "zh" : "en"]) || slot.id;
+            };
+            const groups = catalog?.groups || [];
+            const modelOptions = (includeAutomatic, defaultLabel) => {
+                const options = [];
+                if (includeAutomatic) {
+                    options.push(h("option", { key: "automatic", value: "automatic" }, t("auxiliaryAutomatic")));
+                } else {
+                    options.push(h("option", { key: "default", value: "" }, defaultLabel));
+                    options.push(h("option", { key: "auxiliary", value: "auxiliary" }, t("auxiliaryUseDefault")));
+                    options.push(h("option", { key: "primary", value: "primary" }, t("auxiliaryPrimary")));
+                }
+                for (const group of groups) {
+                    options.push(h("optgroup", { key: group.id, label: group.name },
+                        ...(group.models || []).map((model) => h("option", { key: `${group.id}/${model.id}`, value: `route::${group.id}::${model.id}` }, model.name || model.id))));
+                }
+                return options;
+            };
+            const effortsFor = (provider, model) => {
+                if (!provider || !model) return [];
+                const group = groups.find((item) => item.id === provider);
+                const entry = group?.models?.find((item) => item.id === model);
+                return entry?.reasoning?.efforts || [];
+            };
+            const resolvedFor = (encoded, slot) => {
+                const value = auxiliaryDecode(encoded);
+                if (typeof value === "object") return value;
+                const sharedValue = auxiliaryDecode(sharedModel);
+                if (typeof sharedValue === "object") return sharedValue;
+                const automatic = catalog?.auxiliaryAutomatic;
+                if (value === "primary" || (slot && slot.defaultModel === "primary" && value === "")) return catalog?.default || null;
+                if (automatic && typeof automatic === "object") return automatic;
+                return catalog?.default || null;
+            };
+            const effortOptions = (encoded, slot) => {
+                const route = resolvedFor(encoded, slot);
+                return [h("option", { key: "default", value: "" }, t("auxiliaryDefault")), ...effortsFor(route?.provider, route?.model).map((effort) => h("option", { key: effort.id, value: effort.id }, effort.name || effort.id))];
+            };
+            const updateDraft = (slotId, patch) => setDrafts((old) => ({ ...old, [slotId]: { ...old[slotId], ...patch } }));
+            const save = async () => {
+                if (busy || disabled) return;
+                setBusy(true); setError(""); setStatus("");
+                try {
+                    const current = JSON.parse(initial || "{}");
+                    const beforeDrafts = current.drafts || {};
+                    const writes = [];
+                    if (current.sharedModel !== sharedModel || current.sharedEffort !== sharedEffort) {
+                        const view = views.get("auxiliary-model");
+                        writes.push({ ns: "auxiliary-model", revision: view?.revision, ops: [
+                            { op: "set", path: ["model"], value: auxiliaryEncode(sharedModel) },
+                            sharedEffort ? { op: "set", path: ["reasoningEffort"], value: sharedEffort } : { op: "unset", path: ["reasoningEffort"] }
+                        ] });
+                    }
+                    for (const slot of slots) {
+                        const before = beforeDrafts[slot.id] || {};
+                        const after = drafts[slot.id] || {};
+                        if (before.model === after.model && before.effort === after.effort) continue;
+                        const view = views.get(slot.settingsNs);
+                        const ops = [];
+                        if (after.model) ops.push({ op: "set", path: ["model"], value: auxiliaryEncode(after.model) });
+                        else ops.push({ op: "unset", path: ["model"] });
+                        if (after.effort) ops.push({ op: "set", path: ["reasoningEffort"], value: after.effort });
+                        else ops.push({ op: "unset", path: ["reasoningEffort"] });
+                        writes.push({ ns: slot.settingsNs, revision: view?.revision, ops });
+                    }
+                    for (const write of writes) {
+                        const response = await api.settings.mutate({ ns: write.ns, ops: write.ops, expectedRevision: write.revision });
+                        if (!response.result.ok) throw new Error(response.result.error?.message || t("auxiliarySettingsFailed"));
+                    }
+                    setStatus(t("auxiliarySaved"));
+                    await load();
+                } catch (reason) {
+                    setError(reason instanceof Error ? reason.message : String(reason));
+                } finally {
+                    setBusy(false);
+                }
+            };
+            const rowStyle = { display: "grid", gridTemplateColumns: "minmax(110px,1fr) minmax(180px,1.4fr) minmax(140px,1fr)", gap: 8, alignItems: "center", marginBottom: 10 };
+            const selectStyle = { padding: "7px 10px", border: "1px solid var(--dsw-alias-border-l2)", borderRadius: 8, background: "var(--dsw-alias-bg-base)", color: "inherit", font: "inherit", minWidth: 0 };
+            const notices = { sessionLog: t("titlePrivacy"), history: t("timelinePrivacy"), fullAccess: t("reviewPermission") };
+            return h("section", { "data-auxiliary-models": true, style: { marginBottom: 18 } },
+                h("style", null, "[data-auxiliary-models] select{padding:7px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-base);color:inherit;font:inherit;min-width:0}[data-auxiliary-models] [data-auxiliary-notice]{margin:-6px 0 10px;font-size:12px;color:var(--dsw-alias-label-secondary)}[data-auxiliary-models] button{font:inherit;cursor:pointer;min-height:36px;padding:6px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:18px;background:transparent;color:inherit}[data-auxiliary-models] :disabled{opacity:.45;cursor:default}[data-auxiliary-models] [role=alert]{color:var(--dsw-alias-state-error-primary)}[data-auxiliary-models] [role=status]{font-size:13px;color:var(--dsw-alias-state-success-primary)}"),
+                h("h3", { style: { margin: "14px 0 6px", fontSize: 15 } }, t("auxiliaryModels")),
+                h("p", { style: { color: "var(--dsw-alias-label-secondary)", margin: "0 0 12px" } }, t("auxiliaryHint")),
+                error && h("p", { role: "alert" }, error),
+                loading ? h("p", { role: "status" }, t("auxiliarySaving")) : h(react.Fragment, null,
+                    h("div", { "data-auxiliary-shared": true, style: rowStyle },
+                        h("strong", null, t("auxiliaryDefaultModel")),
+                        h("select", { "aria-label": `${t("auxiliaryDefaultModel")} ${t("auxiliaryModel")}`, value: sharedModel, disabled: busy || disabled, onChange: (event) => { setSharedModel(event.target.value); setSharedEffort(""); setStatus(""); }, style: selectStyle }, modelOptions(true)),
+                        h("select", { "aria-label": `${t("auxiliaryDefaultModel")} ${t("auxiliaryReasoning")}`, value: sharedEffort, disabled: busy || disabled, onChange: (event) => { setSharedEffort(event.target.value); setStatus(""); }, style: selectStyle }, effortOptions(sharedModel, null))),
+                    h("p", { style: { color: "var(--dsw-alias-label-secondary)", fontSize: 12, margin: "-4px 0 12px" } }, t("auxiliaryAutomaticHint")),
+                    ...slots.map((slot) => {
+                        const label = labelFor(slot);
+                        const draft = drafts[slot.id] || { model: "", effort: "" };
+                        const defaultLabel = slot.defaultModel === "primary" ? `${t("auxiliaryPrimary")}（${t("auxiliaryDefault")}）` : `${t("auxiliaryUseDefault")}（${t("auxiliaryDefault")}）`;
+                        return h(react.Fragment, { key: slot.id },
+                            h("div", { "data-auxiliary-slot": slot.id, style: rowStyle },
+                                h("strong", null, label),
+                                h("select", { "aria-label": `${label} ${t("auxiliaryModel")}`, value: draft.model, disabled: busy || disabled, onChange: (event) => { updateDraft(slot.id, { model: event.target.value, effort: "" }); setStatus(""); }, style: selectStyle }, modelOptions(false, defaultLabel)),
+                                h("select", { "aria-label": `${label} ${t("auxiliaryReasoning")}`, value: draft.effort, disabled: busy || disabled, onChange: (event) => { updateDraft(slot.id, { effort: event.target.value }); setStatus(""); }, style: selectStyle }, effortOptions(draft.model, slot))),
+                            slot.notice && notices[slot.notice] && h("p", { "data-auxiliary-notice": slot.notice }, notices[slot.notice]));
+                    }),
+                    h("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
+                        h("button", { type: "button", disabled: busy || disabled, onClick: save }, busy ? t("auxiliarySaving") : t("auxiliarySave")),
+                        status && h("span", { role: "status" }, status))));
         }
         function TaskModelsPanel({t}) {
             const h=react.createElement,[state,setState]=react.useState(null),[routes,setRoutes]=react.useState({}),[main,setMain]=react.useState({}),[busy,setBusy]=react.useState(false),[error,setError]=react.useState(""),[saved,setSaved]=react.useState(false);
@@ -2701,7 +2884,7 @@ window.__ModuleLoader__.load({
 						children: t("readOnly")
 					}) : null,
 					(0,react_jsx_runtime.jsx)("div",{className:"dshModelNav",role:"tablist","aria-label":t("modelWorkspace"),children:["api","accounts","tasks"].map((value,index)=>(0,react_jsx_runtime.jsx)("button",{type:"button",role:"tab",id:`dsh-model-tab-${value}`,"aria-controls":`dsh-model-panel-${value}`,"aria-selected":managementTab===value,tabIndex:managementTab===value?0:-1,onClick:()=>setManagementTab(value),onKeyDown:event=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(event.key)){event.preventDefault();const next=event.key==="Home"?"api":event.key==="End"?"tasks":["api","accounts","tasks"][(index+(event.key==="ArrowLeft"?2:1))%3];setManagementTab(next);event.currentTarget.parentElement.querySelector(`#dsh-model-tab-${next}`)?.focus()}},children:t(value==="api"?"modelApiTab":value==="accounts"?"modelAccountTab":"taskModelsTab")},value))}),
-                    managementTab==="tasks"&&(0,react_jsx_runtime.jsx)("div",{role:"tabpanel",id:"dsh-model-panel-tasks","aria-labelledby":"dsh-model-tab-tasks",children:(0,react_jsx_runtime.jsx)(TaskModelsPanel,{t})}),
+                    managementTab==="tasks"&&(0,react_jsx_runtime.jsxs)("div",{role:"tabpanel",id:"dsh-model-panel-tasks","aria-labelledby":"dsh-model-tab-tasks",children:[(0,react_jsx_runtime.jsx)(AuxiliaryModelsPanel,{api,t,disabled:!state.writable}),h3Legacy(t),(0,react_jsx_runtime.jsx)(TaskModelsPanel,{t})]}),
                      (0,react_jsx_runtime.jsxs)("div",{role:"tabpanel",id:"dsh-model-panel-accounts","aria-labelledby":"dsh-model-tab-accounts",hidden:managementTab!=="accounts",children:[(0,react_jsx_runtime.jsx)(AccountConnections,{controller,api,namespaces:state.namespaces,t,disabled:!state.writable,onManagedProvidersChange:setAccountManagedProviders,standalone:true}),renderSlot?.("settings.models.network",{})]}),
                     (0,react_jsx_runtime.jsxs)("div",{className:"dshProviderToolbar",hidden:managementTab!=="api",children:[(0,react_jsx_runtime.jsx)("input",{type:"search",className:ModelsSection_module_css_default.input,value:providerQuery,placeholder:t("modelProviderSearch"),"aria-label":t("modelProviderSearch"),onChange:event=>setProviderQuery(event.target.value)}),(0,react_jsx_runtime.jsx)("button",{type:"button",className:ModelsSection_module_css_default.secondaryButton,"aria-pressed":needsAttention,onClick:()=>setNeedsAttention(value=>!value),children:t("modelNeedsAttention")})]}),
                     state.error&&(0,react_jsx_runtime.jsxs)("div",{role:"alert",className:ModelsSection_module_css_default.error,children:[state.error,(0,react_jsx_runtime.jsx)("button",{type:"button",className:ModelsSection_module_css_default.secondaryButton,onClick:()=>controller.load(),children:t("retry")})]}),
@@ -3287,6 +3470,7 @@ window.__ModuleLoader__.load({
 		/** English strings (the key-set source of truth for this pair). */
 		const en = {
             modelWorkspace:"Model management",modelApiTab:"API connections",modelAccountTab:"Subscription accounts",modelProviderSearch:"Search connections or model IDs",modelNeedsAttention:"Needs attention",modelVisibilityFilter:"Model visibility",modelAll:"All models",modelLoadMore:"Load more models",accountRetrying:"Connection interrupted. Retrying this sign-in request.",
+            auxiliaryModels:"Auxiliary models",auxiliarySettingsFailed:"Unable to load model settings",auxiliaryDefaultModel:"Default auxiliary model",auxiliaryAutomatic:"Automatic",auxiliaryUseDefault:"Use auxiliary model",auxiliaryPrimary:"Use primary model",auxiliaryDefault:"Default",auxiliaryUnavailable:"Unavailable",auxiliaryModel:"Model",auxiliaryReasoning:"Reasoning",auxiliarySave:"Save auxiliary models",auxiliarySaved:"Saved",auxiliarySaving:"Saving…",auxiliaryHint:"Auxiliary models run background tasks such as session titles and auto review. You can pick a separate model for each task in its plugin settings.",auxiliaryAutomaticHint:"Picks the first available model in configuration order. Falls back to the primary model when none are available.",timelinePrivacy:"Timeline reports may send conversation history to another provider.",reviewPermission:"This model can approve tool calls with full access.",titlePrivacy:"Generating titles may send requests to another provider. With session log upload enabled, DeepSeek may also receive session events and environment information.",auxiliaryLegacy:"Legacy task assignments",
             "nativeRegistered":"Tool registered","nativeUnregistered":"Tool not registered","nativeScope":"Records apply only to the listed model and operation. Permissions are checked for each call.","nativeDriver":"driver","nativeExpired":"record expired","nativeRefresh":"Refresh capability records","nativeState.ready":"Verified available","nativeState.temporary_failure":"Temporary failure","nativeState.unsupported":"Unsupported","nativeState.authorization_required":"Authorization required","nativeState.unconfigured":"Not configured","nativeState.present":"Credentials configured","nativeState.not_required":"Credentials not required","nativeState.missing":"Credentials missing","nativeState.invalid":"Sign in again","nativeState.expired":"Credentials expired","nativeState.unverified":"Unverified",taskLoading:"Loading model settings…",taskModelsTab:"Task models",taskModelsHint:"Task assignments are optional. Leave them blank to use the current conversation connection; assign a model only for a dedicated task.",taskProvider:"Connection",taskModel:"Model ID",taskReasoning:"Reasoning",taskAuto:"Automatic",taskUnset:"Use current conversation",taskImageMode:"Image output",taskSaveMain:"Save default main model",taskMainHint:"The default applies to new conversations. Existing conversations keep their current model.",taskAssistHint:"The main model can consult the diagnosis, optimization and vision models for analysis; it remains responsible for executing changes.",taskUnsupported:"Unsupported",taskRouteUnsupported:"This connection does not support this native image/search tool. Select a compatible connection or leave the assignment empty; normal conversation remains available.",taskRouteUnknownHint:"This Host has not reported compatibility for this connection; availability is unverified.",taskRouteCompatibilityHint:"Connection protocol compatibility does not verify model support or account access.",taskRouteInheritedHint:"Uses the active conversation connection, which must support this tool. The default main model does not determine an existing conversation’s connection.",taskImageHint:"Image generation requires a compatible connection and model. Leaving the assignment empty does not add image capabilities to a conversation-only connection.",taskSave:"Save task assignments",taskSaved:"Saved","taskRole.main":"Main","taskRole.diagnose":"Diagnosis","taskRole.optimize":"Optimization","taskRole.vision":"Vision","taskRole.image":"Image generation","taskRole.search":"Hosted search",
             freeTitle:"Free models",freeIntro:"Free model candidates from the official directory. Enable after price confirmation and successful connectivity and tool-call checks.",freeTestHint:"Refresh checks the directory. Test availability sends a real free request; status can change with service limits.",freeRefresh:"Refresh directory",freeRefreshing:"Refreshing…",freeReading:"Reading the directory…",freeProtocolPending:"Protocol pending confirmation",freeTest:"Test availability",freeTesting:"Testing…",freeEnable:"Enable in models",freeEnabled:"Model enabled. Its display preference can be managed under Models.",freeAvailable:"Available",freePending:"Not verified",freeUnavailable:"Unavailable",freeRateLimited:"Rate limited",freeRetired:"Retired",freeVerifiedAt:"Last verified",freeNeverVerified:"Not verified",
 
@@ -3451,6 +3635,7 @@ window.__ModuleLoader__.load({
 		/** Chinese strings (same keys as {@link en}). */
 		const zh = {
             modelWorkspace:"模型管理",modelApiTab:"API 连接",modelAccountTab:"订阅账号",modelProviderSearch:"搜索连接或模型 ID",modelNeedsAttention:"仅待修复",modelVisibilityFilter:"模型显示状态",modelAll:"全部模型",modelLoadMore:"加载更多模型",accountRetrying:"连接暂时中断，正在重试当前登录请求。",
+            auxiliaryModels:"辅助模型",auxiliarySettingsFailed:"无法加载模型设置",auxiliaryDefaultModel:"默认辅助模型",auxiliaryAutomatic:"自动",auxiliaryUseDefault:"使用辅助模型",auxiliaryPrimary:"使用主模型",auxiliaryDefault:"默认",auxiliaryUnavailable:"不可用",auxiliaryModel:"模型",auxiliaryReasoning:"推理等级",auxiliarySave:"保存辅助模型",auxiliarySaved:"已保存",auxiliarySaving:"保存中…",auxiliaryHint:"辅助模型用于生成会话标题、自动审查等任务。你可以在对应插件的设置里为某项任务单独选模型。",auxiliaryAutomaticHint:"按配置顺序选择第一个可用的模型。如果都不可用，就使用主模型。",timelinePrivacy:"时间线可能将对话历史发给其他提供方。",reviewPermission:"该模型可以批准具有完全访问权限的工具调用。",titlePrivacy:"生成标题时，请求可能发给其他提供方。开启会话日志上传后，DeepSeek 还可能收到会话事件和环境信息。",auxiliaryLegacy:"旧版任务分工",
             "nativeRegistered":"工具已注册","nativeUnregistered":"工具未注册","nativeScope":"记录仅适用于下列模型与操作；执行权限在每次调用时检查。","nativeDriver":"驱动","nativeExpired":"记录已过期","nativeRefresh":"刷新能力记录","nativeState.ready":"已验证可用","nativeState.temporary_failure":"暂时失败","nativeState.unsupported":"不支持","nativeState.authorization_required":"需要授权","nativeState.unconfigured":"未配置","nativeState.present":"凭据已配置","nativeState.not_required":"无需凭据","nativeState.missing":"缺少凭据","nativeState.invalid":"需要重新登录","nativeState.expired":"凭据已过期","nativeState.unverified":"尚未验证",taskLoading:"正在读取模型配置…",taskModelsTab:"任务分工",taskModelsHint:"任务分工可选；留空时沿用当前对话的连接，仅在需要专用模型时指定。",taskProvider:"连接",taskModel:"模型 ID",taskReasoning:"推理等级",taskAuto:"自动",taskUnset:"跟随当前对话",taskImageMode:"图像输出",taskSaveMain:"保存默认主模型",taskMainHint:"默认主模型用于新对话，已有对话保留当前选择。",taskAssistHint:"主模型可调用排错、优化和看图模型获取分析建议，再由主模型执行修改。",taskUnsupported:"不支持",taskRouteUnsupported:"此连接不支持该图像或托管搜索工具，请选择兼容连接或清空分工；普通对话仍可使用。",taskRouteUnknownHint:"当前服务尚未提供此连接的兼容性信息，工具可用性未验证。",taskRouteCompatibilityHint:"连接协议兼容不代表模型能力或账号权限已验证。",taskRouteInheritedHint:"跟随正在使用的会话连接，该连接需支持此工具；已有会话不由默认主模型决定。",taskImageHint:"生图需要兼容的连接、模型和账号权限；分工留空不会使仅支持对话的连接获得生图能力。",taskSave:"保存任务分工",taskSaved:"已保存","taskRole.main":"主对话","taskRole.diagnose":"排错","taskRole.optimize":"优化","taskRole.vision":"看图","taskRole.image":"生图","taskRole.search":"托管搜索",
             freeTitle:"免费模型",freeIntro:"官方目录中的免费候选；确认价格并通过连通性与工具调用检测后可启用。",freeTestHint:"刷新只检查目录；检测可用性会发送真实免费请求，状态可能随服务限额变化。",freeRefresh:"刷新目录",freeRefreshing:"刷新中…",freeReading:"正在读取目录…",freeProtocolPending:"协议待确认",freeTest:"检测可用性",freeTesting:"检测中…",freeEnable:"添加到模型",freeEnabled:"模型已启用，可在模型管理中调整显示偏好。",freeAvailable:"可用",freePending:"尚未验证",freeUnavailable:"不可用",freeRateLimited:"暂时限流",freeRetired:"已下线",freeVerifiedAt:"最近验证",freeNeverVerified:"尚未验证",
 

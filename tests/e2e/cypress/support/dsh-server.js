@@ -94,6 +94,14 @@ async function pluginFixture() {
   };
 }
 
+// auxiliary-models-workspace 用例支撑：在 Node 侧递归创建临时目录（Cypress 16 已移除 cy.exec）。
+// 目录建在本次临时 DSH_HOME 下，Cypress 退出后由外部启动器整体删除。
+async function makeDirs(options = {}) {
+  const { dirs = [] } = options;
+  for (const dir of dirs) fs.mkdirSync(dir, { recursive: true });
+  return { dirs };
+}
+
 module.exports = {
   readState,
   killDsh,
@@ -102,4 +110,5 @@ module.exports = {
   sampleTimer,
   debugRecord,
   pluginFixture,
+  makeDirs,
 };

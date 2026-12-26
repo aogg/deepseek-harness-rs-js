@@ -5398,6 +5398,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			workspaceId: workspaceIdSchema,
 			path: string(),
 			title: string(),
+			directories: array(string()).optional(),
 			sessionIds: array(sessionIdSchema),
 			createdAt: string(),
 			updatedAt: string()
@@ -5420,6 +5421,27 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 		}).refine((payload) => payload.title.trim() !== "", { message: "workspace.rename requires a non-blank title" });
 		/** workspace.rename response value. */
 		const workspaceRenameValueSchema = object({ workspace: workspaceViewSchema });
+		/** workspace.setDirectories response value. */
+		const workspaceSetDirectoriesValueSchema = object({ workspace: workspaceViewSchema });
+		/** models.catalog response value (official 0.4 model catalog + auxiliary slots). */
+		const modelRouteSchema = object({ provider: string(), model: string() });
+		const auxiliarySlotSchema = looseObject({
+			id: string(),
+			settingsNs: string(),
+			label: union([string(), object({ en: string(), zh: string() })]),
+			defaultModel: string(),
+			defaultEffort: string(),
+			notice: string().optional(),
+			rowId: string().optional()
+		});
+		const modelsCatalogValueSchema = looseObject({
+			default: modelRouteSchema,
+			routableProviders: array(string()),
+			groups: array(looseObject({ id: string(), name: string(), models: array(looseObject({ id: string(), name: string() })) })),
+			failures: array(looseObject({ id: string(), name: string(), message: string() })),
+			auxiliarySlots: array(auxiliarySlotSchema),
+			auxiliaryAutomatic: union([literal("primary"), modelRouteSchema]).nullable()
+		});
 		object({ workspaceId: workspaceIdSchema });
 		/** workspace.delete response value. */
 		const workspaceDeleteValueSchema = object({ deleted: literal(true) });
@@ -6069,6 +6091,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			"workspace.list": workspaceListValueSchema,
 			"workspace.create": workspaceCreateValueSchema,
 			"workspace.rename": workspaceRenameValueSchema,
+			"workspace.setDirectories": workspaceSetDirectoriesValueSchema,
 			"workspace.delete": workspaceDeleteValueSchema,
 			"workspace.insertBefore": workspaceInsertBeforeValueSchema,
 			"workspace.insertSessionBefore": workspaceInsertSessionBeforeValueSchema,
@@ -6109,6 +6132,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			"credentials.unset": credentialsUnsetValueSchema,
 			"llm.providers": llmProvidersValueSchema,
 			"llm.models": llmModelsValueSchema,
+			"models.catalog": modelsCatalogValueSchema,
 			"llm.discoverModels": llmDiscoverModelsValueSchema
 		};
 		/** Default timeout for bounded unary calls (rpc-compare 2026-07-19: a hung host must not leave callers pending forever). */
@@ -6336,6 +6360,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 				list: (payload, signal) => this.callUnary("workspace.list", payload, signal),
 				create: (payload, signal) => this.callUnary("workspace.create", payload, signal),
 				rename: (payload, signal) => this.callUnary("workspace.rename", payload, signal),
+				setDirectories: (payload, signal) => this.callUnary("workspace.setDirectories", payload, signal),
 				delete: (payload, signal) => this.callUnary("workspace.delete", payload, signal),
 				insertBefore: (payload, signal) => this.callUnary("workspace.insertBefore", payload, signal),
 				insertSessionBefore: (payload, signal) => this.callUnary("workspace.insertSessionBefore", payload, signal),
@@ -6389,6 +6414,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 				providers: (payload, signal) => this.callUnary("llm.providers", payload, signal),
 				models: (payload, signal) => this.callUnary("llm.models", payload, signal),
 				discoverModels: (payload, signal) => this.callUnary("llm.discoverModels", payload, signal)
+			};
+			models = {
+				catalog: (payload, signal) => this.callUnary("models.catalog", payload, signal)
 			};
 			events = {
 				mux: (payload, signal, onOpen) => this.openMux(payload, signal, onOpen),
@@ -10042,6 +10070,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 					case "workspace.list": return this.api.workspace.list(request);
 					case "workspace.create": return this.api.workspace.create(request);
 					case "workspace.rename": return this.api.workspace.rename(request);
+					case "workspace.setDirectories": return this.api.workspace.setDirectories(request);
 					case "workspace.delete": return this.api.workspace.delete(request);
 					case "workspace.insertBefore": return this.api.workspace.insertBefore(request);
 					case "workspace.insertSessionBefore": return this.api.workspace.insertSessionBefore(request);
@@ -10071,6 +10100,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 					case "credentials.unset": return this.api.credentials.unset(request);
 					case "llm.providers": return this.api.llm.providers(request);
 					case "llm.models": return this.api.llm.models(request);
+					case "models.catalog": return this.api.models.catalog(request);
 					case "llm.discoverModels": return this.api.llm.discoverModels(request, signal);
 				}
 			}

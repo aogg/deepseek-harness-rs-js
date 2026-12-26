@@ -419,6 +419,165 @@ async function runModelSelectionSessionProfile(dshBin, cypressArgs) {
   process.exit(code)
 }
 
+// session-command-question 单实例模式：fake OpenAI-compatible 流式 SSE 服务。
+// 不访问外网，按会话消息内容确定性返回：
+//   - 消息含“执行命令” → 返回 execute_native 工具调用（echo dsh-e2e-ok），工具结果回来后给出最终回复；
+//   - 消息含“提问” → 返回 ask_user_question 工具调用（单题“请选择测试颜色”），用户跳过/回答后给出最终回复；
+//   - 无 tools 的标题生成请求 → 返回固定会话标题。
+function startFakeSessionCommandQuestionServer() {
+  const sockets = new Set()
+  const requests = []
+  const server = http.createServer((req, res) => {
+    const bufs = []
+    req.on('data', (c) => bufs.push(c))
+    req.on('end', () => {
+      let body = {}
+      try { body = JSON.parse(Buffer.concat(bufs).toString('utf-8')) } catch (_) { /* 容错 */ }
+      const model = (body && typeof body.model === 'string' && body.model) || 'glm-4-flash'
+      const messages = Array.isArray(body.messages) ? body.messages : []
+      const tools = Array.isArray(body.tools) ? body.tools : []
+      const last = messages[messages.length - 1] || {}
+      const lastText = typeof last.content === 'string' ? last.content : JSON.stringify(last.content || '')
+      requests.push({ tools: tools.map((t) => t && t.function && t.function.name), lastRole: last.role, lastText: lastText.slice(0, 400) })
+      sockets.add(res)
+      res.on('close', () => sockets.delete(res))
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'connection': 'keep-alive' })
+      const write = (delta, finishReason) => {
+        res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model, choices: [{ index: 0, delta, finish_reason: finishReason === undefined ? null : finishReason }] })}\n\n`)
+      }
+      const endStream = () => {
+        res.write('data: [DONE]\n\n')
+        res.end()
+        sockets.delete(res)
+      }
+      const finishText = (text) => {
+        write({ role: 'assistant', content: '' })
+        for (let i = 0; i < text.length; i += 16) write({ content: text.slice(i, i + 16) })
+        write({}, 'stop')
+        endStream()
+      }
+      const finishToolCall = (name, args) => {
+        write({ role: 'assistant', content: '' })
+        write({ tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name, arguments: '' } }] })
+        write({ tool_calls: [{ index: 0, function: { arguments: JSON.stringify(args) } }] })
+        write({}, 'tool_calls')
+        endStream()
+      }
+
+      // 会话标题生成请求不带 tools
+      if (/Generate the session title/i.test(lastText)) return finishText('命令与提问测试会话')
+      if (last.role === 'tool') {
+        if (/"answers"/.test(lastText)) return finishText('已跳过提问，测试流程完成。')
+        return finishText('命令执行完成，输出：dsh-e2e-ok')
+      }
+      // 找到最近一条真实用户消息（跳过 system-reminder 注入的提醒消息）
+      let human = ''
+      for (let i = messages.length - 1; i >= 0; i--) {
+        const m = messages[i]
+        if (!m || m.role !== 'user') continue
+        const text = typeof m.content === 'string' ? m.content : JSON.stringify(m.content || '')
+        if (/^<system-reminder>/i.test(text.replace(/^\s+/, ''))) continue
+        human = text
+        break
+      }
+      if (/提问/.test(human)) {
+        return finishToolCall('ask_user_question', {
+          questions: [{
+            id: 'color',
+            header: '测试提问',
+            question: '请选择测试颜色',
+            options: [{ label: '红色' }, { label: '蓝色' }],
+          }],
+        })
+      }
+      if (/执行命令/.test(human)) {
+        return finishToolCall('execute_native', { program: 'echo', argv: ['dsh-e2e-ok'], description: '执行测试命令' })
+      }
+      return finishText(`收到测试消息：${human.slice(0, 40)}`)
+    })
+  })
+  return new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve({ server, sockets, port: server.address().port, requests }))
+  })
+}
+
+// session-command-question 单实例模式：fake SSE + 临时 DSH_HOME/工作区目录 + settings.json 注入。
+async function runSessionCommandQuestionProfile(dshBin, cypressArgs) {
+  const fake = await startFakeSessionCommandQuestionServer()
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-session-cmd-home-'))
+  const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-session-cmd-homebase-'))
+  const workspaceName = `ws-${Date.now()}`
+  const workspaceDir = path.join(homeBase, workspaceName)
+  fs.mkdirSync(workspaceDir, { recursive: true })
+  const registry = { children: [], homes: [home, homeBase] }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL') } catch (_) { /* 已退出则忽略 */ }
+    }
+    for (const socket of fake.sockets) { try { socket.destroy() } catch (_) { /* 忽略 */ } }
+    try { fake.server.close() } catch (_) { /* 忽略 */ }
+    for (const dir of registry.homes) {
+      try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) { /* 忽略 */ }
+    }
+  }
+  process.on('exit', cleanup)
+
+  let code
+  try {
+    const port = await findFreePort()
+    const settings = {
+      'ui-onboarding': { welcomeNoticeVersion: '2026-08-13.1' },
+      locale: { preference: 'zh' },
+      'llm-pi-ai': {
+        providers: {
+          fake: {
+            displayName: 'Fake GLM',
+            api: 'openai-completions',
+            baseURL: `http://127.0.0.1:${fake.port}/api/paas/v4`,
+            apiKeyEnv: 'FAKE_KEY',
+            models: [{ id: 'glm-4.5', name: 'GLM-4.5', contextWindow: 128000, maxTokens: 4096, input: ['text'] }],
+          },
+        },
+      },
+      'agent-default-model': { provider: 'fake', model: 'glm-4.5' },
+      'agent-presets': { default: 'blank' },
+    }
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2))
+
+    const env = {
+      ...process.env,
+      DSH_HOME: home,
+      HOME: homeBase,
+      FAKE_KEY: 'fake',
+      NO_PROXY: '127.0.0.1,localhost',
+      no_proxy: '127.0.0.1,localhost',
+    }
+    const child = spawn(dshBin, ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open'], {
+      env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+    })
+    registry.children.push(child)
+    await waitReady(port, home, child, 60000)
+
+    const state = {
+      mode: 'session-command-question',
+      port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
+      fakePort: fake.port, workspaceDir, workspaceName: path.basename(workspaceDir),
+    }
+    const stateFile = path.join(home, 'state.json')
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+
+    code = await spawnCypress(cypressArgs, { DSH_E2E_STATE: stateFile, DSH_E2E_HOME: home })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
 // model-selection-unconfigured 双实例模式：主实例注入 llm-pi-ai 第三方 provider（两个测试模型），
 // 不写 agent-default-model；空目录实例为全新临时 DSH_HOME、不写 settings.json。fake SSE 回环服务
 // 按请求体 model 回显；两个实例各自独立临时 DSH_HOME/工作区目录与动态空闲端口。
@@ -907,6 +1066,12 @@ async function main() {
   // model-selection-session spec 走 fake SSE（按请求体 model 回显）+ 两个测试模型 fixture 的单实例模式
   if (/model-selection-session\.cy\.js$/.test(specArg)) {
     await runModelSelectionSessionProfile(dshBin, cypressArgs)
+    return
+  }
+
+  // session-command-question spec 走 fake SSE（工具调用：execute_native / ask_user_question）+ 临时 DSH_HOME/工作区的单实例模式
+  if (/session-command-question\.cy\.js$/.test(specArg)) {
+    await runSessionCommandQuestionProfile(dshBin, cypressArgs)
     return
   }
 

@@ -620,12 +620,12 @@ window.__ModuleLoader__.load({
 			"nav.cancel": "放弃整组问题",
 			"option.recommended": "推荐",
 			"custom.placeholder": "输入你的答案",
-			"action.skip": "跳过本题",
+			"action.skip": "跳过",
 			"action.next": "下一题",
 			"plan.header": "计划待审",
-			"plan.approve": "确认执行",
+			"plan.approve": "同意执行",
 			"plan.decline": "拒绝",
-			"plan.discuss": "去聊天里说"
+			"plan.discuss": "要求修改"
 		};
 		/** English dictionary, checked complete against the zh key set. */
 		const en = {
@@ -637,12 +637,12 @@ window.__ModuleLoader__.load({
 			"nav.cancel": "Dismiss all questions",
 			"option.recommended": "Recommended",
 			"custom.placeholder": "Type your answer",
-			"action.skip": "Skip this question",
+			"action.skip": "Skip",
 			"action.next": "Next",
 			"plan.header": "Plan review",
 			"plan.approve": "Approve",
 			"plan.decline": "Refuse",
-			"plan.discuss": "Chat about it"
+			"plan.discuss": "Request changes"
 		};
 		//#endregion
 		//#region lib/types/client/index.js

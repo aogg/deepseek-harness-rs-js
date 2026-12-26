@@ -917,6 +917,18 @@ window.__ModuleLoader__.load({
 				};
 			}
 		}
+		/**
+		* Whether a Session offers model selection: ordinary Sessions and
+		* continuable subagent children do; other addressed children do not.
+		* Shared by the /model command and the composer seat.
+		* @param sessions - sessions service exposing subagentAddress(sessionId).
+		* @param sessionId - the session to check.
+		* @returns whether model selection is available for this session.
+		*/
+		function modelSelectable(sessions, sessionId) {
+			const address = sessions.subagentAddress(sessionId);
+			return address === void 0 || address.mode === "continuable";
+		}
 		/** Dictionary namespace owned by this plugin. */
 		const NS = "model";
 		/** Required services: the contribution registry, the seat's slot registry, locale, and the service's own faces. */
@@ -945,22 +957,18 @@ window.__ModuleLoader__.load({
 				const command = scope.get("commandUi");
 				const models = scope.modelDirectories;
 				const sessions = scope.sessions;
-				const modelSelectable = (sessionId) => {
-					const address = sessions.subagentAddress(sessionId);
-					return address === void 0 || address.mode === "continuable";
-				};
 				scope.effect(() => command.register({
 					name: "model",
 					description: t("command.description"),
-					available: (session) => modelSelectable(session.sessionId),
+					available: (session) => modelSelectable(sessions, session.sessionId),
 					ui: {
 						kind: "popupSelect",
 						options: async (session) => {
-							if (!modelSelectable(session.sessionId)) throw new Error("model selection is unavailable for addressed subagent sessions");
+							if (!modelSelectable(sessions, session.sessionId)) throw new Error("model selection is unavailable for addressed subagent sessions");
 							return optionsOf(await models.directoryFor(session.sessionId).load(), t);
 						},
 						onSelect: async (option, session) => {
-							if (!modelSelectable(session.sessionId)) throw new Error("model selection is unavailable for addressed subagent sessions");
+							if (!modelSelectable(sessions, session.sessionId)) throw new Error("model selection is unavailable for addressed subagent sessions");
 							const directory = models.directoryFor(session.sessionId);
 							const selection = selectionOf(directory.store.getSnapshot(), option.id);
 							if (selection === void 0) throw new Error("this provider's catalog failed to load — pick a model from a loaded group");
@@ -985,7 +993,7 @@ window.__ModuleLoader__.load({
 					locale: NS,
 					inject: (sessionId) => {
 						const directory = models.directoryFor(sessionId);
-						const available = modelSelectable(sessionId);
+						const available = modelSelectable(sessions, sessionId);
 						return {
 							available,
 							directory: directory.store,

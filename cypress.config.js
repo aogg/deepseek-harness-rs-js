@@ -51,6 +51,8 @@ module.exports = defineConfig({
         debugRecord: (options) => dsh.debugRecord(options || {}),
         pluginFixture: () => dsh.pluginFixture(),
         makeDirs: (options) => dsh.makeDirs(options || {}),
+        rcPairingRequest: (options) => dsh.rcPairingRequest(options || {}),
+        rcPairingStatus: (options) => dsh.rcPairingStatus(options || {}),
       })
       return config
     },

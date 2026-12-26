@@ -93,6 +93,17 @@ function readSpecArg(argv) {
   return '';
 }
 
+// 选取第一个非 internal 的 IPv4 地址（构造 available 态 --public-url 用）；找不到返回 null。
+function pickNonLoopbackIpv4() {
+  const ifaces = os.networkInterfaces();
+  for (const [, list] of Object.entries(ifaces)) {
+    for (const iface of list || []) {
+      if (iface.family === 'IPv4' && !iface.internal) return iface.address;
+    }
+  }
+  return null;
+}
+
 // 读取 JS 仓库 dist/web 新布局的关键信息（入口脚本、manifest 条目数），供用例断言服务端返回的
 // HTML/manifest 与 dist/web 成品一致。
 function resolveDistWebInfo() {
@@ -213,6 +224,60 @@ function startFakeStreamServer() {
   })
 }
 
+// 本地回环 fake OpenAI-compatible 流式 SSE 服务（model-selection-session 用）：
+// 按请求体 model 字段回显模型名，节流输出中文内容；仅绑定 127.0.0.1，不访问外网；
+// 结束时由启动器兜底关闭连接与服务。
+function startFakeStreamServerEcho({ chunks = 40, chunkMs = 20 } = {}) {
+  const sockets = new Set()
+  const server = http.createServer((req, res) => {
+    const bufs = []
+    req.on('data', (c) => bufs.push(c))
+    req.on('end', () => {
+      let requestedModel = 'glm-4-flash'
+      try {
+        const body = JSON.parse(Buffer.concat(bufs).toString('utf-8'))
+        if (body && typeof body.model === 'string' && body.model) requestedModel = body.model
+      } catch (_) { /* 容错：保留默认模型 */ }
+      sockets.add(res)
+      res.on('close', () => sockets.delete(res))
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'connection': 'keep-alive' })
+      const open = JSON.stringify({
+        id: 'x', object: 'chat.completion.chunk', created: 1, model: requestedModel,
+        choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }],
+      })
+      res.write(`data: ${open}\n\n`)
+      let i = 0
+      const tick = () => {
+        if (res.closed) return
+        i += 1
+        const content = `第${i}段：模型 ${requestedModel} 回复的流式测试内容，用于模型选择与会话发送回归。\n`
+        const chunk = JSON.stringify({
+          id: 'x', object: 'chat.completion.chunk', created: 1, model: requestedModel,
+          choices: [{ index: 0, delta: { content }, finish_reason: null }],
+        })
+        res.write(`data: ${chunk}\n\n`)
+        if (i >= chunks) {
+          const stop = JSON.stringify({
+            id: 'x', object: 'chat.completion.chunk', created: 1, model: requestedModel,
+            choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+          })
+          res.write(`data: ${stop}\n\n`)
+          res.write('data: [DONE]\n\n')
+          res.end()
+          sockets.delete(res)
+          return
+        }
+        setTimeout(tick, chunkMs)
+      }
+      setTimeout(tick, chunkMs)
+    })
+  })
+  return new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve({ server, sockets, port: server.address().port }))
+  })
+}
+
 // chat-scroll-streaming 单实例模式：fake SSE + 临时 DSH_HOME/工作区目录 + settings.json 注入。
 async function runScrollStreamingProfile(dshBin, cypressArgs) {
   const fake = await startFakeStreamServer()
@@ -272,6 +337,146 @@ async function runScrollStreamingProfile(dshBin, cypressArgs) {
       mode: 'chat-scroll-streaming',
       port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
       fakePort: fake.port, workspaceDir, workspaceName: path.basename(workspaceDir),
+    }
+    const stateFile = path.join(home, 'state.json')
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+
+    code = await spawnCypress(cypressArgs, { DSH_E2E_STATE: stateFile, DSH_E2E_HOME: home })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
+// model-selection-session 单实例模式：fake SSE（按请求体 model 回显）+ 临时 DSH_HOME/工作区目录 + 两个测试模型 fixture。
+async function runModelSelectionSessionProfile(dshBin, cypressArgs) {
+  const fake = await startFakeStreamServerEcho({ chunks: 40, chunkMs: 20 })
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-model-select-home-'))
+  const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-model-select-homebase-'))
+  const workspaceName = `ws-${Date.now()}`
+  const workspaceDir = path.join(homeBase, workspaceName)
+  fs.mkdirSync(workspaceDir, { recursive: true })
+  const registry = { children: [], homes: [home, homeBase] }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL') } catch (_) { /* 已退出则忽略 */ }
+    }
+    for (const socket of fake.sockets) { try { socket.destroy() } catch (_) { /* 忽略 */ } }
+    try { fake.server.close() } catch (_) { /* 忽略 */ }
+    for (const dir of registry.homes) {
+      try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) { /* 忽略 */ }
+    }
+  }
+  process.on('exit', cleanup)
+
+  let code
+  try {
+    const port = await findFreePort()
+    const settings = {
+      'llm-deepseek': {
+        api: 'openai-completions',
+        baseURL: `http://127.0.0.1:${fake.port}/api/paas/v4`,
+        apiKeyEnv: 'FAKE_KEY',
+        models: [
+          { id: 'glm-4-flash', name: 'GLM-4-Flash', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text'] },
+          { id: 'glm-4-air', name: 'GLM-4-Air', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text'] },
+        ],
+      },
+      'agent-default-model': { provider: 'deepseek-official', model: 'glm-4-flash' },
+    }
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2))
+
+    const env = {
+      ...process.env,
+      DSH_HOME: home,
+      HOME: homeBase,
+      FAKE_KEY: 'fake',
+      NO_PROXY: '127.0.0.1,localhost',
+      no_proxy: '127.0.0.1,localhost',
+    }
+    const child = spawn(dshBin, ['web', '--port', String(port), '--js-dir', JS_REPO], {
+      env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+    })
+    registry.children.push(child)
+    await waitReady(port, home, child, 60000)
+
+    const state = {
+      mode: 'model-selection-session',
+      port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
+      fakePort: fake.port, workspaceDir, workspaceName: path.basename(workspaceDir),
+    }
+    const stateFile = path.join(home, 'state.json')
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+
+    code = await spawnCypress(cypressArgs, { DSH_E2E_STATE: stateFile, DSH_E2E_HOME: home })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
+// sidebar-composer-alignment 单实例模式：临时 DSH_HOME/工作区目录 + 本地占位模型 fixture。
+// 本 spec 只校验侧栏/输入框/权限选择器静态样式，不发送消息、不访问外网；启动器预置一个空工作区目录，
+// 用例经 UI「Choose workspace → Add workspace…」接入该目录后，会话 composer 才会渲染权限选择器。
+async function runSidebarComposerAlignmentProfile(dshBin, cypressArgs) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-sidebar-align-home-'))
+  const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-sidebar-align-homebase-'))
+  const workspaceName = `ws-${Date.now()}`
+  const workspaceDir = path.join(homeBase, workspaceName)
+  fs.mkdirSync(workspaceDir, { recursive: true })
+  const registry = { children: [], homes: [home, homeBase] }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL') } catch (_) { /* 已退出则忽略 */ }
+    }
+    for (const dir of registry.homes) {
+      try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) { /* 忽略 */ }
+    }
+  }
+  process.on('exit', cleanup)
+
+  let code
+  try {
+    const port = await findFreePort()
+    const settings = {
+      'llm-deepseek': {
+        api: 'openai-completions',
+        baseURL: 'http://127.0.0.1:9/v1',
+        apiKeyEnv: 'FAKE_KEY',
+        models: [
+          { id: 'deepseek-flash', name: 'DeepSeek Flash', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text'] },
+        ],
+      },
+      'agent-default-model': { provider: 'deepseek-official', model: 'deepseek-flash' },
+    }
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2))
+
+    const env = {
+      ...process.env,
+      DSH_HOME: home,
+      HOME: homeBase,
+      FAKE_KEY: 'fake',
+      NO_PROXY: '127.0.0.1,localhost',
+      no_proxy: '127.0.0.1,localhost',
+    }
+    const child = spawn(dshBin, ['web', '--port', String(port), '--js-dir', JS_REPO], {
+      env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+    })
+    registry.children.push(child)
+    await waitReady(port, home, child, 60000)
+
+    const state = {
+      mode: 'sidebar-composer-alignment',
+      port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
+      workspaceDir, workspaceName,
     }
     const stateFile = path.join(home, 'state.json')
     fs.writeFileSync(stateFile, JSON.stringify(state))
@@ -443,6 +648,83 @@ async function runAuxiliaryModelsWorkspaceProfile(dshBin, cypressArgs) {
   process.exit(code);
 }
 
+// remote-connection 多实例模式：每个场景独立实例（独立临时 DSH_HOME + 动态端口）。
+//   render/qr/pairing：--host 0.0.0.0 --public-url http://<非回环IPv4>:<port>/ → availability=available
+//   loopback：默认 --host 127.0.0.1、无 --public-url → availability=unreachable-host
+// 状态文件：{ mode: 'remote-connection', publicIp, instances: { render, qr, pairing, loopback } }。
+async function startRcInstance(dshBin, registry, { key, label, publicHost }) {
+  const port = await findFreePort();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), `dsh-e2e-rc-${label}-`));
+  registry.homes.push(home);
+  const args = ['web', '--port', String(port), '--js-dir', JS_REPO];
+  let publicUrl = null;
+  if (publicHost) {
+    publicUrl = `http://${publicHost}:${port}/`;
+    args.push('--host', '0.0.0.0', '--public-url', publicUrl);
+  }
+  const env = {
+    ...process.env,
+    DSH_HOME: home,
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+  };
+  const child = spawn(dshBin, args, { env, stdio: ['ignore', 'pipe', 'pipe'], detached: false });
+  registry.children.push(child);
+  try {
+    await waitReady(port, home, child, 60000);
+  } catch (error) {
+    throw new Error(`实例 ${key}（${label}）启动失败: ${error.message}`);
+  }
+  return { key, port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid, publicUrl };
+}
+
+async function runRemoteConnectionProfile(dshBin, cypressArgs) {
+  const publicIp = pickNonLoopbackIpv4();
+  if (!publicIp) throw new Error('未找到非 internal 的 IPv4 地址，无法构造 available 态实例');
+
+  const registry = { children: [], homes: [] };
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL'); } catch (_) { /* 已退出则忽略 */ }
+    }
+    for (const dir of registry.homes) {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 忽略 */ }
+    }
+  };
+  process.on('exit', cleanup);
+
+  let code;
+  try {
+    const specs = [
+      { key: 'render', label: 'render', publicHost: publicIp },
+      { key: 'qr', label: 'qr', publicHost: publicIp },
+      { key: 'pairing', label: 'pairing', publicHost: publicIp },
+      { key: 'device', label: 'device', publicHost: publicIp },
+      { key: 'loopback', label: 'loopback', publicHost: null },
+    ];
+    const started = await Promise.all(specs.map((spec) => startRcInstance(dshBin, registry, spec)));
+    const instances = {};
+    started.forEach((info) => { instances[info.key] = info; });
+
+    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-rc-state-'));
+    registry.homes.push(stateDir);
+    const stateFile = path.join(stateDir, 'state.json');
+    const state = { mode: 'remote-connection', publicIp, instances };
+    fs.writeFileSync(stateFile, JSON.stringify(state));
+
+    code = await spawnCypress(cypressArgs, {
+      DSH_E2E_STATE: stateFile,
+      DSH_E2E_HOME: stateDir,
+    });
+  } finally {
+    cleanup();
+  }
+  process.exit(code);
+}
+
 async function main() {
   const dshBin = resolveDshBin();
   const cypressArgs = process.argv.slice(2);
@@ -460,9 +742,27 @@ async function main() {
     return;
   }
 
+  // model-selection-session spec 走 fake SSE（按请求体 model 回显）+ 两个测试模型 fixture 的单实例模式
+  if (/model-selection-session\.cy\.js$/.test(specArg)) {
+    await runModelSelectionSessionProfile(dshBin, cypressArgs)
+    return
+  }
+
   // chat-scroll-streaming spec 走 fake SSE + 临时 DSH_HOME/工作区的单实例模式
   if (/chat-scroll-streaming\.cy\.js$/.test(specArg)) {
     await runScrollStreamingProfile(dshBin, cypressArgs);
+    return;
+  }
+
+  // sidebar-composer-alignment spec 走带临时工作区 fixture 的单实例模式
+  if (/sidebar-composer-alignment\.cy\.js$/.test(specArg)) {
+    await runSidebarComposerAlignmentProfile(dshBin, cypressArgs)
+    return
+  }
+
+  // remote-connection spec 走多实例模式：available 实例（render/qr/pairing）+ unreachable-host 实例（loopback）
+  if (/remote-connection\.cy\.js$/.test(specArg)) {
+    await runRemoteConnectionProfile(dshBin, cypressArgs);
     return;
   }
 

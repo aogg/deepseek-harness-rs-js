@@ -10,6 +10,7 @@
 // 本模块只做只读状态/文件访问，不负责 spawn/kill 服务进程。
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -102,6 +103,53 @@ async function makeDirs(options = {}) {
   return { dirs };
 }
 
+// remote-connection 用例支撑：公开匿名配对请求。
+// 后端契约：POST /__dsh-pairing/request，JSON body { id: <uuid>, secret: <43 位 base64url> }，
+// 响应 { id, code(8 位), expiresInMs, pollIntervalMs }。这里在 Node 侧生成 id/secret 并发起请求，
+// 模拟「另一台设备」申请配对；不携带任何已有会话 cookie。
+async function rcPairingRequest(options = {}) {
+  const { baseUrl } = options;
+  if (!baseUrl) throw new Error('rcPairingRequest 缺少 baseUrl');
+  const id = crypto.randomUUID();
+  const secret = crypto.randomBytes(32).toString('base64url'); // 32 字节 → 43 字符
+  const response = await fetch(`${baseUrl}/__dsh-pairing/request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, secret }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(`配对请求失败 HTTP ${response.status}: ${JSON.stringify(body)}`);
+  }
+  return { id, secret, code: body.code, expiresInMs: body.expiresInMs, pollIntervalMs: body.pollIntervalMs };
+}
+
+// remote-connection 用例支撑：配对状态轮询（模拟「另一台设备」等待审批结果）。
+// POST /__dsh-pairing/status，body { id, secret }；终态 completed/denied/cancelled/expired 返回即止；
+// 429 slow-down 按间隔重试。返回 { status, cookie }（cookie 仅记录，不作为断言依据）。
+async function rcPairingStatus(options = {}) {
+  const { baseUrl, id, secret, timeoutMs = 30000, intervalMs = 2000 } = options;
+  if (!baseUrl || !id || !secret) throw new Error('rcPairingStatus 缺少 baseUrl/id/secret');
+  const deadline = Date.now() + timeoutMs;
+  let lastStatus = 'pending';
+  // eslint-disable-next-line no-constant-condition
+  while (Date.now() < deadline) {
+    await delay(intervalMs);
+    const response = await fetch(`${baseUrl}/__dsh-pairing/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, secret }),
+    });
+    const body = await response.json().catch(() => ({}));
+    lastStatus = body.status || lastStatus;
+    if (response.ok && ['completed', 'denied', 'cancelled', 'expired'].includes(lastStatus)) {
+      const cookie = response.headers.get('set-cookie');
+      return { status: lastStatus, cookie };
+    }
+  }
+  return { status: lastStatus, cookie: null };
+}
+
 module.exports = {
   readState,
   killDsh,
@@ -111,4 +159,6 @@ module.exports = {
   debugRecord,
   pluginFixture,
   makeDirs,
+  rcPairingRequest,
+  rcPairingStatus,
 };

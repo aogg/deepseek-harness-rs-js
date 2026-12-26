@@ -18,3 +18,6 @@ __pycache__/
 /plugins/dsh-sidebar-workbench-suite/lib/mermaid.js
 /plugins/dsh-sidebar-workbench-suite/lib/docx.js
 /plugins/dsh-sidebar-workbench-suite/lib/pdf.js
+
+# Local agent rules (auto-loaded by dsh agent-instructions, never commit)
+AGENTS.local.md

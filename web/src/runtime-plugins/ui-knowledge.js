@@ -111,8 +111,24 @@ window.__ModuleLoader__.load({id:"@deepseek-ai/dsh-client-ui-knowledge",factory:
     const t=ctx.locale.bind("knowledge");
     const style=document.createElement("style");style.dataset.dshKnowledge="";style.textContent=css;document.head.appendChild(style);
     ctx.effect(()=>()=>style.remove(),"knowledge style");
-    ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"knowledge"},()=>h(KnowledgePage,{t})));
-    ctx.slots.inject("sidebar.panellist",()=>ctx.slots.register({name:"sidebar.panellist",id:"knowledge",order:25,label:()=>t("nav")},props=>h(BookIcon,{size:props?.size})));
+    let offMain=null,offNav=null;
+    const registerEntries=()=>{
+      if(offNav)return;
+      offMain=ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"knowledge"},()=>h(KnowledgePage,{t})));
+      offNav=ctx.slots.inject("sidebar.panellist",()=>ctx.slots.register({name:"sidebar.panellist",id:"knowledge",order:25,label:()=>t("nav")},props=>h(BookIcon,{size:props?.size})));
+    };
+    const unregisterEntries=()=>{const main=offMain,nav=offNav;offMain=null;offNav=null;if(typeof main==="function")main();if(typeof nav==="function")nav();};
+    const get=service=>{try{return typeof ctx.get==="function"?ctx.get(service):ctx[service]}catch{return undefined}};
+    const scopeService=get("settingsScope");
+    if(scopeService&&typeof scopeService.bind==="function"&&get("connection")&&get("remote")){
+      const scope=scopeService.bind({namespace:"knowledge"});
+      ctx.effect(()=>{
+        const sync=()=>{const snapshot=scope.getSnapshot();if(snapshot?.value?.enabled===false)unregisterEntries();else registerEntries();};
+        sync();
+        const off=scope.subscribe(sync);
+        return ()=>{off();unregisterEntries();};
+      },"knowledge: settings switch");
+    }else registerEntries();
   }
-  return {apply,inject:["slots","locale"],test:{KnowledgePage,Detail,Documents,SearchTry,CreateDialog,zh,en,css}};
+  return {apply,inject:["slots","locale","settingsScope","connection","remote"],test:{KnowledgePage,Detail,Documents,SearchTry,CreateDialog,zh,en,css}};
 }});

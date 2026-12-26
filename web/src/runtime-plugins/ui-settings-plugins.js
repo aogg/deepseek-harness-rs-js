@@ -135,6 +135,60 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
+		/**
+		* A boolean switch field. The staged value is the string "true"/"false" so it
+		* round-trips through the shared staged-text form contract like other fields.
+		* @param props - label, staged state and toggle/reset callbacks.
+		* @returns the labelled switch control.
+		*/
+		function BooleanField(props) {
+			return (0, react_jsx_runtime.jsxs)("div", {
+				className: fields_module_css_default.field,
+				children: [
+					(0, react_jsx_runtime.jsxs)("div", {
+						className: fields_module_css_default.head,
+						children: [
+							(0, react_jsx_runtime.jsx)("span", {
+								className: fields_module_css_default.label,
+								children: props.label
+							}),
+							props.overridden ? (0, react_jsx_runtime.jsxs)("span", {
+								className: fields_module_css_default.badges,
+								children: [(0, react_jsx_runtime.jsx)("span", {
+									className: fields_module_css_default.badge,
+									children: props.overriddenLabel
+								}), (0, react_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: fields_module_css_default.reset,
+									disabled: props.disabled,
+									onClick: props.onReset,
+									children: props.resetLabel
+								})]
+							}) : null,
+							(0, react_jsx_runtime.jsx)("button", {
+								type: "button",
+								role: "switch",
+								id: props.id,
+								"aria-label": props.label,
+								"aria-checked": props.checked,
+								disabled: props.disabled,
+								className: "dshSettingsSwitch",
+								onClick: () => {
+									props.onToggle(!props.checked);
+								},
+								children: (0, react_jsx_runtime.jsx)("span", {
+									className: "dshSettingsSwitchThumb"
+								})
+							})
+						]
+					}),
+					(0, react_jsx_runtime.jsx)("p", {
+						className: fields_module_css_default.hint,
+						children: props.hint
+					})
+				]
+			});
+		}
 		//#endregion
 		//#region ../../../node_modules/.pnpm/clsx@2.1.1/node_modules/clsx/dist/clsx.mjs
 		function r(e) {
@@ -592,6 +646,72 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
+		/**
+		* Render the knowledge-base card.
+		* @param props - locale copy, the card snapshot, and its form actions.
+		* @returns the card.
+		*/
+		function KnowledgeCard(props) {
+			const { t } = props;
+			const state = props.useKnowledgeCard((snapshot) => snapshot);
+			return (0, react_jsx_runtime.jsx)(PluginCard, {
+				t,
+				titleKey: "knowledgeTitle",
+				descriptionKey: "knowledgeDescription",
+				state,
+				onSave: props.save,
+				onDiscard: props.discard,
+				children: (0, react_jsx_runtime.jsx)(BooleanField, {
+					id: "plugin-config-knowledge-enabled",
+					label: t("knowledgeEnabled"),
+					hint: t("knowledgeEnabledHint"),
+					overriddenLabel: t("overridden"),
+					resetLabel: t("reset"),
+					checked: state.enabled.text === "true",
+					overridden: state.enabled.overridden,
+					disabled: !state.writable,
+					onToggle: (checked) => {
+						props.edit("enabled", checked ? "true" : "false");
+					},
+					onReset: () => {
+						props.resetField("enabled");
+					}
+				})
+			});
+		}
+		/**
+		* Render the memory & context card.
+		* @param props - locale copy, the card snapshot, and its form actions.
+		* @returns the card.
+		*/
+		function MemoryCard(props) {
+			const { t } = props;
+			const state = props.useMemoryCard((snapshot) => snapshot);
+			return (0, react_jsx_runtime.jsx)(PluginCard, {
+				t,
+				titleKey: "memoryTitle",
+				descriptionKey: "memoryDescription",
+				state,
+				onSave: props.save,
+				onDiscard: props.discard,
+				children: (0, react_jsx_runtime.jsx)(BooleanField, {
+					id: "plugin-config-memory-enabled",
+					label: t("memoryEnabled"),
+					hint: t("memoryEnabledHint"),
+					overriddenLabel: t("overridden"),
+					resetLabel: t("reset"),
+					checked: state.enabled.text === "true",
+					overridden: state.enabled.overridden,
+					disabled: !state.writable,
+					onToggle: (checked) => {
+						props.edit("pluginEnabled", checked ? "true" : "false");
+					},
+					onReset: () => {
+						props.resetField("pluginEnabled");
+					}
+				})
+			});
+		}
 		//#endregion
 		//#region lib/types/client/card-form.js
 		/**
@@ -648,6 +768,24 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
+	/**
+	* A boolean field. Staged as "true"/"false"; an unknown draft is invalid.
+	* @param field - field name inside the namespace section.
+	* @returns the field's conversion spec.
+	*/
+	function booleanField(field) {
+		return {
+			field,
+			format: (value) => typeof value === "boolean" ? value ? "true" : "false" : "true",
+			parse: (text) => text === "true" ? {
+				kind: "set",
+				value: true
+			} : text === "false" ? {
+				kind: "set",
+				value: false
+			} : void 0
+		};
+	}
 		/**
 		* Stages one card's edits over one settings namespace and writes them on save.
 		*
@@ -1075,6 +1213,66 @@ window.__ModuleLoader__.load({
 			return declared !== void 0 && declared.length > 0 ? declared : DEFAULT_API_KEY_REF;
 		}
 		//#endregion
+		//#region lib/types/client/knowledge-card-controller.js
+		/** Namespace of the knowledge-base plugin switch. */
+		const KNOWLEDGE_NS = "knowledge";
+		/** Bridges the `knowledge` scope onto the knowledge card's staged form. */
+		var KnowledgeCardController = class {
+			form;
+			store;
+			/** @param scope - the bound settings scope for the `knowledge` namespace. */
+			constructor(scope) {
+				this.form = new CardForm(scope, [booleanField("enabled")]);
+				this.store = this.form.bind(() => this.projection());
+			}
+			projection() {
+				return {
+					...this.form.shell(),
+					enabled: this.form.field("enabled")
+				};
+			}
+			/**
+			* Build the face the card's slot registration injects.
+			* @returns the card's snapshot and its form actions.
+			*/
+			inject() {
+				return {
+					hooks: { knowledgeCard: this.store },
+					...this.form.actions()
+				};
+			}
+		};
+		//#endregion
+		//#region lib/types/client/memory-card-controller.js
+		/** Namespace shared with the memory & context settings section. */
+		const MEMORY_NS = "memory";
+		/** Bridges the `memory` scope onto the memory card's staged form. */
+		var MemoryCardController = class {
+			form;
+			store;
+			/** @param scope - the bound settings scope for the `memory` namespace. */
+			constructor(scope) {
+				this.form = new CardForm(scope, [booleanField("pluginEnabled")]);
+				this.store = this.form.bind(() => this.projection());
+			}
+			projection() {
+				return {
+					...this.form.shell(),
+					enabled: this.form.field("pluginEnabled")
+				};
+			}
+			/**
+			* Build the face the card's slot registration injects.
+			* @returns the card's snapshot and its form actions.
+			*/
+			inject() {
+				return {
+					hooks: { memoryCard: this.store },
+					...this.form.actions()
+				};
+			}
+		};
+		//#endregion
 		//#region lib/types/client/locales.js
 		/** Locale bundles for the plugin configuration section and its plugin cards. */
 		/** English copy. */
@@ -1115,7 +1313,15 @@ window.__ModuleLoader__.load({
 			webSearchBaseUrl: "Endpoint",
 			webSearchBaseUrlHint: "Leave blank to use the provider default.",
 			webSearchMaxUses: "Max searches per request",
-			webSearchMaxUsesHint: "How many times one request may search before it must answer."
+			webSearchMaxUsesHint: "How many times one request may search before it must answer.",
+			knowledgeTitle: "Knowledge base",
+			knowledgeDescription: "Document knowledge bases the agent can search and cite.",
+			knowledgeEnabled: "Enable knowledge base",
+			knowledgeEnabledHint: "When off, hides the Knowledge entry and the agent stops searching knowledge bases.",
+			memoryTitle: "Memory & context",
+			memoryDescription: "Cross-session memory, learning and context compaction.",
+			memoryEnabled: "Enable memory & context",
+			memoryEnabledHint: "When off, hides the Memory & context settings section and stops the memory tool, prompt injection, learning and auto compaction."
 		};
 		/** Simplified Chinese copy. */
 		const zh = {
@@ -1155,7 +1361,15 @@ window.__ModuleLoader__.load({
 			webSearchBaseUrl: "接口地址",
 			webSearchBaseUrlHint: "留空则使用提供方默认地址。",
 			webSearchMaxUses: "单次请求最多搜索次数",
-			webSearchMaxUsesHint: "一次请求在必须作答前最多可以搜索多少次。"
+			webSearchMaxUsesHint: "一次请求在必须作答前最多可以搜索多少次。",
+			knowledgeTitle: "知识库",
+			knowledgeDescription: "智能体可检索并引用的文档知识库。",
+			knowledgeEnabled: "启用知识库",
+			knowledgeEnabledHint: "关闭后隐藏侧栏“知识”入口，智能体不再检索知识库。",
+			memoryTitle: "记忆与上下文",
+			memoryDescription: "跨会话记忆、学习与上下文自动压缩。",
+			memoryEnabled: "启用记忆与上下文",
+			memoryEnabledHint: "关闭后隐藏“记忆与上下文”设置页，并停用记忆工具、记忆注入、学习与自动压缩。"
 		};
 		//#endregion
 		//#region lib/types/client/index.js
@@ -1193,6 +1407,8 @@ window.__ModuleLoader__.load({
 			const bash = new BashCardController(ctx.settingsScope.bind({ namespace: SHELL_NS }));
 			const agentLoop = new AgentLoopCardController(ctx.settingsScope.bind({ namespace: AGENT_LOOP_NS }));
 			const webSearch = new WebSearchCardController(ctx.settingsScope.bind({ namespace: WEB_SEARCH_NS }), api);
+			const knowledge = new KnowledgeCardController(ctx.settingsScope.bind({ namespace: KNOWLEDGE_NS }));
+			const memory = new MemoryCardController(ctx.settingsScope.bind({ namespace: MEMORY_NS }));
 			ctx.effect(() => ctx.remote.$on("credentials/updated", (ref) => {
 				webSearch.refreshCredential(ref);
 			}), "ui-settings-plugins: credential invalidations");
@@ -1272,6 +1488,20 @@ window.__ModuleLoader__.load({
 					locale: NS,
 					inject: () => webSearch.inject()
 				}, WebSearchCard);
+				yield ctx.slots.register({
+					name: "settings.plugin.item",
+					id: "knowledge",
+					order: 30,
+					locale: NS,
+					inject: () => knowledge.inject()
+				}, KnowledgeCard);
+				yield ctx.slots.register({
+					name: "settings.plugin.item",
+					id: "memory",
+					order: 40,
+					locale: NS,
+					inject: () => memory.inject()
+				}, MemoryCard);
 			});
 		}
 		//#endregion

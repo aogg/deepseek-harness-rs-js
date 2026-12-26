@@ -991,7 +991,9 @@ window.__ModuleLoader__.load({
 			"slots",
 			"shortcuts",
 			"locale",
-			"connection"
+			"connection",
+			"settingsScope",
+			"remote"
 		];
 		/**
 		* Register the `settings` dictionaries, the chrome content, and the General
@@ -1154,12 +1156,29 @@ window.__ModuleLoader__.load({
 				} }
 			}, GeneralSection));
             ctx.slots.inject("conversation.context.experience",()=>ctx.slots.register({name:"conversation.context.experience",inject:sessionId=>({api:connection.api,sessionId})},ExperiencePanel));
-			ctx.slots.inject("settings.section", () => ctx.slots.register({
+            const registerMemorySection = () => ctx.slots.inject("settings.section", () => ctx.slots.register({
 				name: "settings.section",
 				id: "memory",
 				order: 20,
 				label: "记忆与上下文",inject:()=>({api:connection.api}),children:{"settings.memory.import":{kind:"single",scope:"root"}}
 			}, MemorySection));
+            const memoryScopeService = (() => { try { return typeof ctx.get === "function" ? ctx.get("settingsScope") : ctx.settingsScope; } catch { return void 0; } })();
+            const memoryHasRemote = (() => { try { return typeof ctx.get === "function" && Boolean(ctx.get("remote")); } catch { return false; } })();
+            if (memoryScopeService && typeof memoryScopeService.bind === "function" && memoryHasRemote) {
+                const memoryScope = memoryScopeService.bind({ namespace: "memory" });
+                ctx.effect(() => {
+                    let offSection = null;
+                    const register = () => { if (offSection === null) offSection = registerMemorySection(); };
+                    const unregister = () => { const off = offSection; offSection = null; if (typeof off === "function") off(); };
+                    const sync = () => {
+                        const snapshot = memoryScope.getSnapshot();
+                        if (snapshot?.value?.pluginEnabled === false) unregister(); else register();
+                    };
+                    sync();
+                    const offScope = memoryScope.subscribe(sync);
+                    return () => { offScope(); unregister(); };
+                }, "ui-settings-general: memory plugin switch");
+            } else registerMemorySection();
 
             ctx.slots.inject("settings.section",()=>ctx.slots.register({name:"settings.section",id:"computer-permissions",order:26,label:"应用权限"},ComputerPermissionsSection));
 			ctx.slots.inject("settings.section", () => ctx.slots.register({

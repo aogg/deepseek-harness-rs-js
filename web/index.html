@@ -6,6 +6,18 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>DeepSeek Harness</title>
+    <script>
+      // rs-js theme bootstrap: apply the saved dsh-rs theme before first paint.
+      // Default is the official dsh 0.4 theme; "current" keeps the legacy theme.
+      (function () {
+        var theme = "official";
+        try {
+          var stored = localStorage.getItem("dsh.dsh-rs.theme");
+          if (stored === "official" || stored === "current") theme = stored;
+        } catch (e) {}
+        document.documentElement.setAttribute("data-dsh-rs-theme", theme);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

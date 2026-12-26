@@ -1,0 +1,20 @@
+/* Shared rs-js compatibility aliases.
+ *
+ * Some dsh-rs runtime plugins reference legacy --dsw-* names that neither the
+ * official 0.4 theme nor the vendored 0.1.0-rc.7 theme defines. Declare them
+ * on body once for both theme modes, mapping onto tokens that exist in both
+ * sets, so neither theme mode leaves those declarations invalid.
+ */
+body {
+  --dsw-alias-fill-tsp-secondary: var(--dsw-alias-bg-layer-2);
+  --dsw-alias-interactive-bg-primary: var(--dsw-alias-button-primary-fill);
+  --dsw-alias-label-error: var(--dsw-alias-state-error-primary);
+  --dsw-alias-label-inverse: var(--dsw-alias-label-on-color);
+  --dsw-alias-label-link: var(--dsw-alias-link);
+  --dsw-alias-label-quaternary: var(--dsw-alias-label-tertiary);
+  --dsw-alias-line-secondary: var(--dsw-alias-border-l2);
+  --dsw-alias-separator-primary: var(--dsw-alias-border-l2);
+  --dsw-alias-state-warning-primary: var(--dsw-alias-state-warn-primary);
+  --dsw-alias-state-error-bg: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent);
+  --dsw-font-mono: var(--ds-font-family-code);
+}

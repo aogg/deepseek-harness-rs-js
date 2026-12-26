@@ -4,14 +4,16 @@
  * BDD 场景：
  *   S1 默认官方主题：载入真实 dsh web → 关闭引导 → 打开设置 → 进入 dsh-rs 分区；
  *      两个主题单选存在，官方默认选中，html[data-dsh-rs-theme]=official，卡片/选项圆角非 0。
- *   S2 切换到旧主题（现在的）：点击「现在的」→ html 属性 current、localStorage=dsh.dsh-rs.theme=current，
- *      旧主题下卡片/选项圆角仍非 0。
- *   S3 刷新保持旧主题：刷新页面重开设置 → 仍为 current（属性 + localStorage + 单选选中态）。
- *   S4 切回官方并刷新保持：点击「官方」→ official；刷新后仍 official。
+ *   S2 切换到「现在的」并刷新保持：点击「现在的」→ html 属性 current、localStorage=dsh.dsh-rs.theme=current，
+ *      旧主题圆角仍非 0；刷新页面后重开设置，主题仍保持 current。
+ *   S3 切回官方并刷新保持：点击「官方」→ html 属性/localStorage=official；刷新后仍保持 official。
  *
- * 环境说明：dsh web 实例由外部启动器 tests/e2e/cypress/launch-dsh.cjs 在独立进程拉起
- * （全新临时 DSH_HOME、动态空闲回环端口），本用例经 cy.task('readState') 读取实例地址。
- * 只验证界面行为与本地持久化，不写数据库、不访问外网；无固定 cy.wait(ms)。
+ * 说明：Cypress 在每个用例开始前会清空浏览器 localStorage，因此“选择 → 刷新持久化”必须在
+ * 同一个用例内完成；跨用例不复用前一个用例写入的 localStorage。
+ *
+ * 环境说明：dsh web 实例由外部启动器 tests/e2e/cypress/launch-dsh.cjs（dsh-rs-settings-theme profile）
+ * 在独立进程拉起（全新临时 DSH_HOME、动态空闲回环端口，预置本地测试模型 fixture），本用例经
+ * cy.task('readState') 读取实例地址。只验证界面行为与本地持久化，不写数据库、不访问外网；无固定 cy.wait(ms)。
  */
 
 const THEME_STORAGE_KEY = 'dsh.dsh-rs.theme'
@@ -52,6 +54,11 @@ function openSettingsPanel() {
 function openDshRsSection() {
   cy.get(`${SETTINGS_DIALOG} nav`).contains('button', 'dsh-rs').first().should('be.visible').click()
   cy.get(DSH_RS_SECTION, { timeout: 15000 }).should('be.visible')
+}
+
+// 读取 localStorage 中的主题值（未写入时为 null，业务侧回退 official）
+function readStoredTheme() {
+  return cy.window().then((win) => win.localStorage.getItem(THEME_STORAGE_KEY))
 }
 
 describe('dsh-rs Web 设置分区「界面主题」（dsh-rs-settings-theme）', () => {
@@ -106,15 +113,13 @@ describe('dsh-rs Web 设置分区「界面主题」（dsh-rs-settings-theme）',
     cy.get(THEME_GROUP).should('be.visible')
     cy.shot('02b-进入dsh-rs分区-后')
 
-    // Then(预期结果)：默认选中「官方」，html 属性为 official
+    // Then(预期结果)：默认选中「官方」，html 属性为 official；本地未写入时回退 official
     cy.shot('03a-校验默认官方主题-前')
     cy.get(`${THEME_GROUP} [role="radio"]`).should('have.length', 2)
     themeOption('official').should('have.attr', 'aria-checked', 'true')
     themeOption('current').should('have.attr', 'aria-checked', 'false')
     cy.get('html').should('have.attr', 'data-dsh-rs-theme', 'official')
-    cy.window().then((win) => {
-      expect(win.localStorage.getItem(THEME_STORAGE_KEY)).to.equal('official')
-    })
+    readStoredTheme().should('be.oneOf', [null, 'official'])
 
     // Then(预期结果)：官方主题下卡片与官方选项四角圆角均 > 0px（官方 0.4 主题变量生效）
     assertRadiusNonZero(THEME_CARD, '主题卡片')
@@ -122,7 +127,7 @@ describe('dsh-rs Web 设置分区「界面主题」（dsh-rs-settings-theme）',
     cy.shot('03b-校验默认官方主题-后')
   })
 
-  it('S2 切换到「现在的」：属性/本地存储/单选态同步，旧主题圆角不丢失', () => {
+  it('S2 切换到「现在的」并刷新保持：属性/本地存储/单选态同步，旧主题圆角不丢失', () => {
     // Given(前提条件)：已在 dsh-rs 分区，当前为官方主题
     cy.visit(server.baseUrl)
     cy.dismissOnboarding()
@@ -136,9 +141,7 @@ describe('dsh-rs Web 设置分区「界面主题」（dsh-rs-settings-theme）',
 
     // Then(预期结果)：主题属性变为 current，localStorage 写入 current，选中态翻转
     cy.get('html').should('have.attr', 'data-dsh-rs-theme', 'current')
-    cy.window().then((win) => {
-      expect(win.localStorage.getItem(THEME_STORAGE_KEY)).to.equal('current')
-    })
+    readStoredTheme().should('equal', 'current')
     themeOption('current').should('have.attr', 'aria-checked', 'true')
     themeOption('official').should('have.attr', 'aria-checked', 'false')
 
@@ -146,15 +149,8 @@ describe('dsh-rs Web 设置分区「界面主题」（dsh-rs-settings-theme）',
     assertRadiusNonZero(THEME_CARD, '主题卡片')
     assertRadiusNonZero(`${THEME_GROUP} [data-dsh-rs-theme-option="current"]`, '现在的主题选项')
     cy.shot('04b-切换到现在的-后')
-  })
 
-  it('S3 刷新页面后保持旧主题（current）', () => {
-    // Given(前提条件)：上一场景已选择「现在的」，localStorage 写入 current
-    cy.window().then((win) => {
-      expect(win.localStorage.getItem(THEME_STORAGE_KEY)).to.equal('current')
-    })
-
-    // When(触发动作)：刷新页面（visit 重载），关闭引导后重开设置并进入 dsh-rs 分区
+    // When(触发动作)：刷新页面，关闭引导后重开设置并进入 dsh-rs 分区
     cy.shot('05a-刷新保持现在的-前')
     cy.visit(server.baseUrl)
     cy.dismissOnboarding()
@@ -163,37 +159,39 @@ describe('dsh-rs Web 设置分区「界面主题」（dsh-rs-settings-theme）',
 
     // Then(预期结果)：刷新后主题属性仍为 current，localStorage 仍为 current，单选保持选中
     cy.get('html').should('have.attr', 'data-dsh-rs-theme', 'current')
-    cy.window().then((win) => {
-      expect(win.localStorage.getItem(THEME_STORAGE_KEY)).to.equal('current')
-    })
+    readStoredTheme().should('equal', 'current')
     themeOption('current').should('have.attr', 'aria-checked', 'true')
     themeOption('official').should('have.attr', 'aria-checked', 'false')
     cy.shot('05b-刷新保持现在的-后')
   })
 
-  it('S4 切回官方并刷新后保持 official', () => {
-    // Given(前提条件)：当前为「现在的」主题
+  it('S3 切回官方并刷新保持：官方主题属性/本地存储/单选态在刷新后保留', () => {
+    // Given(前提条件)：全新用例 localStorage 已被清空，先切到「现在的」建立 current 前置状态
     cy.visit(server.baseUrl)
     cy.dismissOnboarding()
     openSettingsPanel()
     openDshRsSection()
+
+    // When(触发动作)：点击「现在的」单选（前置状态建立）
+    cy.shot('06a-前置切到现在的-前')
+    themeOption('current').click()
+    cy.get('html').should('have.attr', 'data-dsh-rs-theme', 'current')
     themeOption('current').should('have.attr', 'aria-checked', 'true')
+    cy.shot('06b-前置切到现在的-后')
 
     // When(触发动作)：点击「官方」单选
-    cy.shot('06a-切回官方-前')
+    cy.shot('07a-切回官方-前')
     themeOption('official').click()
 
     // Then(预期结果)：切回后属性/localStorage 均为 official，官方单选选中
     cy.get('html').should('have.attr', 'data-dsh-rs-theme', 'official')
-    cy.window().then((win) => {
-      expect(win.localStorage.getItem(THEME_STORAGE_KEY)).to.equal('official')
-    })
+    readStoredTheme().should('equal', 'official')
     themeOption('official').should('have.attr', 'aria-checked', 'true')
     themeOption('current').should('have.attr', 'aria-checked', 'false')
-    cy.shot('06b-切回官方-后')
+    cy.shot('07b-切回官方-后')
 
-    // When(触发动作)：刷新页面后重开设置并进入 dsh-rs 分区
-    cy.shot('07a-刷新保持官方-前')
+    // When(触发动作)：刷新页面，关闭引导后重开设置并进入 dsh-rs 分区
+    cy.shot('08a-刷新保持官方-前')
     cy.visit(server.baseUrl)
     cy.dismissOnboarding()
     openSettingsPanel()
@@ -201,11 +199,9 @@ describe('dsh-rs Web 设置分区「界面主题」（dsh-rs-settings-theme）',
 
     // Then(预期结果)：刷新后仍为 official，官方单选保持选中
     cy.get('html').should('have.attr', 'data-dsh-rs-theme', 'official')
-    cy.window().then((win) => {
-      expect(win.localStorage.getItem(THEME_STORAGE_KEY)).to.equal('official')
-    })
+    readStoredTheme().should('equal', 'official')
     themeOption('official').should('have.attr', 'aria-checked', 'true')
     themeOption('current').should('have.attr', 'aria-checked', 'false')
-    cy.shot('07b-刷新保持官方-后')
+    cy.shot('08b-刷新保持官方-后')
   })
 })

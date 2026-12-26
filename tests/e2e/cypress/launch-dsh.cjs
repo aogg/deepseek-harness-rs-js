@@ -419,6 +419,104 @@ async function runModelSelectionSessionProfile(dshBin, cypressArgs) {
   process.exit(code)
 }
 
+// model-selection-unconfigured 双实例模式：主实例注入 llm-pi-ai 第三方 provider（两个测试模型），
+// 不写 agent-default-model；空目录实例为全新临时 DSH_HOME、不写 settings.json。fake SSE 回环服务
+// 按请求体 model 回显；两个实例各自独立临时 DSH_HOME/工作区目录与动态空闲端口。
+async function startUnconfiguredInstance(dshBin, registry, { key, label, settings, homeBase }) {
+  const port = await findFreePort()
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), `dsh-e2e-unconfigured-${label}-`))
+  const workspaceName = `ws-${Date.now()}-${key}`
+  const workspaceDir = path.join(homeBase, workspaceName)
+  fs.mkdirSync(workspaceDir, { recursive: true })
+  registry.homes.push(home)
+  if (settings) fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2))
+  const env = {
+    ...process.env,
+    DSH_HOME: home,
+    HOME: homeBase,
+    FAKE_KEY: 'fake',
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+  }
+  const child = spawn(dshBin, ['web', '--port', String(port), '--js-dir', JS_REPO], {
+    env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+  })
+  registry.children.push(child)
+  try {
+    await waitReady(port, home, child, 60000)
+  } catch (error) {
+    throw new Error(`实例 ${key}（${label}）启动失败: ${error.message}`)
+  }
+  return { key, port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid, workspaceDir, workspaceName }
+}
+
+async function runModelSelectionUnconfiguredProfile(dshBin, cypressArgs) {
+  const fake = await startFakeStreamServerEcho({ chunks: 40, chunkMs: 20 })
+  const mainHomeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-unconfigured-main-homebase-'))
+  const emptyHomeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-unconfigured-empty-homebase-'))
+  const registry = { children: [], homes: [mainHomeBase, emptyHomeBase] }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL') } catch (_) { /* 已退出则忽略 */ }
+    }
+    for (const socket of fake.sockets) { try { socket.destroy() } catch (_) { /* 忽略 */ } }
+    try { fake.server.close() } catch (_) { /* 忽略 */ }
+    for (const dir of registry.homes) {
+      try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) { /* 忽略 */ }
+    }
+  }
+  process.on('exit', cleanup)
+
+  let code
+  try {
+    const mainSettings = {
+      'ui-onboarding': { welcomeNoticeVersion: '2026-08-13.1' },
+      'llm-pi-ai': {
+        providers: {
+          zhipu: {
+            displayName: '智谱 GLM',
+            api: 'openai-completions',
+            baseURL: `http://127.0.0.1:${fake.port}/api/paas/v4`,
+            apiKeyEnv: 'FAKE_KEY',
+            models: [
+              { id: 'glm-4-flash', name: 'GLM-4-Flash', contextWindow: 128000, maxTokens: 4096, input: ['text'] },
+              { id: 'glm-4-air', name: 'GLM-4-Air', contextWindow: 128000, maxTokens: 4096, input: ['text'] },
+            ],
+          },
+        },
+      },
+    }
+    const started = await Promise.all([
+      startUnconfiguredInstance(dshBin, registry, { key: 'main', label: 'main', settings: mainSettings, homeBase: mainHomeBase }),
+      startUnconfiguredInstance(dshBin, registry, { key: 'empty', label: 'empty', settings: null, homeBase: emptyHomeBase }),
+    ])
+    const instances = {}
+    started.forEach((info) => { instances[info.key] = info })
+
+    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-unconfigured-state-'))
+    registry.homes.push(stateDir)
+    const stateFile = path.join(stateDir, 'state.json')
+    fs.writeFileSync(stateFile, JSON.stringify({
+      mode: 'model-selection-unconfigured',
+      main: instances.main,
+      empty: instances.empty,
+      fakePort: fake.port,
+    }))
+
+    code = await spawnCypress(cypressArgs, {
+      DSH_E2E_STATE: stateFile,
+      DSH_E2E_HOME: stateDir,
+    })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
 // sidebar-composer-alignment 单实例模式：临时 DSH_HOME/工作区目录 + 本地占位模型 fixture。
 // 本 spec 只校验侧栏/输入框/权限选择器静态样式，不发送消息、不访问外网；启动器预置一个空工作区目录，
 // 用例经 UI「Choose workspace → Add workspace…」接入该目录后，会话 composer 才会渲染权限选择器。
@@ -486,6 +584,64 @@ async function runSidebarComposerAlignmentProfile(dshBin, cypressArgs) {
     cleanup()
   }
   process.exit(code)
+}
+
+// dsh-rs-settings-theme 单实例模式：全新临时 DSH_HOME，预置本地测试模型 fixture settings.json，
+// 让模型引导（DeepSeek onboarding）判定 provider-ready 自动跳过；并预置欢迎声明确认版本，
+// 避免内测声明弹窗在异步挂载窗口内干扰设置面板操作。不访问外网。
+async function runDshRsSettingsThemeProfile(dshBin, cypressArgs) {
+  const port = await findFreePort();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-dsh-rs-settings-theme-'));
+  const settings = {
+    'ui-onboarding': { welcomeNoticeVersion: '2026-08-13.1' },
+    'llm-deepseek': {
+      api: 'openai-completions',
+      baseURL: 'http://127.0.0.1:9/v1',
+      apiKeyEnv: 'FAKE_KEY',
+      models: [
+        { id: 'deepseek-flash', name: 'DeepSeek Flash', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text'] },
+      ],
+    },
+    'agent-default-model': { provider: 'deepseek-official', model: 'deepseek-flash' },
+  };
+  fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2));
+
+  const env = {
+    ...process.env,
+    DSH_HOME: home,
+    FAKE_KEY: 'fake',
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+  };
+  const child = spawn(dshBin, ['web', '--port', String(port), '--js-dir', JS_REPO], {
+    env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+  });
+
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    try { child.kill('SIGKILL'); } catch (_) { /* 已退出则忽略 */ }
+    try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) { /* 忽略 */ }
+  };
+  process.on('exit', cleanup);
+
+  let code;
+  try {
+    await waitReady(port, home, child, 60000);
+    const state = { port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid };
+    const stateFile = path.join(home, 'state.json');
+    fs.writeFileSync(stateFile, JSON.stringify(state));
+
+    code = await spawnCypress(cypressArgs, {
+      DSH_E2E_STATE: stateFile,
+      DSH_E2E_HOME: home,
+      DSH_E2E_BASE_URL: state.baseUrl,
+    });
+  } finally {
+    cleanup();
+  }
+  process.exit(code);
 }
 
 async function startInstance(dshBin, spec, registry) {
@@ -736,6 +892,12 @@ async function main() {
     return;
   }
 
+  // dsh-rs-settings-theme spec 走预置本地模型 + 欢迎声明确认的单实例模式
+  if (/dsh-rs-settings-theme\.cy\.js$/.test(specArg)) {
+    await runDshRsSettingsThemeProfile(dshBin, cypressArgs);
+    return;
+  }
+
   // auxiliary-models-workspace spec 走带模型目录 fixture 的单实例模式
   if (/auxiliary-models-workspace\.cy\.js$/.test(specArg)) {
     await runAuxiliaryModelsWorkspaceProfile(dshBin, cypressArgs);
@@ -745,6 +907,12 @@ async function main() {
   // model-selection-session spec 走 fake SSE（按请求体 model 回显）+ 两个测试模型 fixture 的单实例模式
   if (/model-selection-session\.cy\.js$/.test(specArg)) {
     await runModelSelectionSessionProfile(dshBin, cypressArgs)
+    return
+  }
+
+  // model-selection-unconfigured spec 走主实例（zhipu 第三方 provider、未写默认模型）+ 空目录实例双实例模式
+  if (/model-selection-unconfigured\.cy\.js$/.test(specArg)) {
+    await runModelSelectionUnconfiguredProfile(dshBin, cypressArgs)
     return
   }
 

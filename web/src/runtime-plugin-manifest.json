@@ -33,6 +33,16 @@
         "@deepseek-ai/dsh-client-ui-settings"
       ],
       "immediately": true
+    },
+    {
+      "id": "@deepseek-ai/dsh-client-ui-dsh-rs-account",
+      "url": "/plugins/ui-dsh-rs-account.js",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-dsh-rs",
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "immediately": true
     }
   ],
   "dependencies": {

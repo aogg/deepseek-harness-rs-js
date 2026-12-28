@@ -818,6 +818,71 @@ window.__ModuleLoader__.load({
             };
         }
 
+//#region Plugin center detail (host plugin entry)
+		const PmDetailDefaultArt = ({ size = 28 }) => react.createElement("svg", { width: size, height: size, viewBox: "0 0 36 36", fill: "none", "aria-hidden": true },
+			react.createElement("path", { d: "M24.6294 8.63696C26.2862 8.63705 27.6294 9.98016 27.6294 11.637V12.7825C27.6292 14.4391 26.2861 15.7824 24.6294 15.7825H23.4839C22.6519 15.7825 21.5454 16.3459 21.5454 17.1778V18.1573C21.5454 18.7757 22.216 19.1966 22.8345 19.1965H24.6294C26.2861 19.1965 27.6292 20.5398 27.6294 22.1965V23.9924C27.6292 25.6491 26.2861 26.9924 24.6294 26.9924H22.8345C21.1778 26.9924 19.8347 25.649 19.8345 23.9924V22.1965C19.8345 21.7148 19.4957 21.2327 19.014 21.2327H16.4792C15.7975 21.2327 15.3374 22.0061 15.3374 22.6877V23.8333C15.3373 25.49 13.9942 26.8333 12.3374 26.8333H11.1919C9.53509 26.8333 8.19198 25.49 8.19189 23.8333V22.6877C8.19189 21.0309 9.53504 19.6877 11.1919 19.6877H12.3374C13.1964 19.6877 14.3999 19.0959 14.3999 18.2369V16.0185C14.3999 14.9518 15.2646 14.0872 16.3312 14.0872H19.435C20.0596 14.0872 20.484 13.4071 20.4839 12.7825V11.637C20.4839 9.98011 21.827 8.63696 23.4839 8.63696H24.6294ZM13.4116 11.2468C13.4116 12.6882 12.2431 13.8567 10.8018 13.8567C9.36037 13.8567 8.19189 12.6882 8.19189 11.2468C8.19189 9.80544 9.36037 8.63696 10.8018 8.63696C12.2431 8.63696 13.4116 9.80544 13.4116 11.2468Z", fill: "#54ECE7" }));
+		function PluginCenterPluginDetail(props) {
+			const h = react.createElement;
+			const chinese = (document.documentElement.lang || navigator.language || "zh").toLowerCase().startsWith("zh");
+			const entryId = props.entryId;
+			const [state, setState] = react.useState({ status: "loading" });
+			const [request, setRequest] = react.useState(0);
+			const [busy, setBusy] = react.useState(false);
+			const [actionError, setActionError] = react.useState("");
+			react.useEffect(() => {
+				let alive = true;
+				setState({ status: "loading" });
+				Promise.resolve().then(() => props.list()).then((snapshot) => {
+					if (alive) setState({ status: "ready", entries: snapshot && snapshot.entries || [] });
+				}, () => { if (alive) setState({ status: "error" }); });
+				return () => { alive = false; };
+			}, [props.list, entryId, request]);
+			react.useEffect(() => {
+				const onChange = () => setRequest((value) => value + 1);
+				window.addEventListener("dsh-plugin-center-changed", onChange);
+				return () => window.removeEventListener("dsh-plugin-center-changed", onChange);
+			}, []);
+			const entry = state.status === "ready" ? state.entries.find((row) => row.entryId === entryId) : undefined;
+			const enabled = entry && entry.enabled === true;
+			const toggleable = Boolean(entry && props.canToggle && props.canToggle(entry));
+			const toggle = async () => {
+				if (!entry || busy) return;
+				setBusy(true); setActionError("");
+				try {
+					await props.setEnabled(entry, !entry.enabled);
+					try { window.dispatchEvent(new CustomEvent("dsh-plugin-center-changed")); } catch {}
+					setRequest((value) => value + 1);
+				} catch (error) {
+					if (error && error.name !== "AbortError") setActionError(error.message || String(error));
+					setRequest((value) => value + 1);
+				} finally { setBusy(false); }
+			};
+			const cancel = () => { Promise.resolve(props.cancel && props.cancel()).catch((error) => setActionError(error && error.message || String(error))); };
+			const phase = entry && entry.fiberPhase;
+			const phaseText = phase === "failed" ? (chinese ? "异常" : "Failed") : !enabled ? (chinese ? "未运行" : "Not running") : phase === "active" ? (chinese ? "运行中" : "Running") : phase === "loading" ? (chinese ? "加载中" : "Loading") : phase === "pending" ? (chinese ? "等待依赖" : "Waiting for dependencies") : phase === "unloading" ? (chinese ? "卸载中" : "Unloading") : (chinese ? "未运行" : "Not running");
+			const statusText = enabled ? (chinese ? "已启用" : "Enabled") : (chinese ? "已停用" : "Disabled");
+			return h("div", { className: "dshPmDetailInner" },
+				h("div", { className: "dshPmDetailHead" }, h("span", { className: "dshPmDetailArt" }, h(PmDetailDefaultArt, { size: 28 }))),
+				h("div", { className: "dshPmDetailMain" },
+					h("h1", { className: "dshPmDetailTitle" }, props.title || (entry && entry.moduleName) || entryId),
+					props.description ? h("p", { className: "dshPmDetailDesc" }, props.description) : null),
+				state.status === "loading" ? h("p", { className: "dshPmMuted", role: "status" }, chinese ? "正在读取插件…" : "Reading plugin…") : null,
+				state.status === "error" ? h("p", { className: "dshPmError", role: "alert" }, chinese ? "读取插件信息失败" : "Could not read the plugin") : null,
+				entry ? h("section", { className: "dshPmDetailSection" },
+					h("h2", { className: "dshPmSectionTitle" }, chinese ? "插件状态" : "Status"),
+					h("div", { className: "dshPmField" }, h("span", { className: "dshPmFieldLabel" }, chinese ? "配置" : "Configuration"), h("span", { className: "dshPmFieldValue" }, statusText)),
+					h("div", { className: "dshPmField" }, h("span", { className: "dshPmFieldLabel" }, chinese ? "运行时" : "Runtime"), h("span", { className: "dshPmFieldValue" }, phaseText)),
+					h("div", { className: "dshPmField" }, h("span", { className: "dshPmFieldLabel" }, chinese ? "包名" : "Package"), h("span", { className: "dshPmFieldValue dshPmMono" }, entry.moduleName)),
+					h("div", { className: "dshPmField" }, h("span", { className: "dshPmFieldLabel" }, chinese ? "入口" : "Entry"), h("span", { className: "dshPmFieldValue dshPmMono" }, entry.entryId)),
+					actionError ? h("p", { className: "dshPmError", role: "alert" }, actionError) : null,
+					toggleable ? h("div", { className: "dshPmActions" },
+						h("button", { type: "button", className: "dshPmBtn dshPmBtnPrimary", disabled: busy, onClick: () => { void toggle(); } }, busy ? (chinese ? "正在处理…" : "Working…") : enabled ? (chinese ? "停用" : "Disable") : (chinese ? "启用" : "Enable")),
+						busy ? h("button", { type: "button", className: "dshPmBtn", onClick: cancel }, chinese ? "取消" : "Cancel") : null) : h("p", { className: "dshPmMuted" }, chinese ? "此组件由运行配置管理，无法在界面中启停。" : "Managed by the runtime profile; it cannot be switched here.")
+				) : null,
+				entry && props.configConnection && ["dsh-time-context", "@deepseek-ai/dsh-time-context"].includes(entry.moduleName) ? h(TimeContextConfigCard, { connection: props.configConnection, entryId: entry.entryId }) : null,
+				entry && props.loadScheduleManager && ["dsh-schedule", "@deepseek-ai/dsh-schedule"].includes(entry.moduleName) ? h(ScheduleManagerEntry, { loadScheduleManager: props.loadScheduleManager }) : null);
+		}
+		//#endregion
         function LazyScheduleManager({loadScheduleManager}) {
             const [loaded,setLoaded]=react.useState(null),[error,setError]=react.useState(""),[retry,setRetry]=react.useState(0);
             react.useEffect(()=>{const abort=new AbortController();setLoaded(null);setError("");Promise.resolve().then(()=>loadScheduleManager(abort.signal)).then(value=>{if(!abort.signal.aborted)setLoaded(value);},error=>{if(!abort.signal.aborted)setError(error.message);});return()=>abort.abort();},[loadScheduleManager,retry]);
@@ -881,6 +946,7 @@ window.__ModuleLoader__.load({
 				presetName
 			});
             ctx.slots.inject("plugin-center.inventory",()=>ctx.slots.register({name:"plugin-center.inventory",locale:NS,inject:injected},PluginInventorySettingsTab));
+            ctx.slots.inject("plugin-center.item",()=>ctx.slots.register({name:"plugin-center.item",locale:NS,inject:injected},PluginCenterPluginDetail));
 			ctx.slots.inject("settings.plugins.tab", () => ctx.slots.register({
 				name: "settings.plugins.tab",
 				id: "all",

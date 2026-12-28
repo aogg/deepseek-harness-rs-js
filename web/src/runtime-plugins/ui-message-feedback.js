@@ -691,7 +691,8 @@ window.__ModuleLoader__.load({
 			}), "ui-message-feedback: dictionaries");
 			ctx.inject(["settingsScope"],scope=>{
 				const settings=scope.settingsScope.bind({namespace:"feedback-delivery",decode:value=>({enabled:value?.enabled===true})});
-				scope.slots.inject("settings.plugin.item",()=>scope.slots.register({name:"settings.plugin.item",id:"feedback-delivery",order:45,locale:NS},()=> (0,react_jsx_runtime.jsxs)("details",{className:"dshSettingsDisclosure",children:[(0,react_jsx_runtime.jsx)("summary",{children:scope.locale.bind(NS)("delivery.title")}), (0,react_jsx_runtime.jsx)(FeedbackDeliverySettings,{scope:settings,controls:scope.settingsScope.controls,t:scope.locale.bind(NS)})]})));
+				scope.slots.inject("settings.plugin.item",()=>scope.slots.register({name:"settings.plugin.item",id:"feedback-delivery",order:45,locale:NS},(props)=> (0,react_jsx_runtime.jsxs)("details",{className:"dshSettingsDisclosure",open:props&&props.initialOpen||void 0,children:[(0,react_jsx_runtime.jsx)("summary",{children:scope.locale.bind(NS)("delivery.title")}), (0,react_jsx_runtime.jsx)(FeedbackDeliverySettings,{scope:settings,controls:scope.settingsScope.controls,t:scope.locale.bind(NS)})]})));
+				scope.slots.inject("plugin-center.setting",()=>scope.slots.register({name:"plugin-center.setting",id:"feedback-delivery",order:45,locale:NS},(props)=> props && props.selectedId === "feedback-delivery" ? (0,react_jsx_runtime.jsxs)("details",{className:"dshSettingsDisclosure",open:props&&props.initialOpen||void 0,children:[(0,react_jsx_runtime.jsx)("summary",{children:scope.locale.bind(NS)("delivery.title")}), (0,react_jsx_runtime.jsx)(FeedbackDeliverySettings,{scope:settings,controls:scope.settingsScope.controls,t:scope.locale.bind(NS)})]}) : null));
 			});
 			const controllers = /* @__PURE__ */ new Map();
 			const call = async (method, payload) => {

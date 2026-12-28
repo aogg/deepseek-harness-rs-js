@@ -255,7 +255,7 @@ window.__ModuleLoader__.load({
 		* @returns the card, or nothing when the namespace is unavailable.
 		*/
 		function PluginCard(props) {
-			const [open, setOpen] = (0, react.useState)(false);
+			const [open, setOpen] = (0, react.useState)(() => Boolean(props.initialOpen));
 			const { state } = props;
 			if (!state.available) return null;
 			const title = props.t(props.titleKey);
@@ -338,6 +338,7 @@ window.__ModuleLoader__.load({
 				t,
 				titleKey: "agentLoopTitle",
 				descriptionKey: "agentLoopDescription",
+				initialOpen: props.initialOpen,
 				state,
 				onSave: props.save,
 				onDiscard: props.discard,
@@ -375,6 +376,7 @@ window.__ModuleLoader__.load({
 				t,
 				titleKey: "bashTitle",
 				descriptionKey: "bashDescription",
+				initialOpen: props.initialOpen,
 				state,
 				onSave: props.save,
 				onDiscard: props.discard,
@@ -451,6 +453,7 @@ window.__ModuleLoader__.load({
 		/** Plugins settings section: localized tabs around feature-owned pages. */
 		/** Render one Plugins page whose contents arrive from feature-owned tabs. */
 		const pluginCenterControlsCss=".dshPluginCenter{box-sizing:border-box;width:100%;min-width:0;max-width:100%;flex:1 1 auto;height:100%;overflow-y:auto;overflow-x:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:32px clamp(20px,4vw,48px) 48px}.dshPluginCenter *,.dshPluginCenter *::before,.dshPluginCenter *::after{box-sizing:border-box}.dshPluginCenterInner{width:auto;max-width:960px;min-width:0;margin:0 auto;display:flex;flex-direction:column;gap:24px}.dshPluginCenterHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.dshPluginCenterHeader h1{margin:0;font-size:16px;font-weight:600;line-height:24px;color:var(--dsw-alias-label-primary)}.dshPluginCenterHeader p{margin:4px 0 0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}.dshPluginCenterActions{display:flex;align-items:center;gap:8px;flex:none}.dshPluginCenterInventory{width:100%;min-width:0;display:flex;flex-direction:column}.dshPluginBtn{display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;height:36px;padding:0 14px;border-radius:var(--dsw-radius-md,12px);border:.5px solid transparent;background:transparent;box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}.dshPluginBtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.dshPluginBtn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active)}.dshPluginBtn:disabled{opacity:.4;cursor:default}.dshPluginBtnPrimary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);box-shadow:none}.dshPluginBtnPrimary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}.dshPluginCenter :focus-visible,.dshPluginMarket :focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}.dshPluginInstall{box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:16px 18px!important;margin:0!important;max-width:none!important;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);font:inherit;line-height:1.5}.dshPluginInstall h3{font-size:14px;font-weight:500;line-height:20px;margin:0}.dshPluginInstall button{align-self:flex-start}.dshPluginInstall>div{align-self:flex-start}.dshPluginInstall p{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12.5px;line-height:18px}.dshPluginInstall label{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}.dshPluginInstall :is(input:not([type=checkbox]),select,textarea),.dshPluginMarket :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;max-width:100%;min-height:34px;padding:0 10px;font:inherit;font-size:13px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);border:.5px solid var(--dsw-alias-border-l2);border-radius:8px;outline:none}.dshPluginInstall textarea,.dshPluginMarket textarea{padding:8px 10px;line-height:1.5;resize:vertical}.dshPluginInstall select:not([multiple]):not([size]),.dshPluginMarket select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;height:36px;padding:0 28px 0 10px!important;background-color:var(--dsw-alias-bg-layer-1)!important;border-radius:var(--dsw-radius-md,12px)!important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.25 6 7.75l3.5-3.5' fill='none' stroke='%238e8e93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\");background-repeat:no-repeat;background-position:right 9px center!important;background-size:12px 12px!important;background-repeat:no-repeat!important;cursor:pointer}.dshPluginInstall select:disabled,.dshPluginMarket select:disabled{opacity:.45;cursor:default}.dshPluginInstall :is(input,select,textarea):focus-visible,.dshPluginMarket :is(input,select,textarea):focus-visible{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-state-business-primary) 18%,transparent)}.dshPluginInstall [role=alert],.dshPluginMarket [role=alert]{color:var(--dsw-alias-state-error-primary)}.dshPluginInstall pre{margin:0;padding:10px 12px;border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code);font-size:12px;line-height:18px}.dshPluginMarket{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;max-width:960px;width:100%;padding:0;margin:0;color:var(--dsw-alias-label-primary)}.dshPluginMarket h3{font-size:16px;font-weight:500;line-height:24px;margin:0}.dshPluginMarket p{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12.5px;line-height:18px}.dshPluginMarketToolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.dshPluginMarketToolbar input{flex:1 1 220px;width:auto}.dshPluginMarketList{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:2px}.dshPluginMarketRow{display:flex;gap:14px;align-items:center;padding:10px;border-radius:14px;transition:background .14s}.dshPluginMarketRow:hover{background:var(--dsw-alias-interactive-bg-hover)}.dshPluginMarketIcon{width:42px;height:42px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;object-fit:cover;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary)}.dshPluginMarketMain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.dshPluginMarketMain strong{font-size:14px;font-weight:500;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshPluginMarketMeta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}.dshPluginMarketDesc{margin:4px 0 0!important;color:var(--dsw-alias-label-secondary)!important;font-size:13px!important;line-height:20px!important}.dshPluginMarketTags{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);margin-top:2px}.dshPluginMarketTags .warn{color:var(--dsw-alias-state-error-primary)}.dshPluginMarketActions{display:flex;gap:6px;flex:none;align-items:center}.dshPluginMarketDetail{margin-top:10px;padding:14px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-3)}.dshPluginMarketDetail pre{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;font:inherit;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}@media(max-width:640px){.dshPluginCenter{padding:20px 16px 32px}.dshPluginCenterInner{gap:18px}.dshPluginInstall{padding:14px!important}}";
+		const pluginCenterWorkspaceCss = ".dshPmPage{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:100%;min-width:0;max-width:100%;flex:1 1 auto;height:100%;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px}\n.dshPmPage *,.dshPmPage *::before,.dshPmPage *::after{box-sizing:border-box}\n.dshPmBar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 16px;border-bottom:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-base);z-index:5}\n.dshPmTitle{margin:0;display:flex;align-items:center;height:36px;font-size:16px;font-weight:500;line-height:24px;color:var(--dsw-alias-label-primary)}\n.dshPmToolbar{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}\n.dshPmBtn{display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;height:32px;padding:0 12px;border:.5px solid transparent;border-radius:var(--dsw-radius-md,12px);background:transparent;box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap}\n.dshPmBtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}\n.dshPmBtn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active)}\n.dshPmBtn:disabled{opacity:.4;cursor:default}\n.dshPmBtnPrimary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);box-shadow:none;border-color:transparent}\n.dshPmBtnPrimary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}\n.dshPmPage :focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}\n.dshPmIcon{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:none}\n.dshPmIcon svg{display:block}\n.dshPmIconSpin{animation:dshPmSpin .9s linear infinite}\n@keyframes dshPmSpin{to{transform:rotate(360deg)}}\n.dshPmAddGroup{position:relative;display:inline-flex;flex:none;align-items:stretch}\n.dshPmAddMain{border-top-right-radius:0;border-bottom-right-radius:0}\n.dshPmAddMore{width:32px;padding:0;border-left:.5px solid color-mix(in srgb,var(--dsw-alias-label-primary-foreground) 30%,transparent);border-top-left-radius:0;border-bottom-left-radius:0}\n.dshPmMenu{position:absolute;top:calc(100% + 6px);right:0;z-index:30;min-width:216px;padding:6px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base));box-shadow:0 8px 24px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:2px}\n.dshPmMenuItem{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;height:34px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:start;cursor:pointer;white-space:nowrap}\n.dshPmMenuItem:hover{background:var(--dsw-alias-interactive-bg-hover)}\n.dshPmBody{flex:1 1 auto;min-height:0;min-width:0;display:grid;grid-template-columns:236px minmax(0,1fr)}\n.dshPmNav{min-width:0;min-height:0;display:flex;flex-direction:column;border-right:.5px solid var(--dsw-alias-border-l3);padding-left:10px;box-sizing:border-box}\n.dshPmSearchHeader{flex:none;padding:14px 10px 14px 0;border-bottom:.5px solid var(--dsw-alias-border-l3)}\n.dshPmSearchField{display:flex;align-items:center;height:32px;margin:0 4px;width:calc(100% - 8px);padding:0 4px 0 0;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md,12px);background:transparent;color:var(--dsw-alias-label-caption);box-sizing:border-box}\n.dshPmSearchLeading{display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;height:32px;color:var(--dsw-alias-label-tertiary)}\n.dshPmSearchInput{flex:1;width:0;min-width:0;margin-left:-2px;padding:0;border:0;outline:none;background:transparent;font:inherit;font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary)}\n.dshPmSearchInput::placeholder{color:var(--dsw-alias-label-tertiary)}\n.dshPmSearchClear{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}\n.dshPmSearchClear:hover{background:var(--dsw-alias-interactive-bg-hover)}\n.dshPmScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 10px 24px 0}\n.dshPmGroup{min-width:0;width:100%}\n.dshPmGroup+.dshPmGroup{margin-top:24px}\n.dshPmGroupHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 6px 8px}\n.dshPmGroupHeading{margin:0;font-size:14px;line-height:20px;font-weight:400;color:var(--dsw-alias-label-tertiary)}\n.dshPmEntries{display:flex;flex-direction:column;gap:2px}\n.dshPmEntryRow{position:relative;display:flex;align-items:center}\n.dshPmEntry{width:100%;min-width:0;display:flex;align-items:center;gap:6px;box-sizing:border-box;min-height:34px;padding:5px 6px;border:0;border-radius:var(--dsw-radius-md,12px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:400;line-height:22px;text-align:start;cursor:pointer}\n.dshPmEntry:hover,.dshPmEntry[aria-current=\"page\"]{background-color:var(--dsw-alias-interactive-bg-hover)}\n.dshPmEntryIcon{position:relative;display:flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px}\n.dshPmEntryIcon svg{display:block;width:22px;height:22px}\n.dshPmEntryIcon[data-muted=\"true\"]{opacity:.65}\n.dshPmEntryLabel{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.dshPmEntryRow[data-enabled=\"false\"] .dshPmEntryLabel{color:var(--dsw-alias-label-tertiary)}\n.dshPmExpand{box-sizing:border-box;width:100%;height:28px;margin-top:2px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:20px;text-align:start;cursor:pointer}\n.dshPmExpand:hover{color:var(--dsw-alias-label-secondary)}\n.dshPmSearchEmpty{margin:0 6px;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:20px}\n.dshPmDetail{min-width:0;min-height:0;overflow-y:auto;box-sizing:border-box;padding:32px 40px 40px;display:flex;flex-direction:column}\n.dshPmDetail[data-empty=\"true\"]{justify-content:center;align-items:center;padding-bottom:calc(24px + 8vh)}\n.dshPmDetailInner{width:100%;max-width:960px;min-width:0;margin:0 auto;display:flex;flex-direction:column}\n.dshPmEmpty{display:flex;flex-direction:column;align-items:center;text-align:center;color:var(--dsw-alias-label-tertiary)}\n.dshPmEmptyArt{flex:none;width:120px;height:120px;margin-bottom:12px;background:url(\"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTQ4IiBoZWlnaHQ9IjE0OCIgdmlld0JveD0iMCAwIDE0OCAxNDgiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKC02IDApIiBkPSJNMTMuNTY2NyA2My41MTcxQzkuODY2NjYgNDMuMTY3MSAyNS4yODMzIDI0LjA1MDUgNDcuNDgzMyAyMi44MTcxQzY5LjY4MzMgMjEuNTgzOCA4Mi4wMTY3IDM4Ljg1MDUgODMuODY2NyA1OS4yMDA1Qzg1LjcxNjcgNzkuNTUwNSA2OS42ODMzIDkzLjczMzggNDcuNDgzMyA5NC4zNTA1QzI1LjI4MzMgOTQuOTY3MSAxNy4yNjY3IDgzLjg2NzEgMTMuNTY2NyA2My41MTcxWiIgZmlsbD0iI0Y1RjdGQSIvPgo8cGF0aCBkPSJNNzAuMyA1NS41MDAzQzg4LjE4MzMgNDQuNDAwMyAxMTYuNTUgNTYuMTE3IDEzMC4xMTcgNzQuNjE3QzE0NC45MTcgOTQuOTY2OSAxMzQuNDMzIDExNy4xNjcgMTE0LjA4MyAxMjIuMUM5My4xMTY3IDEyNy42NSA2OS4wNjY3IDExNy4xNjcgNjQuMTMzMyA5OC4wNTAzQzU5LjIgODAuMTY3IDU3LjM1IDY0LjEzMzYgNzAuMyA1NS41MDAzWiIgZmlsbD0iI0Y1RjdGQSIvPgo8cGF0aCBkPSJNNzUuMjMzMyAxMzUuMDVDOTcuMzcwNyAxMzUuMDUgMTE1LjMxNyAxMzMuOTQ1IDExNS4zMTcgMTMyLjU4M0MxMTUuMzE3IDEzMS4yMjEgOTcuMzcwNyAxMzAuMTE2IDc1LjIzMzMgMTMwLjExNkM1My4wOTU5IDEzMC4xMTYgMzUuMTUgMTMxLjIyMSAzNS4xNSAxMzIuNTgzQzM1LjE1IDEzMy45NDUgNTMuMDk1OSAxMzUuMDUgNzUuMjMzMyAxMzUuMDVaIiBmaWxsPSIjRURGMEY0Ii8+CjxwYXRoIGQ9Ik0yNC41NTczIDQ0LjQ2MzRMMzguNTI1MiA0Mi4wMDA1TDM3Ljk4OTggMzguOTY0QzM3LjEwMjcgMzMuOTMzMiA0MC40NjIxIDI5LjEzNTQgNDUuNDkzIDI4LjI0ODNDNTAuNTIzOCAyNy4zNjEzIDU1LjMyMTYgMzAuNzIwNyA1Ni4yMDg3IDM1Ljc1MTZMNTYuNzQ0MSAzOC43ODhMNjkuNDk3NCAzNi41MzkzQzczLjUyMTkgMzUuODI5NyA3Ny4zNjAzIDM4LjUxNzMgNzguMDY5OSA0Mi41NDE5TDgwLjYzOTkgNTcuMTE3TDc3LjYwMzQgNTcuNjUyNUM3Mi41NzI2IDU4LjUzOTUgNjkuMjEzMSA2My4zMzczIDcwLjEwMDIgNjguMzY4MkM3MC45ODczIDczLjM5OSA3NS43ODUxIDc2Ljc1ODUgODAuODE1OSA3NS44NzE0TDgzLjg1MjQgNzUuMzM2TDg3LjE3MiA5NC4xNjIyQzg3Ljg4MTYgOTguMTg2OCA4NS4xOTQgMTAyLjAyNSA4MS4xNjk0IDEwMi43MzVMNjYuNTk0MyAxMDUuMzA1TDY2LjA1ODkgMTAyLjI2OEM2NS4xNzE4IDk3LjIzNzQgNjAuMzc0IDkzLjg3OCA1NS4zNDMxIDk0Ljc2NTFDNTAuMzEyMyA5NS42NTIxIDQ2Ljk1MjggMTAwLjQ1IDQ3LjgzOTkgMTA1LjQ4MUw0OC4zNzUzIDEwOC41MTdMMzYuMjI5NCAxMTAuNjU5QzMyLjIwNDggMTExLjM2OSAyOC4zNjY0IDEwOC42ODEgMjcuNjU2OCAxMDQuNjU2TDI0Ljk3OTcgODkuNDczOUwyMS45NDMyIDkwLjAwOTNDMTYuOTEyNCA5MC44OTY0IDEyLjExNDYgODcuNTM3IDExLjIyNzUgODIuNTA2MUMxMC4zNDA0IDc3LjQ3NTIgMTMuNjk5OSA3Mi42Nzc1IDE4LjczMDcgNzEuNzkwNEwyMS43NjcyIDcxLjI1NUwxOC41NTQ3IDUzLjAzNkMxNy44NDUxIDQ5LjAxMTUgMjAuNTMyOCA0NS4xNzMxIDI0LjU1NzMgNDQuNDYzNFoiIGZpbGw9IiNDQUQyREIiLz4KPHBhdGggZD0iTTYxLjY2NjcgNTYuNzM0Mkg3My4zODM0VjUzLjAzNDJDNzMuMzgzNCA0Ny45MjU3IDc3LjUyNDkgNDMuNzg0MiA4Mi42MzM0IDQzLjc4NDJDODcuNzQxOSA0My43ODQyIDkxLjg4MzQgNDcuOTI1NyA5MS44ODM0IDUzLjAzNDJWNTYuNzM0MkgxMDguNTMzQzExMi42MiA1Ni43MzQyIDExNS45MzMgNjAuMDQ3NSAxMTUuOTMzIDY0LjEzNDJWNzcuNzAwOEgxMTkuNjMzQzEyNC43NDIgNzcuNzAwOCAxMjguODgzIDgxLjg0MjQgMTI4Ljg4MyA4Ni45NTA4QzEyOC44ODMgOTIuMDU5MyAxMjQuNzQyIDk2LjIwMDggMTE5LjYzMyA5Ni4yMDA4SDExNS45MzNWMTEyLjIzNEMxMTUuOTMzIDExNi4zMjEgMTEyLjYyIDExOS42MzQgMTA4LjUzMyAxMTkuNjM0SDkzLjExNjdWMTE1LjkzNEM5My4xMTY3IDExMC44MjYgODguOTc1MiAxMDYuNjg0IDgzLjg2NjcgMTA2LjY4NEM3OC43NTgyIDEwNi42ODQgNzQuNjE2NyAxMTAuODI2IDc0LjYxNjcgMTE1LjkzNFYxMTkuNjM0SDYxLjY2NjdDNTcuNTgwMSAxMTkuNjM0IDU0LjI2NjcgMTE2LjMyMSA1NC4yNjY3IDExMi4yMzRWOTcuNDM0Mkg1MC41NjY3QzQ1LjQ1ODIgOTcuNDM0MiA0MS4zMTY3IDkzLjI5MjYgNDEuMzE2NyA4OC4xODQyQzQxLjMxNjcgODMuMDc1NyA0NS40NTgyIDc4LjkzNDIgNTAuNTY2NyA3OC45MzQySDU0LjI2NjdWNjQuMTM0MkM1NC4yNjY3IDYwLjA0NzUgNTcuNTgwMSA1Ni43MzQyIDYxLjY2NjcgNTYuNzM0MloiIGZpbGw9IiNFREYwRjQiLz4KPHBhdGggZD0iTTEwMS43NSA3NS44NDk2SDY4LjQ1QzY3LjQyODMgNzUuODQ5NiA2Ni42IDc2LjY3NzkgNjYuNiA3Ny42OTk2QzY2LjYgNzguNzIxMyA2Ny40MjgzIDc5LjU0OTYgNjguNDUgNzkuNTQ5NkgxMDEuNzVDMTAyLjc3MiA3OS41NDk2IDEwMy42IDc4LjcyMTMgMTAzLjYgNzcuNjk5NkMxMDMuNiA3Ni42Nzc5IDEwMi43NzIgNzUuODQ5NiAxMDEuNzUgNzUuODQ5NloiIGZpbGw9IiNDQUQyREIiLz4KPHBhdGggZD0iTTk0LjM1IDcyLjc2NjZIOTMuMTE2N0M5MS40MTM4IDcyLjc2NjYgOTAuMDMzNCA3NC4xNDcxIDkwLjAzMzQgNzUuODQ5OVY3OS41NDk5QzkwLjAzMzQgODEuMjUyOCA5MS40MTM4IDgyLjYzMzMgOTMuMTE2NyA4Mi42MzMzSDk0LjM1Qzk2LjA1MjkgODIuNjMzMyA5Ny40MzM0IDgxLjI1MjggOTcuNDMzNCA3OS41NDk5Vjc1Ljg0OTlDOTcuNDMzNCA3NC4xNDcxIDk2LjA1MjkgNzIuNzY2NiA5NC4zNSA3Mi43NjY2WiIgZmlsbD0iI0NBRDJEQiIvPgo8cGF0aCBkPSJNMTAxLjc1IDkxLjI2NjZINjguNDVDNjcuNDI4MyA5MS4yNjY2IDY2LjYgOTIuMDk0OSA2Ni42IDkzLjExNjZDNjYuNiA5NC4xMzgzIDY3LjQyODMgOTQuOTY2NiA2OC40NSA5NC45NjY2SDEwMS43NUMxMDIuNzcyIDk0Ljk2NjYgMTAzLjYgOTQuMTM4MyAxMDMuNiA5My4xMTY2QzEwMy42IDkyLjA5NDkgMTAyLjc3MiA5MS4yNjY2IDEwMS43NSA5MS4yNjY2WiIgZmlsbD0iI0NBRDJEQiIvPgo8cGF0aCBkPSJNNzcuNyA4OC4xODM2SDc2LjQ2NjdDNzQuNzYzOCA4OC4xODM2IDczLjM4MzQgODkuNTY0IDczLjM4MzQgOTEuMjY2OVY5NC45NjY5QzczLjM4MzQgOTYuNjY5OCA3NC43NjM4IDk4LjA1MDMgNzYuNDY2NyA5OC4wNTAzSDc3LjdDNzkuNDAyOSA5OC4wNTAzIDgwLjc4MzQgOTYuNjY5OCA4MC43ODM0IDk0Ljk2NjlWOTEuMjY2OUM4MC43ODM0IDg5LjU2NCA3OS40MDI5IDg4LjE4MzYgNzcuNyA4OC4xODM2WiIgZmlsbD0iI0NBRDJEQiIvPgo8cGF0aCBkPSJNMTA0LjA0OSAyNy42Njc5TDEwOC4yNzEgMjYuNzcwNEwxMDcuODg2IDI0Ljk2MDlDMTA3LjM5MSAyMi42Mjg5IDEwOC44NzkgMjAuMzM2NyAxMTEuMjExIDE5Ljg0MUMxMTMuNTQzIDE5LjM0NTQgMTE1LjgzNSAyMC44MzM5IDExNi4zMzEgMjMuMTY1OUwxMTYuNzE2IDI0Ljk3NTVMMTIwLjkzOCAyNC4wNzhDMTIyLjkzNyAyMy42NTMxIDEyNC45MDIgMjQuOTI4OSAxMjUuMzI3IDI2LjkyNzhMMTI2LjIyNCAzMS4xNTAyTDEyNC40MTQgMzEuNTM0OEMxMjIuMDgzIDMyLjAzMDUgMTIwLjU5NCAzNC4zMjI3IDEyMS4wOSAzNi42NTQ2QzEyMS41ODUgMzguOTg2NiAxMjMuODc3IDQwLjQ3NTIgMTI2LjIwOSAzOS45Nzk1TDEyOC4wMTkgMzkuNTk0OUwxMjguOTE2IDQzLjgxNzJDMTI5LjM0MSA0NS44MTYyIDEyOC4wNjYgNDcuNzgwNyAxMjYuMDY3IDQ4LjIwNTZMMTA5LjE3NyA1MS43OTU1QzEwNy4xNzggNTIuMjIwNCAxMDUuMjE0IDUwLjk0NDcgMTA0Ljc4OSA0OC45NDU3TDEwMy44OTEgNDQuNzIzM0wxMDUuNzAxIDQ0LjMzODdDMTA4LjAzMyA0My44NDMgMTA5LjUyMSA0MS41NTA4IDEwOS4wMjYgMzkuMjE4OUMxMDguNTMgMzYuODg2OSAxMDYuMjM4IDM1LjM5ODQgMTAzLjkwNiAzNS44OTRMMTAyLjA5NiAzNi4yNzg3TDEwMS4xOTkgMzIuMDU2M0MxMDAuNzc0IDMwLjA1NzQgMTAyLjA1IDI4LjA5MjggMTA0LjA0OSAyNy42Njc5WiIgZmlsbD0iI0NBRDJEQiIvPgo8cGF0aCBkPSJNODguOCAxMy41NjY0TDg5LjcyNSAxNy41NzQ3TDkzLjczMzQgMTguNDk5N0w4OS43MjUgMTkuNDI0N0w4OC44IDIzLjQzMzFMODcuODc1IDE5LjQyNDdMODMuODY2NyAxOC40OTk3TDg3Ljg3NSAxNy41NzQ3TDg4LjggMTMuNTY2NFoiIGZpbGw9IiNDQUQyREIiLz4KPHBhdGggZD0iTTEzNS42NjcgNTguNTg0TDEzNi40MDcgNjIuMTYwN0wxMzkuOTgzIDYyLjkwMDdMMTM2LjQwNyA2My42NDA2TDEzNS42NjcgNjcuMjE3M0wxMzQuOTI3IDYzLjY0MDZMMTMxLjM1IDYyLjkwMDdMMTM0LjkyNyA2Mi4xNjA3TDEzNS42NjcgNTguNTg0WiIgZmlsbD0iI0NBRDJEQiIvPgo8cGF0aCBkPSJNMTcuODgzMyAxMTEuNjE2TDE4Ljc0NjcgMTE1LjY4NkwyMi44MTY3IDExNi41NUwxOC43NDY3IDExNy40MTNMMTcuODgzMyAxMjEuNDgzTDE3LjAyIDExNy40MTNMMTIuOTUgMTE2LjU1TDE3LjAyIDExNS42ODZMMTcuODgzMyAxMTEuNjE2WiIgZmlsbD0iI0NBRDJEQiIvPgo8L3N2Zz4K\") center/contain no-repeat}\nhtml[style*=\"dark\"] .dshPmEmptyArt{background-image:url(\"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgMjQwIDI0MCIgZmlsbD0ibm9uZSI+CiAgPGcgaWQ9ImJhY2tkcm9wIiBmaWxsPSIjMkMyQzJFIj4KICAgIDxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0xMCAwKSIgZD0iTTIyIDEwM0MxNiA3MCA0MSAzOSA3NyAzN0MxMTMgMzUgMTMzIDYzIDEzNiA5NkMxMzkgMTI5IDExMyAxNTIgNzcgMTUzQzQxIDE1NCAyOCAxMzYgMjIgMTAzWiIvPgogICAgPHBhdGggZD0iTTExNCA5MEMxNDMgNzIgMTg5IDkxIDIxMSAxMjFDMjM1IDE1NCAyMTggMTkwIDE4NSAxOThDMTUxIDIwNyAxMTIgMTkwIDEwNCAxNTlDOTYgMTMwIDkzIDEwNCAxMTQgOTBaIi8+CiAgPC9nPgogIDxlbGxpcHNlIGlkPSJncm91bmQtc2hhZG93IiBjeD0iMTIyIiBjeT0iMjE1IiByeD0iNjUiIHJ5PSI0IiBmaWxsPSIjNDM0NTRBIi8+CiAgPGcgaWQ9InJlYXItcGx1Z2luIiB0cmFuc2Zvcm09InJvdGF0ZSgtMTAgODUgMTIxKSI+CiAgICA8cGF0aCBkPSJNNDkgNjVINzJWNjBDNzIgNTEuNzE2IDc4LjcxNiA0NSA4NyA0NUM5NS4yODQgNDUgMTAyIDUxLjcxNiAxMDIgNjBWNjVIMTIzQzEyOS42MjcgNjUgMTM1IDcwLjM3MyAxMzUgNzdWMTAxSDEzMEMxMjEuNzE2IDEwMSAxMTUgMTA3LjcxNiAxMTUgMTE2QzExNSAxMjQuMjg0IDEyMS43MTYgMTMxIDEzMCAxMzFIMTM1VjE2MkMxMzUgMTY4LjYyNyAxMjkuNjI3IDE3NCAxMjMgMTc0SDk5VjE2OUM5OSAxNjAuNzE2IDkyLjI4NCAxNTQgODQgMTU0Qzc1LjcxNiAxNTQgNjkgMTYwLjcxNiA2OSAxNjlWMTc0SDQ5QzQyLjM3MyAxNzQgMzcgMTY4LjYyNyAzNyAxNjJWMTM3SDMyQzIzLjcxNiAxMzcgMTcgMTMwLjI4NCAxNyAxMjJDMTcgMTEzLjcxNiAyMy43MTYgMTA3IDMyIDEwN0gzN1Y3N0MzNyA3MC4zNzMgNDIuMzczIDY1IDQ5IDY1WiIgZmlsbD0iIzQzNDU0QSIvPgogIDwvZz4KICA8ZyBpZD0iZnJvbnQtcGx1Z2luIj4KICAgIDxwYXRoIGQ9Ik0xMDAgOTJIMTE5Vjg2QzExOSA3Ny43MTYgMTI1LjcxNiA3MSAxMzQgNzFDMTQyLjI4NCA3MSAxNDkgNzcuNzE2IDE0OSA4NlY5MkgxNzZDMTgyLjYyNyA5MiAxODggOTcuMzczIDE4OCAxMDRWMTI2SDE5NEMyMDIuMjg0IDEyNiAyMDkgMTMyLjcxNiAyMDkgMTQxQzIwOSAxNDkuMjg0IDIwMi4yODQgMTU2IDE5NCAxNTZIMTg4VjE4MkMxODggMTg4LjYyNyAxODIuNjI3IDE5NCAxNzYgMTk0SDE1MVYxODhDMTUxIDE3OS43MTYgMTQ0LjI4NCAxNzMgMTM2IDE3M0MxMjcuNzE2IDE3MyAxMjEgMTc5LjcxNiAxMjEgMTg4VjE5NEgxMDBDOTMuMzczIDE5NCA4OCAxODguNjI3IDg4IDE4MlYxNThIODJDNzMuNzE2IDE1OCA2NyAxNTEuMjg0IDY3IDE0M0M2NyAxMzQuNzE2IDczLjcxNiAxMjggODIgMTI4SDg4VjEwNEM4OCA5Ny4zNzMgOTMuMzczIDkyIDEwMCA5MloiIGZpbGw9IiM2MTY2NkIiLz4KICAgIDxnIGlkPSJjb25maWd1cmF0aW9uLXNsaWRlcnMiIGZpbGw9IiM4MTg1OEMiPgogICAgICA8cmVjdCB4PSIxMDgiIHk9IjEyMyIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYiIHJ4PSIzIi8+CiAgICAgIDxyZWN0IHg9IjE0NiIgeT0iMTE4IiB3aWR0aD0iMTIiIGhlaWdodD0iMTYiIHJ4PSI1Ii8+CiAgICAgIDxyZWN0IHg9IjEwOCIgeT0iMTQ4IiB3aWR0aD0iNjAiIGhlaWdodD0iNiIgcng9IjMiLz4KICAgICAgPHJlY3QgeD0iMTE5IiB5PSIxNDMiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxNiIgcng9IjUiLz4KICAgIDwvZz4KICA8L2c+CiAgPGcgaWQ9ImZsb2F0aW5nLXBsdWdpbiIgdHJhbnNmb3JtPSJyb3RhdGUoLTEyIDE4NCA1OSkiPgogICAgPHBhdGggZD0iTTE3MiA0MkgxNzlWMzlDMTc5IDM1LjEzNCAxODIuMTM0IDMyIDE4NiAzMkMxODkuODY2IDMyIDE5MyAzNS4xMzQgMTkzIDM5VjQySDIwMEMyMDMuMzE0IDQyIDIwNiA0NC42ODYgMjA2IDQ4VjU1SDIwM0MxOTkuMTM0IDU1IDE5NiA1OC4xMzQgMTk2IDYyQzE5NiA2NS44NjYgMTk5LjEzNCA2OSAyMDMgNjlIMjA2Vjc2QzIwNiA3OS4zMTQgMjAzLjMxNCA4MiAyMDAgODJIMTcyQzE2OC42ODYgODIgMTY2IDc5LjMxNCAxNjYgNzZWNjlIMTY5QzE3Mi44NjYgNjkgMTc2IDY1Ljg2NiAxNzYgNjJDMTc2IDU4LjEzNCAxNzIuODY2IDU1IDE2OSA1NUgxNjZWNDhDMTY2IDQ0LjY4NiAxNjguNjg2IDQyIDE3MiA0MloiIGZpbGw9IiM0MzQ1NEEiLz4KICA8L2c+CiAgPGcgaWQ9InNwYXJrbGVzIiBmaWxsPSIjODE4NThDIj4KICAgIDxwYXRoIGQ9Ik0xNDQgMjJMMTQ1LjUgMjguNUwxNTIgMzBMMTQ1LjUgMzEuNUwxNDQgMzhMMTQyLjUgMzEuNUwxMzYgMzBMMTQyLjUgMjguNVoiLz4KICAgIDxwYXRoIGQ9Ik0yMjAgOTVMMjIxLjIgMTAwLjhMMjI3IDEwMkwyMjEuMiAxMDMuMkwyMjAgMTA5TDIxOC44IDEwMy4yTDIxMyAxMDJMMjE4LjggMTAwLjhaIi8+CiAgICA8cGF0aCBkPSJNMjkgMTgxTDMwLjQgMTg3LjZMMzcgMTg5TDMwLjQgMTkwLjRMMjkgMTk3TDI3LjYgMTkwLjRMMjEgMTg5TDI3LjYgMTg3LjZaIi8+CiAgPC9nPgo8L3N2Zz4K\")}\n@media (prefers-color-scheme:dark){html:not([style*=\"light\"]) .dshPmEmptyArt{background-image:url(\"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgMjQwIDI0MCIgZmlsbD0ibm9uZSI+CiAgPGcgaWQ9ImJhY2tkcm9wIiBmaWxsPSIjMkMyQzJFIj4KICAgIDxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0xMCAwKSIgZD0iTTIyIDEwM0MxNiA3MCA0MSAzOSA3NyAzN0MxMTMgMzUgMTMzIDYzIDEzNiA5NkMxMzkgMTI5IDExMyAxNTIgNzcgMTUzQzQxIDE1NCAyOCAxMzYgMjIgMTAzWiIvPgogICAgPHBhdGggZD0iTTExNCA5MEMxNDMgNzIgMTg5IDkxIDIxMSAxMjFDMjM1IDE1NCAyMTggMTkwIDE4NSAxOThDMTUxIDIwNyAxMTIgMTkwIDEwNCAxNTlDOTYgMTMwIDkzIDEwNCAxMTQgOTBaIi8+CiAgPC9nPgogIDxlbGxpcHNlIGlkPSJncm91bmQtc2hhZG93IiBjeD0iMTIyIiBjeT0iMjE1IiByeD0iNjUiIHJ5PSI0IiBmaWxsPSIjNDM0NTRBIi8+CiAgPGcgaWQ9InJlYXItcGx1Z2luIiB0cmFuc2Zvcm09InJvdGF0ZSgtMTAgODUgMTIxKSI+CiAgICA8cGF0aCBkPSJNNDkgNjVINzJWNjBDNzIgNTEuNzE2IDc4LjcxNiA0NSA4NyA0NUM5NS4yODQgNDUgMTAyIDUxLjcxNiAxMDIgNjBWNjVIMTIzQzEyOS42MjcgNjUgMTM1IDcwLjM3MyAxMzUgNzdWMTAxSDEzMEMxMjEuNzE2IDEwMSAxMTUgMTA3LjcxNiAxMTUgMTE2QzExNSAxMjQuMjg0IDEyMS43MTYgMTMxIDEzMCAxMzFIMTM1VjE2MkMxMzUgMTY4LjYyNyAxMjkuNjI3IDE3NCAxMjMgMTc0SDk5VjE2OUM5OSAxNjAuNzE2IDkyLjI4NCAxNTQgODQgMTU0Qzc1LjcxNiAxNTQgNjkgMTYwLjcxNiA2OSAxNjlWMTc0SDQ5QzQyLjM3MyAxNzQgMzcgMTY4LjYyNyAzNyAxNjJWMTM3SDMyQzIzLjcxNiAxMzcgMTcgMTMwLjI4NCAxNyAxMjJDMTcgMTEzLjcxNiAyMy43MTYgMTA3IDMyIDEwN0gzN1Y3N0MzNyA3MC4zNzMgNDIuMzczIDY1IDQ5IDY1WiIgZmlsbD0iIzQzNDU0QSIvPgogIDwvZz4KICA8ZyBpZD0iZnJvbnQtcGx1Z2luIj4KICAgIDxwYXRoIGQ9Ik0xMDAgOTJIMTE5Vjg2QzExOSA3Ny43MTYgMTI1LjcxNiA3MSAxMzQgNzFDMTQyLjI4NCA3MSAxNDkgNzcuNzE2IDE0OSA4NlY5MkgxNzZDMTgyLjYyNyA5MiAxODggOTcuMzczIDE4OCAxMDRWMTI2SDE5NEMyMDIuMjg0IDEyNiAyMDkgMTMyLjcxNiAyMDkgMTQxQzIwOSAxNDkuMjg0IDIwMi4yODQgMTU2IDE5NCAxNTZIMTg4VjE4MkMxODggMTg4LjYyNyAxODIuNjI3IDE5NCAxNzYgMTk0SDE1MVYxODhDMTUxIDE3OS43MTYgMTQ0LjI4NCAxNzMgMTM2IDE3M0MxMjcuNzE2IDE3MyAxMjEgMTc5LjcxNiAxMjEgMTg4VjE5NEgxMDBDOTMuMzczIDE5NCA4OCAxODguNjI3IDg4IDE4MlYxNThIODJDNzMuNzE2IDE1OCA2NyAxNTEuMjg0IDY3IDE0M0M2NyAxMzQuNzE2IDczLjcxNiAxMjggODIgMTI4SDg4VjEwNEM4OCA5Ny4zNzMgOTMuMzczIDkyIDEwMCA5MloiIGZpbGw9IiM2MTY2NkIiLz4KICAgIDxnIGlkPSJjb25maWd1cmF0aW9uLXNsaWRlcnMiIGZpbGw9IiM4MTg1OEMiPgogICAgICA8cmVjdCB4PSIxMDgiIHk9IjEyMyIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYiIHJ4PSIzIi8+CiAgICAgIDxyZWN0IHg9IjE0NiIgeT0iMTE4IiB3aWR0aD0iMTIiIGhlaWdodD0iMTYiIHJ4PSI1Ii8+CiAgICAgIDxyZWN0IHg9IjEwOCIgeT0iMTQ4IiB3aWR0aD0iNjAiIGhlaWdodD0iNiIgcng9IjMiLz4KICAgICAgPHJlY3QgeD0iMTE5IiB5PSIxNDMiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxNiIgcng9IjUiLz4KICAgIDwvZz4KICA8L2c+CiAgPGcgaWQ9ImZsb2F0aW5nLXBsdWdpbiIgdHJhbnNmb3JtPSJyb3RhdGUoLTEyIDE4NCA1OSkiPgogICAgPHBhdGggZD0iTTE3MiA0MkgxNzlWMzlDMTc5IDM1LjEzNCAxODIuMTM0IDMyIDE4NiAzMkMxODkuODY2IDMyIDE5MyAzNS4xMzQgMTkzIDM5VjQySDIwMEMyMDMuMzE0IDQyIDIwNiA0NC42ODYgMjA2IDQ4VjU1SDIwM0MxOTkuMTM0IDU1IDE5NiA1OC4xMzQgMTk2IDYyQzE5NiA2NS44NjYgMTk5LjEzNCA2OSAyMDMgNjlIMjA2Vjc2QzIwNiA3OS4zMTQgMjAzLjMxNCA4MiAyMDAgODJIMTcyQzE2OC42ODYgODIgMTY2IDc5LjMxNCAxNjYgNzZWNjlIMTY5QzE3Mi44NjYgNjkgMTc2IDY1Ljg2NiAxNzYgNjJDMTc2IDU4LjEzNCAxNzIuODY2IDU1IDE2OSA1NUgxNjZWNDhDMTY2IDQ0LjY4NiAxNjguNjg2IDQyIDE3MiA0MloiIGZpbGw9IiM0MzQ1NEEiLz4KICA8L2c+CiAgPGcgaWQ9InNwYXJrbGVzIiBmaWxsPSIjODE4NThDIj4KICAgIDxwYXRoIGQ9Ik0xNDQgMjJMMTQ1LjUgMjguNUwxNTIgMzBMMTQ1LjUgMzEuNUwxNDQgMzhMMTQyLjUgMzEuNUwxMzYgMzBMMTQyLjUgMjguNVoiLz4KICAgIDxwYXRoIGQ9Ik0yMjAgOTVMMjIxLjIgMTAwLjhMMjI3IDEwMkwyMjEuMiAxMDMuMkwyMjAgMTA5TDIxOC44IDEwMy4yTDIxMyAxMDJMMjE4LjggMTAwLjhaIi8+CiAgICA8cGF0aCBkPSJNMjkgMTgxTDMwLjQgMTg3LjZMMzcgMTg5TDMwLjQgMTkwLjRMMjkgMTk3TDI3LjYgMTkwLjRMMjEgMTg5TDI3LjYgMTg3LjZaIi8+CiAgPC9nPgo8L3N2Zz4K\")}}\n.dshPmEmpty h2{margin:0;color:var(--dsw-alias-label-primary);font-size:16px;line-height:24px;font-weight:500}\n.dshPmEmpty p{margin:8px 0 0;font-size:14px;line-height:20px;overflow-wrap:anywhere}\n.dshPmDetailHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}\n.dshPmDetailArt{display:inline-flex;flex:none;align-items:center;justify-content:center;width:48px;height:48px;border:.5px solid var(--dsw-alias-border-l3);border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}\n.dshPmDetailMain{display:flex;flex-direction:column;gap:8px;min-width:0;margin-top:20px}\n.dshPmDetailTitle{margin:0;font-size:20px;line-height:28px;font-weight:500;color:var(--dsw-alias-label-primary)}\n.dshPmDetailDesc{margin:0;color:var(--dsw-alias-label-secondary);font-size:14px;line-height:22px}\n.dshPmDetailSection{margin-top:28px;display:flex;flex-direction:column;gap:12px}\n.dshPmSectionTitle{margin:0;font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary)}\n.dshPmField{display:flex;flex-direction:column;gap:4px;min-width:0}\n.dshPmFieldLabel{font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary)}\n.dshPmFieldValue{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}\n.dshPmMono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--dsw-alias-label-tertiary)}\n.dshPmMuted{margin:12px 0 0;font-size:12.5px;line-height:18px;color:var(--dsw-alias-label-tertiary)}\n.dshPmError{margin:8px 0 0;font-size:12.5px;line-height:18px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}\n.dshPmActions{display:flex;align-items:center;gap:8px;margin-top:8px}\n.dshPmCardSlot ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}\n.dshPmCardSlot .RyFx_G_card,.dshPmCardSlot .RyFx_G_cardOpen{border:0;border-radius:0;background:transparent}\n.dshPmCardSlot .RyFx_G_header{display:none}\n.dshPmCardSlot .RyFx_G_body{border-top:0;margin:0;padding:0;display:block}\n.dshPmCardSlot details.dshSettingsDisclosure{border:0;border-radius:0;background:transparent;padding:0;margin:0}\n.dshPmCardSlot details.dshSettingsDisclosure>summary{display:none}\n.dshPmCardSlot details.dshSettingsDisclosure[open]>summary{margin-bottom:0}\n.dshPmOverlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.32)}\n.dshPmDialog{display:flex;flex-direction:column;width:min(720px,100%);max-height:min(84vh,860px);border:.5px solid var(--dsw-alias-border-l2);border-radius:16px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 18px 48px rgba(0,0,0,.18);overflow:hidden}\n.dshPmDialog[data-wide=\"true\"]{width:min(920px,100%)}\n.dshPmDialogHead{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:.5px solid var(--dsw-alias-border-l3)}\n.dshPmDialogHead h2{margin:0;font-size:16px;line-height:24px;font-weight:500}\n.dshPmDialogClose{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}\n.dshPmDialogClose:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}\n.dshPmDialogBody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:20px 24px 24px}\n.dshPmDialogBody .dshPluginMarket{max-width:none}\n.dshPmDialogBody .dshPluginInstall{margin:0!important}\n.dshPmDialogBody .dshPluginMarket>h3{display:none}\n.dshPmDialogBody .dshPluginMarketToolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}\n.dshPmDialogBody .dshPluginMarketToolbar input{flex:1 1 260px;min-width:0;height:32px;box-sizing:border-box;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md,12px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none}\n.dshPmDialogBody .dshPluginBtn{display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;height:32px;padding:0 12px;border:.5px solid transparent;border-radius:var(--dsw-radius-md,12px);background:transparent;box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap}\n.dshPmDialogBody .dshPluginBtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}\n.dshPmDialogBody .dshPluginBtn:disabled{opacity:.4;cursor:default}\n.dshPmDialogBody .dshPluginBtnPrimary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);box-shadow:none}\n@media (max-width:820px){.dshPmBody{grid-template-columns:200px minmax(0,1fr)}.dshPmDetail{padding:24px 20px 32px}}";
 
         if (typeof document !== "undefined") {
             let tag = document.querySelector("style[data-plugin-center-controls]");
@@ -459,15 +462,15 @@ window.__ModuleLoader__.load({
                 tag.dataset.pluginCenterControls = "1";
                 document.head.appendChild(tag);
             }
-            tag.textContent = pluginCenterControlsCss;
+            tag.textContent = pluginCenterControlsCss + pluginCenterWorkspaceCss;
         }        async function pluginOperationRequest(input,signal){
             const response=await fetch("/__dsh-plugin-manager",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input),signal});
             const value=await response.json();if(!response.ok)throw new Error(value.error||"插件操作失败");return value;
         }
         function pluginOperationActive(operation){return operation&&["running","cancelling","awaiting-client","rolling-back","committing"].includes(operation.phase);}
-        function PluginInstallControls(){
+        function PluginInstallControls({initialAction}={}){
             
-            const [spec,setSpec]=react.useState(""),[registry,setRegistry]=react.useState(""),[action,setAction]=react.useState("add"),[sending,setSending]=react.useState(false),[confirm,setConfirm]=react.useState(false),[error,setError]=react.useState(""),[operation,setOperation]=react.useState(null),[configurationError,setConfigurationError]=react.useState(""),[clientFailures,setClientFailures]=react.useState([]);
+            const [spec,setSpec]=react.useState(""),[registry,setRegistry]=react.useState(""),[action,setAction]=react.useState(initialAction||"add"),[sending,setSending]=react.useState(false),[confirm,setConfirm]=react.useState(false),[error,setError]=react.useState(""),[operation,setOperation]=react.useState(null),[configurationError,setConfigurationError]=react.useState(""),[clientFailures,setClientFailures]=react.useState([]);
             const alive=react.useRef(false),generation=react.useRef(0),inFlight=react.useRef(false);
             react.useEffect(()=>{
                 alive.current=true;const abort=new AbortController();let timer,disposed=false;
@@ -662,6 +665,7 @@ window.__ModuleLoader__.load({
 				t,
 				titleKey: "webSearchTitle",
 				descriptionKey: "webSearchDescription",
+				initialOpen: props.initialOpen,
 				state,
 				onSave: props.save,
 				onDiscard: props.discard,
@@ -730,6 +734,7 @@ window.__ModuleLoader__.load({
 				t,
 				titleKey: "knowledgeTitle",
 				descriptionKey: "knowledgeDescription",
+				initialOpen: props.initialOpen,
 				state,
 				onSave: props.save,
 				onDiscard: props.discard,
@@ -763,6 +768,7 @@ window.__ModuleLoader__.load({
 				t,
 				titleKey: "memoryTitle",
 				descriptionKey: "memoryDescription",
+				initialOpen: props.initialOpen,
 				state,
 				onSave: props.save,
 				onDiscard: props.discard,
@@ -1512,18 +1518,268 @@ window.__ModuleLoader__.load({
 					};
 				}
 			} } });
-			ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"plugin-center",locale:NS,children:{"plugin-center.inventory":{kind:"single",scope:"root"}}},props=>{
-                return react.createElement("section",{className:"dshPluginCenter"},
-                    react.createElement("div",{className:"dshPluginCenterInner"},
-                        react.createElement("header",{className:"dshPluginCenterHeader"},
-                            react.createElement("div",null,
-                                react.createElement("h1",null,"插件中心"),
-                                react.createElement("p",null,"管理已安装插件、配置与安装来源")),
-                            react.createElement("div",{className:"dshPluginCenterActions"},
-                                react.createElement("button",{type:"button",className:"dshPluginBtn",onClick:()=>window.dispatchEvent(new CustomEvent("dsh-open-settings",{detail:{section:"plugins"}}))},"插件配置"))),
-                        react.createElement(PluginInstallControls),
-                        react.createElement("div",{className:"dshPluginCenterInventory"},props.renderSlot("plugin-center.inventory",{}))));
-            }));
+//#region Plugin center workspace (aligned with official Plugins workspace)
+			const pmArtUid = () => "dshPm" + String((0, react.useId)()).replace(/[^a-zA-Z0-9]/g, "");
+			const PmArtTerminal = ({ size = 22 }) => react.createElement("svg", { width: size, height: size, viewBox: "0 0 36 36", fill: "none", "aria-hidden": true },
+				react.createElement("path", { d: "M10 11L16.606 17.606C16.6841 17.6841 16.6841 17.8107 16.606 17.8888L10 24.4948", stroke: "#679EFE", strokeWidth: 3.5 }),
+				react.createElement("path", { d: "M20.1211 24.4946H26.8685", stroke: "#679EFE", strokeWidth: 3.5 }));
+			const PmArtLoop = ({ size = 22 }) => {
+				const uid = pmArtUid();
+				return react.createElement("svg", { width: size, height: size, viewBox: "0 0 36 36", fill: "none", "aria-hidden": true },
+					react.createElement("path", { d: "M18.0486 28.4901C12.0858 28.4901 7.25195 23.6562 7.25195 17.6934C13.2148 17.6934 18.0486 22.5272 18.0486 28.4901Z", fill: "#A797FC" }),
+					react.createElement("path", { d: "M18.0486 6.89667C12.0858 6.89667 7.25195 11.7305 7.25195 17.6934C13.2148 17.6934 18.0486 12.8595 18.0486 6.89667Z", fill: "url(#" + uid + "a)" }),
+					react.createElement("path", { d: "M18.0485 28.4901C24.0114 28.4901 28.8452 23.6562 28.8452 17.6934C22.8824 17.6934 18.0485 22.5272 18.0485 28.4901Z", fill: "#4561EE" }),
+					react.createElement("path", { d: "M18.0485 6.89667C24.0114 6.89667 28.8452 11.7305 28.8452 17.6934C22.8824 17.6934 18.0485 12.8595 18.0485 6.89667Z", fill: "#658EFF" }),
+					react.createElement("defs", null, react.createElement("linearGradient", { id: uid + "a", x1: "16.7911", y1: "16.1655", x2: "8.98192", y2: "8.74289", gradientUnits: "userSpaceOnUse" }, react.createElement("stop", { stopColor: "#A23AE7" }), react.createElement("stop", { offset: "1", stopColor: "#E2E2E2" }))));
+			};
+			const PmArtSubagent = ({ size = 22 }) => {
+				const uid = pmArtUid();
+				return react.createElement("svg", { width: size, height: size, viewBox: "0 0 36 36", fill: "none", "aria-hidden": true },
+					react.createElement("rect", { x: "14.9893", y: "15.1877", width: "12.2365", height: "12.2365", rx: "2", fill: "url(#" + uid + "a)", fillOpacity: "0.8" }),
+					react.createElement("rect", { x: "8.87109", y: "9.0697", width: "12.2365", height: "12.2365", rx: "2", fill: "url(#" + uid + "b)", fillOpacity: "0.8" }),
+					react.createElement("defs", null,
+						react.createElement("linearGradient", { id: uid + "a", x1: "21.1075", y1: "15.1877", x2: "21.1075", y2: "27.4243", gradientUnits: "userSpaceOnUse" }, react.createElement("stop", { stopColor: "#45E7A4" }), react.createElement("stop", { offset: "1", stopColor: "#05909D" })),
+						react.createElement("linearGradient", { id: uid + "b", x1: "14.9894", y1: "9.0697", x2: "14.9894", y2: "21.3063", gradientUnits: "userSpaceOnUse" }, react.createElement("stop", { stopColor: "#69B9FF" }), react.createElement("stop", { offset: "1", stopColor: "#324DE2" }))));
+			};
+			const PmArtSearch = ({ size = 22 }) => {
+				const uid = pmArtUid();
+				return react.createElement("svg", { width: size, height: size, viewBox: "0 0 36 36", fill: "none", "aria-hidden": true },
+					react.createElement("path", { d: "M26.5362 26.9865L22.3813 22.8317", stroke: "#658EFF", strokeWidth: "3" }),
+					react.createElement("g", { clipPath: "url(#" + uid + "ring)" },
+						react.createElement("g", { transform: "matrix(0.0119394 -0.00173904 0.00173904 0.0119394 15.7661 16.2159)" },
+							react.createElement("foreignObject", { x: "-958.94", y: "-958.94", width: "1917.88", height: "1917.88" },
+								react.createElement("div", { style: { background: "conic-gradient(from 90deg, rgb(65, 225, 172) 0deg, rgb(101, 142, 255) 62.0619deg, rgb(65, 225, 172) 360deg)", height: "100%", width: "100%" } })))),
+					react.createElement("defs", null, react.createElement("clipPath", { id: uid + "ring" }, react.createElement("path", { d: "M21.9717 16.2159H19.9717C19.9717 18.5386 18.0888 20.4215 15.7661 20.4215V22.4215V24.4215C20.2979 24.4215 23.9717 20.7478 23.9717 16.2159H21.9717ZM15.7661 22.4215V20.4215C13.4434 20.4215 11.5605 18.5386 11.5605 16.2159H9.56055H7.56055C7.56055 20.7478 11.2343 24.4215 15.7661 24.4215V22.4215ZM9.56055 16.2159H11.5605C11.5605 13.8933 13.4434 12.0104 15.7661 12.0104V10.0104V8.01038C11.2343 8.01038 7.56055 11.6841 7.56055 16.2159H9.56055ZM15.7661 10.0104V12.0104C18.0888 12.0104 19.9717 13.8933 19.9717 16.2159H21.9717H23.9717C23.9717 11.6841 20.2979 8.01038 15.7661 8.01038V10.0104Z" }))));
+			};
+			const PmArtDefault = ({ size = 22 }) => {
+				const uid = pmArtUid();
+				return react.createElement("svg", { width: size, height: size, viewBox: "0 0 36 36", fill: "none", "aria-hidden": true },
+					react.createElement("path", { d: "M24.6294 8.63696C26.2862 8.63705 27.6294 9.98016 27.6294 11.637V12.7825C27.6292 14.4391 26.2861 15.7824 24.6294 15.7825H23.4839C22.6519 15.7825 21.5454 16.3459 21.5454 17.1778V18.1573C21.5454 18.7757 22.216 19.1966 22.8345 19.1965H24.6294C26.2861 19.1965 27.6292 20.5398 27.6294 22.1965V23.9924C27.6292 25.6491 26.2861 26.9924 24.6294 26.9924H22.8345C21.1778 26.9924 19.8347 25.649 19.8345 23.9924V22.1965C19.8345 21.7148 19.4957 21.2327 19.014 21.2327H16.4792C15.7975 21.2327 15.3374 22.0061 15.3374 22.6877V23.8333C15.3373 25.49 13.9942 26.8333 12.3374 26.8333H11.1919C9.53509 26.8333 8.19198 25.49 8.19189 23.8333V22.6877C8.19189 21.0309 9.53504 19.6877 11.1919 19.6877H12.3374C13.1964 19.6877 14.3999 19.0959 14.3999 18.2369V16.0185C14.3999 14.9518 15.2646 14.0872 16.3312 14.0872H19.435C20.0596 14.0872 20.484 13.4071 20.4839 12.7825V11.637C20.4839 9.98011 21.827 8.63696 23.4839 8.63696H24.6294ZM13.4116 11.2468C13.4116 12.6882 12.2431 13.8567 10.8018 13.8567C9.36037 13.8567 8.19189 12.6882 8.19189 11.2468C8.19189 9.80544 9.36037 8.63696 10.8018 8.63696C12.2431 8.63696 13.4116 9.80544 13.4116 11.2468Z", fill: "url(#" + uid + "a)" }),
+					react.createElement("defs", null, react.createElement("linearGradient", { id: uid + "a", x1: "15.1481", y1: "9.94188", x2: "15.1481", y2: "13.6375", gradientUnits: "userSpaceOnUse" }, react.createElement("stop", { stopColor: "#54ECE7" }), react.createElement("stop", { offset: "1", stopColor: "#658EFF" }))));
+			};
+			const PmIcon = ({ name, size = 13 } = {}) => {
+				const p = { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
+				if (name === "refresh") return react.createElement("svg", p, react.createElement("path", { d: "M13.5 8a5.5 5.5 0 1 1-1.61-3.89" }), react.createElement("path", { d: "M13.5 2.5v3h-3" }));
+				if (name === "plus") return react.createElement("svg", p, react.createElement("path", { d: "M8 3v10M3 8h10" }));
+				if (name === "chevron") return react.createElement("svg", p, react.createElement("path", { d: "M4 6l4 4 4-4" }));
+				if (name === "search") return react.createElement("svg", p, react.createElement("circle", { cx: "7", cy: "7", r: "4.2" }), react.createElement("path", { d: "M10.2 10.2L13.5 13.5" }));
+				return react.createElement("svg", p, react.createElement("path", { d: "M4 4l8 8M12 4l-8 8" }));
+			};
+			const PM_BUILTIN_META = {
+				"bash": { label: "终端", desc: "限制 agent 运行的每一条命令。", Art: PmArtTerminal },
+				"agent-loop": { label: "Agent 循环", desc: "Agent 如何派发工具调用。", Art: PmArtLoop },
+				"web-search": { label: "网页搜索", desc: "搜索服务及请求设置。", Art: PmArtSearch },
+				"knowledge": { label: "知识库", desc: "智能体可检索并引用的文档知识库。", Art: PmArtDefault },
+				"memory": { label: "记忆与上下文", desc: "跨会话记忆、学习与上下文自动压缩。", Art: PmArtDefault },
+				"feedback-delivery": { label: "反馈投递", desc: "把会话中的反馈发送到配置的收集端。", Art: PmArtDefault },
+				"dsh-better-sidebar": { label: "侧边栏增强", desc: "扩展侧边栏的布局与快捷操作。", Art: PmArtDefault },
+				"computer-use": { label: "Computer Use", desc: "让智能体查看并操作远程设备桌面。", Art: PmArtDefault }
+			};
+			const PM_HOST_META = {
+				"dsh-schedule": { label: "定时提醒", desc: "按计划自动运行任务或发送提醒。" },
+				"dsh-better-sidebar": { label: "侧边栏增强", desc: "扩展侧边栏的布局与快捷操作。" },
+				"dsh-context-jump": { label: "上下文跳转", desc: "在会话中快速定位与跳转上下文。" },
+				"dsh-auto-review": { label: "自动授权审查", desc: "自动审查工具调用的授权请求。" },
+				"dsh-sidebar-workbench-suite": { label: "侧栏工作台", desc: "侧栏工作台扩展套件。" },
+				"dsh-voice-input": { label: "语音输入", desc: "用语音转文字的方式输入消息。" },
+				"dsh-time-context": { label: "时间上下文", desc: "向会话注入当前时间信息。" },
+				"dsh-artifacts": { label: "产物", desc: "生成、保存并展示文件产物。" }
+			};
+			const pmShortName = (name) => String(name || "").replace(/^@deepseek-ai\//, "").replace(/^dsh-/, "");
+			const pmHostMeta = (entry) => {
+				const direct = PM_HOST_META[entry.moduleName] || PM_HOST_META[pmShortName(entry.moduleName)];
+				return direct || { label: pmShortName(entry.moduleName) || entry.entryId, desc: "宿主插件 · " + entry.moduleName };
+			};
+			const pmBuiltinCatalog = () => {
+				let entries = [];
+				try { entries = ctx.slots.entries("settings.plugin.item") || []; } catch { entries = []; }
+				const seen = new Set(), ordered = [];
+				const rows = entries.map((entry) => ({ id: entry.options && entry.options.id, order: entry.options && entry.options.order || 0 })).filter((row) => Boolean(row.id)).sort((a, b) => a.order - b.order);
+				for (const row of rows) if (!seen.has(row.id)) { seen.add(row.id); ordered.push(row.id); }
+				return ordered.map((id) => {
+					const meta = PM_BUILTIN_META[id] || { label: id, desc: "配置该插件的运行参数。", Art: PmArtDefault };
+					return { id, label: meta.label, desc: meta.desc, Art: meta.Art };
+				});
+			};
+			async function pmFetchHostEntries() {
+				const rpcId = "pm-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+				const response = await fetch("/api/pluginInventory.list", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "client-request", rpcId, method: "pluginInventory.list", payload: {} }) });
+				if (!response.ok) throw new Error("pluginInventory.list HTTP " + response.status);
+				const envelope = await response.json();
+				const value = envelope && (envelope.result && envelope.result.value || envelope.value);
+				if (!value || !Array.isArray(value.entries)) throw new Error("invalid plugin inventory response");
+				return value.entries;
+			}
+			function PluginCenterSettingSlot({ renderSlot, id, refreshTick }) {
+				const h = react.createElement;
+				const hostRef = react.useRef(null);
+				const [empty, setEmpty] = react.useState(false);
+				react.useEffect(() => {
+					let alive = true;
+					const check = () => {
+						if (!alive || !hostRef.current) return;
+						const slot = hostRef.current.querySelector('[data-slot="plugin-center.setting"]');
+						setEmpty(!slot || slot.children.length === 0);
+					};
+					const t1 = setTimeout(check, 260), t2 = setTimeout(check, 1000);
+					return () => { alive = false; clearTimeout(t1); clearTimeout(t2); };
+				}, [id, refreshTick]);
+				return h("div", { className: "dshPmDetailSection dshPmCardSlot", ref: hostRef },
+					renderSlot ? renderSlot("plugin-center.setting", { initialOpen: true, selectedId: id }) : null,
+					empty ? h("p", { className: "dshPmMuted" }, "此插件没有需要配置的设置项。") : null);
+			}
+			function PluginCenterWorkspace(props) {
+				const h = react.createElement;
+				const [query, setQuery] = react.useState("");
+				const [selected, setSelected] = react.useState(null);
+				const [hostEntries, setHostEntries] = react.useState([]);
+				const [hostStatus, setHostStatus] = react.useState("loading");
+				const [refreshing, setRefreshing] = react.useState(false);
+				const [refreshTick, setRefreshTick] = react.useState(0);
+				const [expanded, setExpanded] = react.useState({});
+				const [menuOpen, setMenuOpen] = react.useState(false);
+				const [dialog, setDialog] = react.useState(null);
+				const addGroupRef = react.useRef(null);
+				const mounted = react.useRef(true);
+				react.useEffect(() => {
+					mounted.current = true;
+					return () => { mounted.current = false; };
+				}, []);
+				react.useEffect(() => {
+					let alive = true;
+					Promise.resolve().then(pmFetchHostEntries).then((entries) => {
+						if (!alive) return;
+						setHostEntries(entries); setHostStatus("ready");
+					}, () => {
+						if (!alive) return;
+						setHostStatus("error");
+					}).finally(() => { if (alive) setRefreshing(false); });
+					return () => { alive = false; };
+				}, [refreshTick]);
+				react.useEffect(() => {
+					const onChange = () => setRefreshTick((value) => value + 1);
+					window.addEventListener("dsh-plugin-center-changed", onChange);
+					return () => window.removeEventListener("dsh-plugin-center-changed", onChange);
+				}, []);
+				react.useEffect(() => {
+					if (!menuOpen) return;
+					const onDown = (event) => { if (addGroupRef.current && !addGroupRef.current.contains(event.target)) setMenuOpen(false); };
+					const onKey = (event) => { if (event.key === "Escape") setMenuOpen(false); };
+					document.addEventListener("pointerdown", onDown);
+					document.addEventListener("keydown", onKey);
+					return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+				}, [menuOpen]);
+				react.useEffect(() => {
+					if (!dialog) return;
+					const onKey = (event) => { if (event.key === "Escape") { event.stopPropagation(); setDialog(null); } };
+					document.addEventListener("keydown", onKey, true);
+					return () => document.removeEventListener("keydown", onKey, true);
+				}, [dialog]);
+				const builtin = pmBuiltinCatalog();
+				const hosts = hostEntries.map((entry) => {
+					const meta = pmHostMeta(entry);
+					return { kind: "host", key: "host:" + entry.entryId, id: entry.entryId, entryId: entry.entryId, moduleName: entry.moduleName, enabled: entry.enabled === true, label: meta.label, desc: meta.desc, Art: PmArtDefault };
+				});
+				const groups = [
+					{ id: "builtin", label: "内置", items: builtin.map((item) => ({ ...item, kind: "builtin", key: "builtin:" + item.id })) },
+					{ id: "host", label: "实验性", items: hosts, limit: 5 }
+				];
+				const normalized = query.trim().toLocaleLowerCase();
+				const searching = normalized.length > 0;
+				const filterItem = (item) => !searching || [item.label, item.desc, item.id || "", item.moduleName || ""].join(" ").toLocaleLowerCase().includes(normalized);
+				const visibleGroups = groups.map((group) => ({ ...group, filtered: group.items.filter(filterItem) })).filter((group) => group.filtered.length > 0);
+				const refresh = () => { setRefreshing(true); setRefreshTick((value) => value + 1); };
+				const renderGroup = (group) => {
+					const limit = group.limit || 0;
+					const expandedNow = searching || !limit || Boolean(expanded[group.id]) || group.filtered.length <= limit;
+					let visible = group.filtered;
+					if (!expandedNow) {
+						visible = group.filtered.slice(0, limit);
+						if (selected && selected.key) {
+							const selIndex = group.filtered.findIndex((item) => item.key === selected.key);
+							if (selIndex >= limit) visible = [...visible.slice(0, limit - 1), group.filtered[selIndex]];
+						}
+					}
+					const remaining = searching || !limit ? 0 : Math.max(0, group.filtered.length - limit);
+					return h("section", { className: "dshPmGroup", key: group.id, "data-mine-group": group.id },
+						h("div", { className: "dshPmGroupHeader" }, h("h2", { className: "dshPmGroupHeading" }, group.label)),
+						h("div", { className: "dshPmEntries" }, visible.map((item) => {
+							const active = selected && selected.key === item.key;
+							return h("div", { key: item.key, className: "dshPmEntryRow", "data-enabled": item.kind === "host" ? String(item.enabled) : undefined },
+								h("button", {
+									type: "button", className: "dshPmEntry", "aria-label": item.label, "aria-current": active ? "page" : undefined,
+									onClick: () => setSelected({ key: item.key, kind: item.kind, id: item.id, title: item.label, desc: item.desc })
+								},
+									h("span", { className: "dshPmEntryIcon", "data-muted": item.kind === "host" && item.enabled === false ? "true" : undefined, "aria-hidden": true }, h(item.Art, { size: 22 })),
+									h("span", { className: "dshPmEntryLabel" }, item.label)));
+						})),
+						remaining > 0 && h("button", {
+							type: "button", className: "dshPmExpand", "aria-expanded": expandedNow,
+							onClick: () => setExpanded((previous) => ({ ...previous, [group.id]: !previous[group.id] }))
+						}, expandedNow ? "收起" : "展开其余 " + remaining + " 项"));
+				};
+				const renderSinglePluginSetting = (slotName, slotProps) => props.renderSlot(slotName, slotProps || {});
+				const renderPluginCenterItemDetail = (item) => props.renderSlot("plugin-center.item", { entryId: item.id, title: item.title, description: item.desc });
+				let detail;
+				if (!selected) {
+					detail = h("div", { className: "dshPmEmpty" },
+						h("span", { className: "dshPmEmptyArt", "aria-hidden": true }),
+						h("h2", null, "管理和配置你的插件"),
+						h("p", null, "在这里配置官方插件，安装和管理其他插件"));
+				} else if (selected.kind === "builtin") {
+					const meta = builtin.find((item) => item.id === selected.id);
+					detail = h("div", { className: "dshPmDetailInner", key: "builtin-" + selected.id + "-" + refreshTick },
+						h("div", { className: "dshPmDetailHead" }, h("span", { className: "dshPmDetailArt" }, h(meta && meta.Art || PmArtDefault, { size: 28 }))),
+						h("div", { className: "dshPmDetailMain" },
+							h("h1", { className: "dshPmDetailTitle" }, meta && meta.label || selected.title),
+							h("p", { className: "dshPmDetailDesc" }, meta && meta.desc || selected.desc)),
+						h(PluginCenterSettingSlot, { renderSlot: renderSinglePluginSetting, id: selected.id, refreshTick }));
+				} else {
+					detail = h("div", { className: "dshPmDetailInner", key: "host-" + selected.id + "-" + refreshTick },
+						renderPluginCenterItemDetail(selected));
+				}
+				const menuItems = [
+					{ id: "add", label: "从来源安装…", onSelect: () => { setMenuOpen(false); setDialog({ kind: "install", mode: "add" }); } },
+					{ id: "remove", label: "移除插件…", onSelect: () => { setMenuOpen(false); setDialog({ kind: "install", mode: "remove" }); } },
+					{ id: "market", label: "浏览插件市场…", onSelect: () => { setMenuOpen(false); setDialog({ kind: "market" }); } }
+				];
+				const dialogNode = dialog && h("div", { className: "dshPmOverlay", onMouseDown: (event) => { if (event.target === event.currentTarget) setDialog(null); } },
+					h("div", { className: "dshPmDialog", role: "dialog", "aria-modal": "true", "aria-label": dialog.kind === "market" ? "插件市场" : (dialog.mode === "remove" ? "移除插件" : "添加插件"), "data-wide": dialog.kind === "market" ? "true" : undefined },
+						h("header", { className: "dshPmDialogHead" },
+							h("h2", null, dialog.kind === "market" ? "插件市场" : (dialog.mode === "remove" ? "移除插件" : "添加插件")),
+							h("button", { type: "button", className: "dshPmDialogClose", "aria-label": "关闭", onClick: () => setDialog(null) }, h("span", { className: "dshPmIcon" }, h(PmIcon, { name: "close" })))),
+						h("div", { className: "dshPmDialogBody" },
+							dialog.kind === "market" ? h(DiscoverTab) : h(PluginInstallControls, { key: dialog.mode, initialAction: dialog.mode }))));
+				return h("section", { className: "dshPmPage", "data-plugin-panel": "", "aria-busy": refreshing || hostStatus === "loading" },
+					h("header", { className: "dshPmBar" },
+						h("h1", { className: "dshPmTitle" }, "插件"),
+						h("div", { className: "dshPmToolbar" },
+							h("button", { type: "button", className: "dshPmBtn", disabled: refreshing, "aria-label": "刷新", "aria-busy": refreshing || undefined, onClick: refresh },
+								h("span", { className: refreshing ? "dshPmIcon dshPmIconSpin" : "dshPmIcon" }, h(PmIcon, { name: "refresh" })), "刷新"),
+							h("div", { className: "dshPmAddGroup", ref: addGroupRef },
+								h("button", { type: "button", className: "dshPmBtn dshPmBtnPrimary dshPmAddMain", "aria-label": "添加插件", onClick: () => { setMenuOpen(false); setDialog({ kind: "install", mode: "add" }); } },
+									h("span", { className: "dshPmIcon" }, h(PmIcon, { name: "plus" })), "添加插件"),
+								h("button", { type: "button", className: "dshPmBtn dshPmBtnPrimary dshPmAddMore", "aria-label": "更多添加方式", "aria-haspopup": "menu", "aria-expanded": menuOpen, onClick: () => setMenuOpen((value) => !value) },
+									h("span", { className: "dshPmIcon" }, h(PmIcon, { name: "chevron", size: 12 }))),
+								menuOpen && h("div", { className: "dshPmMenu", role: "menu" }, menuItems.map((item) => h("button", { key: item.id, type: "button", role: "menuitem", className: "dshPmMenuItem", onClick: item.onSelect }, item.label)))))),
+					h("div", { className: "dshPmBody" },
+						h("aside", { className: "dshPmNav" },
+							h("div", { className: "dshPmSearchHeader" },
+								h("div", { className: "dshPmSearchField" },
+									h("span", { className: "dshPmSearchLeading", "aria-hidden": true }, h(PmIcon, { name: "search", size: 11 })),
+									h("input", { className: "dshPmSearchInput", type: "text", role: "searchbox", value: query, placeholder: "搜索插件名称", "aria-label": "搜索插件名称", onChange: (event) => setQuery(event.target.value), onKeyDown: (event) => { if (event.key === "Escape") { event.preventDefault(); setQuery(""); } } }),
+									query.length > 0 && h("button", { type: "button", className: "dshPmSearchClear", "aria-label": "清除插件搜索", onMouseDown: (event) => event.preventDefault(), onClick: () => setQuery("") }, h(PmIcon, { name: "close", size: 12 })))),
+							h("div", { className: "dshPmScroll", "data-plugin-scroll-list": "" },
+								hostStatus === "loading" && hostEntries.length === 0 && h("p", { className: "dshPmSearchEmpty", role: "status" }, "正在读取插件…"),
+								visibleGroups.map(renderGroup),
+								searching && visibleGroups.length === 0 && h("p", { className: "dshPmSearchEmpty", role: "status" }, "未找到匹配的插件"),
+								hostStatus === "error" && hostEntries.length === 0 && h("p", { className: "dshPmSearchEmpty", role: "alert" }, "读取插件列表失败，请点击刷新重试。"))
+						),
+						h("div", { className: "dshPmDetail", "data-empty": !selected ? "true" : undefined }, detail)),
+					dialogNode);
+			}
+			//#endregion
+			ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"plugin-center",locale:NS,children:{"plugin-center.inventory":{kind:"single",scope:"root"},"plugin-center.item":{kind:"single",scope:"root"},"plugin-center.setting":{kind:"list",scope:"root"}}},PluginCenterWorkspace));
             const PluginCenterIcon=({size=16})=>react.createElement("svg",{width:size,height:size,viewBox:"0 0 16 16",fill:"none",stroke:"currentColor",strokeWidth:1,"aria-hidden":true},react.createElement("path",{key:0,d:"M7.84457 5.06199C11.6605 4.93876 14.7962 6.14848 14.8484 7.76397C14.8875 8.97461 13.1838 10.0696 10.7215 10.5942",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:1,d:"M5.12742 8.07731C5.00419 4.26138 6.21391 1.12568 7.8294 1.07351C9.04004 1.03441 10.135 2.73808 10.6596 5.20037",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:2,d:"M8.02457 10.6802C4.20865 10.8034 1.07294 9.5937 1.02077 7.97821C0.981678 6.76758 2.68535 5.67262 5.14763 5.14798",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:3,d:"M10.7476 7.89535C10.8708 11.7113 9.66109 14.847 8.0456 14.8991C6.83496 14.9382 5.74 13.2346 5.21536 10.7723",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}));
             ctx.slots.inject("sidebar.panellist",()=>ctx.slots.register({name:"sidebar.panellist",id:"plugin-center",order:30,label:()=>"插件"},props=>react.createElement(PluginCenterIcon,{size:props?.size})));
 			ctx.slots.inject("settings.section", () => ctx.slots.register({
@@ -1556,6 +1812,43 @@ window.__ModuleLoader__.load({
 					scope: "root"
 				} }
 			}, ConfigurablePluginsTab));
+			ctx.slots.inject("plugin-center.setting", function* () {
+				yield ctx.slots.register({
+					name: "plugin-center.setting",
+					id: "bash",
+					order: 0,
+					locale: NS,
+					inject: () => bash.inject()
+				}, (props) => props && props.selectedId === "bash" ? react.createElement(BashCard, props) : null);
+				yield ctx.slots.register({
+					name: "plugin-center.setting",
+					id: "agent-loop",
+					order: 10,
+					locale: NS,
+					inject: () => agentLoop.inject()
+				}, (props) => props && props.selectedId === "agent-loop" ? react.createElement(AgentLoopCard, props) : null);
+				yield ctx.slots.register({
+					name: "plugin-center.setting",
+					id: "web-search",
+					order: 20,
+					locale: NS,
+					inject: () => webSearch.inject()
+				}, (props) => props && props.selectedId === "web-search" ? react.createElement(WebSearchCard, props) : null);
+				yield ctx.slots.register({
+					name: "plugin-center.setting",
+					id: "knowledge",
+					order: 30,
+					locale: NS,
+					inject: () => knowledge.inject()
+				}, (props) => props && props.selectedId === "knowledge" ? react.createElement(KnowledgeCard, props) : null);
+				yield ctx.slots.register({
+					name: "plugin-center.setting",
+					id: "memory",
+					order: 40,
+					locale: NS,
+					inject: () => memory.inject()
+				}, (props) => props && props.selectedId === "memory" ? react.createElement(MemoryCard, props) : null);
+			});
 			ctx.slots.inject("settings.plugin.item", function* () {
 				yield ctx.slots.register({
 					name: "settings.plugin.item",

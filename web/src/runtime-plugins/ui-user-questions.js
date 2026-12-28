@@ -83,6 +83,32 @@ window.__ModuleLoader__.load({
 			get questions() {
 				return this.wait.payload.questions;
 			}
+			/** Recorded answers when this request is shown as a settled review card. */
+			get review() {
+				return this.wait.review ?? this.wait.payload.review;
+			}
+			/** Deadline metadata for a timed wait, when the Host supplied one. */
+			get timeout() {
+				return this.wait.timeout ?? this.wait.payload.timeout;
+			}
+			/** Auto-reject countdown metadata, when the Host supplied one. */
+			get autoReject() {
+				return this.wait.autoReject ?? this.wait.payload.autoReject;
+			}
+			/** Stop this client's continue countdown (official "takeTime"). */
+			takeTime() {
+				if (typeof this.wait.takeTime === "function") this.wait.takeTime();
+			}
+			/** Mark the user as editing so a pristine countdown freezes. */
+			engage() {
+				if (typeof this.wait.engage === "function") this.wait.engage();
+			}
+			holdFocus() {
+				if (typeof this.wait.holdFocus === "function") this.wait.holdFocus();
+			}
+			releaseFocus() {
+				if (typeof this.wait.releaseFocus === "function") this.wait.releaseFocus();
+			}
 			/**
 			* Deliver the whole answer batch; a rejected carrier receipt throws.
 			* @param answer - complete structured answer batch.
@@ -230,7 +256,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0dsh-css:D:\HermesTemp\deepseek-harness\packages\client\ui-user-questions\src\client\QuestionComposer.module.css.mjs
-		const css = ".UcYNVG_frame{padding:6px calc(var(--dsh-composer-side-clearance) + 16px) 10px;justify-content:center;display:flex}.UcYNVG_card{width:100%;max-width:var(--dsh-chat-content-width);border:1px solid var(--dsw-alias-border-l2-darkmode-thin);background:var(--dsw-specific-input-major);max-height:min(60vh,520px);box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);border-radius:20px;flex-direction:column;padding:0 0 10px;display:flex;overflow:hidden}.UcYNVG_card,.UcYNVG_card *{box-sizing:border-box}.UcYNVG_header{flex-shrink:0;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px 16px 0 24px;display:flex}.UcYNVG_headingBlock{min-width:0}.UcYNVG_eyebrow{color:var(--dsw-alias-label-tertiary);margin-bottom:5px;font-size:11px;line-height:16px}.UcYNVG_title{margin:0;font-size:16px;font-weight:500;line-height:22px}.UcYNVG_detail{margin:0 2px 8px}.UcYNVG_footerActions{flex-shrink:0;align-items:center;gap:12px;display:flex}.UcYNVG_pager{flex-shrink:0;align-items:center;gap:6px;display:flex}.UcYNVG_progress{color:var(--dsw-alias-label-secondary);white-space:nowrap;word-spacing:-2px;padding:0 4px;font-size:14px;font-weight:500;line-height:24px}.UcYNVG_iconButton{width:24px;height:24px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:999px;place-items:center;padding:0;display:grid}.UcYNVG_iconButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.UcYNVG_iconButton:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}.UcYNVG_body{overscroll-behavior:contain;flex-direction:column;flex:auto;min-height:0;display:flex;overflow-y:auto}.UcYNVG_options{flex-direction:column;gap:1px;margin:8px 0 0;padding:4px 12px;display:flex}.UcYNVG_option{width:100%;min-height:40px;color:inherit;text-align:left;cursor:pointer;background:0 0;border:1px solid #0000;border-radius:12px;flex-shrink:0;align-items:flex-start;gap:8px;padding:8px 12px 8px 8px;transition:background-color .12s,border-color .12s;display:flex}.UcYNVG_option:hover:not(:disabled),.UcYNVG_optionSelected{background:var(--dsw-alias-interactive-bg-hover)}.UcYNVG_optionSelected{border-color:var(--dsw-alias-border-l2)}.UcYNVG_option:disabled{cursor:default}.UcYNVG_number{background:var(--dsw-alias-bg-overlay);width:20px;height:20px;color:var(--dsw-alias-label-secondary);border-radius:6px;flex:0 0 20px;place-items:center;margin-top:2px;font-size:12px;font-weight:500;line-height:18px;display:grid}.UcYNVG_checkbox{flex:0 0 20px;place-items:center;width:20px;height:20px;margin-top:2px;display:grid}.UcYNVG_checkbox:before{content:\"\";border:1px solid var(--dsw-alias-border-l4);border-radius:4px;grid-area:1/1;width:14px;height:14px;transition:background-color .12s,border-color .12s}.UcYNVG_checkbox>svg{grid-area:1/1}.UcYNVG_checkboxChecked{color:var(--dsw-alias-label-primary-foreground)}.UcYNVG_checkboxChecked:before{border-color:var(--dsw-alias-label-primary);background:var(--dsw-alias-label-primary)}.UcYNVG_optionCopy{flex:1;min-width:0}.UcYNVG_optionLine{flex-wrap:wrap;align-items:baseline;gap:2px 6px;display:flex}.UcYNVG_optionLabel{font-size:14px;font-weight:500;line-height:24px}.UcYNVG_badge{background:var(--dsw-specific-sidebar-nav-item-active-accent);color:var(--dsw-alias-button-info-fill);border-radius:6px;padding:0 4px;font-size:11px;font-weight:600;line-height:18px}.UcYNVG_description{color:var(--dsw-alias-label-tertiary);font-size:14px;font-weight:400;line-height:24px}.UcYNVG_customRow{border:1px solid #0000;border-radius:12px;flex-shrink:0;align-items:flex-start;gap:8px;width:100%;min-height:40px;padding:8px 12px 8px 8px;transition:background-color .12s,border-color .12s;display:flex}.UcYNVG_customRow:hover,.UcYNVG_customRow:focus-within,.UcYNVG_customRowActive{background:var(--dsw-alias-interactive-bg-hover)}.UcYNVG_customRow:focus-within,.UcYNVG_customRowActive{border-color:var(--dsw-alias-border-l2)}.UcYNVG_customInput{min-width:0;color:var(--dsw-alias-label-primary);caret-color:var(--dsw-alias-state-business-primary);font:inherit;background:0 0;border:none;outline:none;flex:1;padding:0;font-size:14px;line-height:24px}.UcYNVG_customInput::placeholder{color:var(--dsw-alias-label-caption)}.UcYNVG_customTextarea{resize:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-module-platform);min-height:64px;max-height:140px;color:var(--dsw-alias-label-primary);caret-color:var(--dsw-alias-state-business-primary);font:inherit;border-radius:10px;outline:none;flex-shrink:0;margin:0 12px;padding:8px 12px;font-size:14px;line-height:24px;display:block}.UcYNVG_customTextarea:focus{border-color:var(--dsw-alias-state-business-primary)}.UcYNVG_customTextarea::placeholder{color:var(--dsw-alias-label-caption)}.UcYNVG_footer{flex-shrink:0;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:0 10px 0 18px;display:flex}.UcYNVG_feedback{min-height:16px;color:var(--dsw-alias-state-error-primary);text-align:right;flex:1;font-size:11px;line-height:16px}@media (width<=720px){.UcYNVG_card{border-radius:16px}.UcYNVG_header{padding:10px 12px 0 18px}.UcYNVG_options{padding:4px 8px}.UcYNVG_title{font-size:15px;line-height:21px}.UcYNVG_option,.UcYNVG_customRow{padding:8px 6px}.UcYNVG_footer{align-items:flex-end;padding:0 10px}.UcYNVG_footerActions{flex-shrink:0}}@media (prefers-reduced-motion:reduce){.UcYNVG_option,.UcYNVG_customRow{transition:none}}";
+		const css = ".UcYNVG_frame{padding:6px calc(var(--dsh-composer-side-clearance) + 16px) 10px;justify-content:center;display:flex}.UcYNVG_card{width:100%;max-width:var(--dsh-chat-content-width);border:1px solid var(--dsw-alias-border-l2-darkmode-thin);background:var(--dsw-specific-input-major);max-height:min(60vh,520px);box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);border-radius:20px;flex-direction:column;padding:0 0 10px;display:flex;overflow:hidden}.UcYNVG_card,.UcYNVG_card *{box-sizing:border-box}.UcYNVG_header{flex-shrink:0;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px 16px 0 24px;display:flex}.UcYNVG_headingBlock{min-width:0}.UcYNVG_eyebrow{color:var(--dsw-alias-label-tertiary);margin-bottom:5px;font-size:11px;line-height:16px}.UcYNVG_title{margin:0;font-size:16px;font-weight:500;line-height:22px}.UcYNVG_cardMinimized{padding-bottom:0}.UcYNVG_cardMinimized .UcYNVG_header{align-items:center;padding:10px 16px 10px 24px}.UcYNVG_cardMinimized .UcYNVG_title{color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.UcYNVG_waitBadge{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}.UcYNVG_reviewNote{color:var(--dsw-alias-label-secondary);margin:6px 16px 0;font-size:12px;line-height:18px}.UcYNVG_expandToggle{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;background:0 0;border:none;color:inherit;font:inherit;cursor:pointer;padding:0}.UcYNVG_detail{margin:0 2px 8px}.UcYNVG_footerActions{flex-shrink:0;align-items:center;gap:12px;display:flex}.UcYNVG_pager{flex-shrink:0;align-items:center;gap:6px;display:flex}.UcYNVG_progress{color:var(--dsw-alias-label-secondary);white-space:nowrap;word-spacing:-2px;padding:0 4px;font-size:14px;font-weight:500;line-height:24px}.UcYNVG_iconButton{width:24px;height:24px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:999px;place-items:center;padding:0;display:grid}.UcYNVG_iconButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.UcYNVG_iconButton:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}.UcYNVG_body{overscroll-behavior:contain;flex-direction:column;flex:auto;min-height:0;display:flex;overflow-y:auto}.UcYNVG_options{flex-direction:column;gap:1px;margin:8px 0 0;padding:4px 12px;display:flex}.UcYNVG_option{width:100%;min-height:40px;color:inherit;text-align:left;cursor:pointer;background:0 0;border:1px solid #0000;border-radius:12px;flex-shrink:0;align-items:flex-start;gap:8px;padding:8px 12px 8px 8px;transition:background-color .12s,border-color .12s;display:flex}.UcYNVG_option:hover:not(:disabled),.UcYNVG_optionSelected{background:var(--dsw-alias-interactive-bg-hover)}.UcYNVG_optionSelected{border-color:var(--dsw-alias-border-l2)}.UcYNVG_option:disabled{cursor:default}.UcYNVG_number{background:var(--dsw-alias-bg-overlay);width:20px;height:20px;color:var(--dsw-alias-label-secondary);border-radius:6px;flex:0 0 20px;place-items:center;margin-top:2px;font-size:12px;font-weight:500;line-height:18px;display:grid}.UcYNVG_checkbox{flex:0 0 20px;place-items:center;width:20px;height:20px;margin-top:2px;display:grid}.UcYNVG_checkbox:before{content:\"\";border:1px solid var(--dsw-alias-border-l4);border-radius:4px;grid-area:1/1;width:14px;height:14px;transition:background-color .12s,border-color .12s}.UcYNVG_checkbox>svg{grid-area:1/1}.UcYNVG_checkboxChecked{color:var(--dsw-alias-label-primary-foreground)}.UcYNVG_checkboxChecked:before{border-color:var(--dsw-alias-label-primary);background:var(--dsw-alias-label-primary)}.UcYNVG_optionCopy{flex:1;min-width:0}.UcYNVG_optionLine{flex-wrap:wrap;align-items:baseline;gap:2px 6px;display:flex}.UcYNVG_optionLabel{font-size:14px;font-weight:500;line-height:24px}.UcYNVG_badge{background:var(--dsw-specific-sidebar-nav-item-active-accent);color:var(--dsw-alias-button-info-fill);border-radius:6px;padding:0 4px;font-size:11px;font-weight:600;line-height:18px}.UcYNVG_description{color:var(--dsw-alias-label-tertiary);font-size:14px;font-weight:400;line-height:24px}.UcYNVG_customRow{border:1px solid #0000;border-radius:12px;flex-shrink:0;align-items:flex-start;gap:8px;width:100%;min-height:40px;padding:8px 12px 8px 8px;transition:background-color .12s,border-color .12s;display:flex}.UcYNVG_customRow:hover,.UcYNVG_customRow:focus-within,.UcYNVG_customRowActive{background:var(--dsw-alias-interactive-bg-hover)}.UcYNVG_customRow:focus-within,.UcYNVG_customRowActive{border-color:var(--dsw-alias-border-l2)}.UcYNVG_customInput{min-width:0;color:var(--dsw-alias-label-primary);caret-color:var(--dsw-alias-state-business-primary);font:inherit;background:0 0;border:none;outline:none;flex:1;padding:0;font-size:14px;line-height:24px}.UcYNVG_customInput::placeholder{color:var(--dsw-alias-label-caption)}.UcYNVG_customTextarea{resize:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-module-platform);min-height:64px;max-height:140px;color:var(--dsw-alias-label-primary);caret-color:var(--dsw-alias-state-business-primary);font:inherit;border-radius:10px;outline:none;flex-shrink:0;margin:0 12px;padding:8px 12px;font-size:14px;line-height:24px;display:block}.UcYNVG_customTextarea:focus{border-color:var(--dsw-alias-state-business-primary)}.UcYNVG_customTextarea::placeholder{color:var(--dsw-alias-label-caption)}.UcYNVG_footer{flex-shrink:0;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:0 10px 0 18px;display:flex}.UcYNVG_feedback{min-height:16px;color:var(--dsw-alias-state-error-primary);text-align:right;flex:1;font-size:11px;line-height:16px}@media (width<=720px){.UcYNVG_card{border-radius:16px}.UcYNVG_header{padding:10px 12px 0 18px}.UcYNVG_options{padding:4px 8px}.UcYNVG_title{font-size:15px;line-height:21px}.UcYNVG_option,.UcYNVG_customRow{padding:8px 6px}.UcYNVG_footer{align-items:flex-end;padding:0 10px}.UcYNVG_footerActions{flex-shrink:0}}@media (prefers-reduced-motion:reduce){.UcYNVG_option,.UcYNVG_customRow{transition:none}}";
 		const tagId = "@deepseek-ai/dsh-client-ui-user-questions/QuestionComposer.module.css";
 		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") === null) {
 			const tag = document.createElement("style");
@@ -268,7 +294,11 @@ window.__ModuleLoader__.load({
 			"frame": "UcYNVG_frame",
 			"title": "UcYNVG_title",
 			"optionLabel": "UcYNVG_optionLabel",
-			"option": "UcYNVG_option"
+			"option": "UcYNVG_option",
+			"cardMinimized": "UcYNVG_cardMinimized",
+			"waitBadge": "UcYNVG_waitBadge",
+			"reviewNote": "UcYNVG_reviewNote",
+			"expandToggle": "UcYNVG_expandToggle"
 		};
 		//#endregion
 		//#region lib/types/client/QuestionComposer.js
@@ -318,14 +348,69 @@ window.__ModuleLoader__.load({
 		}
 		function QuestionFlow({ pending, t }) {
 			const questions = pending.questions;
+			const review = pending.review;
 			const [index, setIndex] = (0, react.useState)(0);
-			const [drafts, setDrafts] = (0, react.useState)(() => questions.map(() => ({
-				selected: [],
-				custom: "",
-				skipped: false
-			})));
+			const [drafts, setDrafts] = (0, react.useState)(() => {
+				const recorded = new Map((review ?? []).map((answer) => [answer.id, answer]));
+				return questions.map((item) => {
+					const answer = recorded.get(item.id);
+					const custom = answer?.custom ?? "";
+					return {
+						selected: answer?.selected ?? [],
+						custom,
+						skipped: answer !== undefined && (answer.selected?.length ?? 0) === 0 && custom === ""
+					};
+				});
+			});
 			const [busy, setBusy] = (0, react.useState)(null);
 			const [error, setError] = (0, react.useState)(null);
+			const [minimized, setMinimized] = (0, react.useState)(false);
+			const locked = busy !== null || review !== undefined;
+			// Timed wait: show the Host's continue countdown and let the user stop it.
+			const timeout = pending.timeout;
+			const timeoutSecondsOf = (meta) => {
+				if (meta === undefined || meta === null) return null;
+				if (typeof meta === "number") return meta > 0 ? meta : null;
+				if (typeof meta === "object") {
+					if (typeof meta.remainingMs === "number") return Math.max(0, Math.ceil(meta.remainingMs / 1000));
+					if (typeof meta.remainingSeconds === "number") return Math.max(0, Math.ceil(meta.remainingSeconds));
+					if (typeof meta.seconds === "number") return Math.max(0, Math.ceil(meta.seconds));
+				}
+				return null;
+			};
+			const [countdown, setCountdown] = (0, react.useState)(() => timeoutSecondsOf(timeout));
+			const [paused, setPaused] = (0, react.useState)(false);
+			const autoReject = pending.autoReject;
+			const [rejectRemaining, setRejectRemaining] = (0, react.useState)(() => timeoutSecondsOf(autoReject) ?? 0);
+			const holdUntil = (0, react.useRef)(0);
+			const holdReject = (0, react.useCallback)(() => {
+				holdUntil.current = Date.now() + 2000;
+				pending.holdFocus?.();
+			}, [pending]);
+			const counting = countdown !== null && !paused && !locked && countdown > 0;
+			(0, react.useEffect)(() => {
+				if (!counting) return undefined;
+				const timer = window.setInterval(() => setCountdown((value) => value === null ? null : Math.max(0, value - 1)), 1000);
+				return () => window.clearInterval(timer);
+			}, [counting]);
+			(0, react.useEffect)(() => {
+				if (autoReject === undefined || autoReject === null || locked) return undefined;
+				const timer = window.setInterval(() => {
+					if (Date.now() < holdUntil.current) return;
+					setRejectRemaining((value) => {
+						if (value <= 1) {
+							pending.cancel().catch(() => {});
+							return 0;
+						}
+						return value - 1;
+					});
+				}, 1000);
+				return () => window.clearInterval(timer);
+			}, [autoReject, locked, pending]);
+			const takeTime = () => {
+				setPaused(true);
+				pending.takeTime?.();
+			};
 			const question = questions[index];
 			const draft = drafts[index];
 			const hasOptions = (question.options?.length ?? 0) > 0;
@@ -389,6 +474,7 @@ window.__ModuleLoader__.load({
 				});
 			};
 			const continueFlow = () => {
+				if (locked) return;
 				if (!answered(draft)) {
 					setError({ key: "error.unanswered" });
 					return;
@@ -415,6 +501,7 @@ window.__ModuleLoader__.load({
 				continueFlow();
 			};
 			const skipQuestion = () => {
+				if (locked) return;
 				const nextDrafts = drafts.map((item, itemIndex) => itemIndex === index ? {
 					selected: [],
 					custom: "",
@@ -433,32 +520,68 @@ window.__ModuleLoader__.load({
 				"data-question-key": pending.key,
                 "aria-busy": busy !== null,
 				children: (0, react_jsx_runtime.jsxs)("section", {
-					className: QuestionComposer_module_css_default.card,
+					className: clsx(QuestionComposer_module_css_default.card, minimized && QuestionComposer_module_css_default.cardMinimized),
+					onMouseMove: autoReject !== undefined && autoReject !== null ? holdReject : undefined,
+					onFocusCapture: autoReject !== undefined && autoReject !== null ? holdReject : undefined,
+					onKeyDownCapture: autoReject !== undefined && autoReject !== null ? holdReject : undefined,
 					"aria-labelledby": `question-${pending.key}-${String(index)}`,
 					children: [
 						(0, react_jsx_runtime.jsxs)("header", {
 							className: QuestionComposer_module_css_default.header,
 							children: [(0, react_jsx_runtime.jsxs)("div", {
 								className: QuestionComposer_module_css_default.headingBlock,
-								children: [react.createElement("div", { role: "status", "data-question-status": true, style: { display: "flex", alignItems: "center", gap: 6, fontSize: 12, lineHeight: "18px", color: "var(--dsw-alias-label-secondary)" } }, react.createElement(_deepseek_ai_dsh_client_ui_primitives.IconQuestionOutline14, { size: 14, "aria-hidden": true }), t(busy === "answer" ? "status.submitting" : busy !== null ? "status.cancelling" : "status.waiting")), question.header !== void 0 && (0, react_jsx_runtime.jsx)("div", {
-									className: QuestionComposer_module_css_default.eyebrow,
-									children: question.header
-								}), (0, react_jsx_runtime.jsx)("h2", {
-									className: QuestionComposer_module_css_default.title,
-									id: `question-${pending.key}-${String(index)}`,
-									children: question.question
-								})]
-							}), (0, react_jsx_runtime.jsx)("button", {
-								type: "button",
-								className: QuestionComposer_module_css_default.iconButton,
-								"aria-label": t("nav.cancel"),
-								title: t("nav.cancel"),
-								disabled: busy !== null,
-								onClick: cancelFlow,
-								children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconCloseOutline16, {})
-							})]
+								style: { minWidth: 0, flex: 1 },
+								children: [
+									!minimized && react.createElement("div", { role: "status", "data-question-status": true, style: { display: "flex", alignItems: "center", gap: 6, fontSize: 12, lineHeight: "18px", color: "var(--dsw-alias-label-secondary)" } }, react.createElement(_deepseek_ai_dsh_client_ui_primitives.IconQuestionOutline14, { size: 14, "aria-hidden": true }), review !== undefined ? t("review.status") : t(busy === "answer" ? "status.submitting" : busy !== null ? "status.cancelling" : "status.waiting")),
+									minimized ? (0, react_jsx_runtime.jsx)("button", {
+										type: "button",
+										className: clsx(QuestionComposer_module_css_default.title, QuestionComposer_module_css_default.expandToggle),
+										onClick: () => setMinimized(false),
+										title: t("nav.maximize"),
+										children: question.question
+									}) : (question.header !== void 0 && (0, react_jsx_runtime.jsx)("div", {
+										className: QuestionComposer_module_css_default.eyebrow,
+										children: question.header
+									})),
+									!minimized && (0, react_jsx_runtime.jsx)("h2", {
+										className: QuestionComposer_module_css_default.title,
+										id: `question-${pending.key}-${String(index)}`,
+										children: question.question
+									}),
+									rejectRemaining > 0 && (0, react_jsx_runtime.jsx)("div", { className: QuestionComposer_module_css_default.waitBadge, "data-question-auto-reject": true, role: "status", children: t("wait.rejectCountdown", { seconds: rejectRemaining }) }),
+									countdown !== null && !locked && (0, react_jsx_runtime.jsx)("div", { className: QuestionComposer_module_css_default.waitBadge, "data-question-countdown": true, role: "status", children: paused ? t("wait.paused", { seconds: countdown }) : t("wait.countdown", { seconds: countdown }) })
+								]
+							}), (0, react_jsx_runtime.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }, children: [
+								countdown !== null && !paused && !locked && (0, react_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: clsx(QuestionComposer_module_css_default.iconButton, QuestionComposer_module_css_default.waitBadge),
+									style: { width: "auto", padding: "0 8px" },
+									"data-question-take-time": true,
+									onClick: takeTime,
+									children: t("wait.takeTime")
+								}),
+								(0, react_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: QuestionComposer_module_css_default.iconButton,
+									"aria-label": t(minimized ? "nav.maximize" : "nav.minimize"),
+									title: t(minimized ? "nav.maximize" : "nav.minimize"),
+									"aria-expanded": !minimized,
+									"data-question-minimize": true,
+									onClick: () => setMinimized((value) => !value),
+									children: (0, react_jsx_runtime.jsx)(minimized ? _deepseek_ai_dsh_client_ui_primitives.IconChevronUpOutline14 : _deepseek_ai_dsh_client_ui_primitives.IconChevronDownOutline14, {})
+								}),
+								(0, react_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: QuestionComposer_module_css_default.iconButton,
+									"aria-label": t(review !== undefined ? "nav.close" : "nav.cancel"),
+									title: t(review !== undefined ? "nav.close" : "nav.cancel"),
+									disabled: busy !== null,
+									onClick: review !== undefined ? () => setMinimized(true) : cancelFlow,
+									children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconCloseOutline16, {})
+								})
+							]})]
 						}),
-						(0, react_jsx_runtime.jsxs)("div", {
+						!minimized && (0, react_jsx_runtime.jsxs)("div", {
 							className: QuestionComposer_module_css_default.body,
 							"data-question-scroll": true,
 							children: [question.detail !== void 0 && (0, react_jsx_runtime.jsx)("div", {
@@ -476,7 +599,7 @@ window.__ModuleLoader__.load({
 										role: question.multiSelect === true ? "checkbox" : "radio",
 										"aria-checked": selected,
 										"aria-label": display.label,
-										disabled: busy !== null,
+										disabled: locked,
 										onClick: () => {
 											choose(option.label);
 										},
@@ -527,7 +650,7 @@ window.__ModuleLoader__.load({
 										type: "text",
 										className: QuestionComposer_module_css_default.customInput,
 										value: draft.custom,
-										disabled: busy !== null,
+										disabled: locked,
 										placeholder: t("custom.placeholder"),
 										onChange: draftCustom,
 										onKeyDown: continueFromCustom
@@ -536,7 +659,7 @@ window.__ModuleLoader__.load({
 									autoFocus: true,
 									className: QuestionComposer_module_css_default.customTextarea,
 									value: draft.custom,
-									disabled: busy !== null,
+									disabled: locked,
 									rows: 2,
 									placeholder: t("custom.placeholder"),
 									onChange: draftCustom,
@@ -544,7 +667,32 @@ window.__ModuleLoader__.load({
 								})]
 							})]
 						}),
-						(0, react_jsx_runtime.jsxs)("footer", {
+						!minimized && review !== undefined && draft.skipped && (0, react_jsx_runtime.jsx)("p", { className: QuestionComposer_module_css_default.reviewNote, children: t("review.skipped") }),
+						!minimized && review !== undefined && questions.length > 1 && (0, react_jsx_runtime.jsxs)("footer", {
+							className: QuestionComposer_module_css_default.footer,
+							children: [(0, react_jsx_runtime.jsxs)("div", {
+								className: QuestionComposer_module_css_default.pager,
+								children: [(0, react_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: QuestionComposer_module_css_default.iconButton,
+									"aria-label": t("nav.prev"),
+									disabled: index === 0,
+									onClick: () => setIndex(index - 1),
+									children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconChevronLeftOutline14, {})
+								}), (0, react_jsx_runtime.jsxs)("span", {
+									className: QuestionComposer_module_css_default.progress,
+									children: [index + 1, " / ", questions.length]
+								}), (0, react_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: QuestionComposer_module_css_default.iconButton,
+									"aria-label": t("nav.next"),
+									disabled: index === questions.length - 1,
+									onClick: () => setIndex(index + 1),
+									children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconChevronRightOutline14, {})
+								})]
+							})]
+						}),
+						!minimized && review === undefined && (0, react_jsx_runtime.jsxs)("footer", {
 							className: QuestionComposer_module_css_default.footer,
 							children: [
 								(0, react_jsx_runtime.jsxs)("div", {
@@ -591,12 +739,12 @@ window.__ModuleLoader__.load({
 									className: QuestionComposer_module_css_default.footerActions,
 									children: [(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 										variant: "outline",
-										disabled: busy !== null,
+										disabled: locked,
 										onClick: skipQuestion,
 										children: t("action.skip")
 									}), (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 										variant: "primary",
-										disabled: busy !== null || !answered(draft),
+										disabled: locked || !answered(draft),
 										onClick: continueFlow,
 										children: busy === "answer" ? t("submitting") : index === questions.length - 1 ? t("submit") : t("action.next")
 									})]
@@ -613,6 +761,8 @@ window.__ModuleLoader__.load({
 		/** Simplified Chinese dictionary (the key-set source of truth). */
 		const zh = {
             "status.waiting": "等待回答", "status.submitting": "正在提交回答", "status.cancelling": "正在取消",
+			"wait.takeTime": "慢慢回答", "wait.countdown": "{seconds} 秒后继续工作", "wait.rejectCountdown": "{seconds} 秒后超时拒绝", "wait.paused": "已暂停 · 剩余 {seconds} 秒",
+			"review.status": "已回答", "review.skipped": "这道问题当时被跳过。", "nav.minimize": "收起问题卡片", "nav.maximize": "展开问题卡片", "nav.close": "收起问题面板，可从工具调用重新打开",
 			"error.incomplete": "请先完成这道问题。",
 			"error.unanswered": "请选择一个选项或填写自定义答案。",
 			"nav.prev": "上一题",
@@ -630,6 +780,8 @@ window.__ModuleLoader__.load({
 		/** English dictionary, checked complete against the zh key set. */
 		const en = {
             "status.waiting": "Waiting for your answer", "status.submitting": "Submitting answer", "status.cancelling": "Cancelling",
+			"wait.takeTime": "Take time", "wait.countdown": "Continuing in {seconds}s", "wait.rejectCountdown": "Rejecting in {seconds}s", "wait.paused": "Paused · {seconds}s remaining",
+			"review.status": "Answered", "review.skipped": "This question was skipped.", "nav.minimize": "Collapse the question card", "nav.maximize": "Expand the question card", "nav.close": "Close the panel — reopen it from the tool call",
 			"error.incomplete": "Please complete this question first.",
 			"error.unanswered": "Please select an option or enter a custom answer.",
 			"nav.prev": "Previous question",

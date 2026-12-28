@@ -651,14 +651,14 @@ window.__ModuleLoader__.load({
 		const subagentCss = ".dshSub{display:flex;flex-direction:column;gap:18px;width:100%;max-width:720px;padding:4px 2px 28px;color:var(--dsw-alias-label-primary)}.dshSub h2{margin:0;font-size:18px;font-weight:600;line-height:26px}.dshSub h3{margin:0;font-size:13px;font-weight:600;color:var(--dsw-alias-label-tertiary);text-transform:uppercase;letter-spacing:.04em}.dshSubHint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}.dshSubGroup{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}.dshSubGrid{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px 16px;align-items:center}.dshSubGrid>label{font-size:13px;color:var(--dsw-alias-label-secondary);text-align:right;line-height:20px}.dshSubGrid small{display:block;font-size:11px;color:var(--dsw-alias-label-tertiary);margin-top:3px;font-weight:400}.dshSub input,.dshSub select{box-sizing:border-box;width:100%;max-width:320px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:inherit;padding:7px 10px;font:inherit;font-size:13px;line-height:20px;transition:border-color .15s}.dshSub input:focus,.dshSub select:focus{outline:none;border-color:var(--dsw-alias-border-l3)}.dshSub input[type=checkbox]{width:16px;height:16px;max-width:none;justify-self:start;cursor:pointer}.dshSub input[type=number]{max-width:160px}.dshSubError{color:var(--dsw-alias-state-error-primary);font-size:13px;padding:8px 12px;border-radius:8px;background:var(--dsw-alias-state-error-bg,rgba(255,80,80,.08))}.dshSubRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dshSubBadge{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}";
 		if (typeof document !== "undefined" && !document.querySelector("style[data-plugin-css='dsh-subagent-settings']")) { const tag = document.createElement("style"); tag.dataset.pluginCss = "dsh-subagent-settings"; tag.textContent = subagentCss; document.head.appendChild(tag); }
 		const subagentFields = [
-			{ field: "defaultProvider", label: "子智能体提供方", type: "text", placeholder: "留空继承当前会话", hint: "填写已配置的模型提供方 ID；切换提供方时请同时指定匹配的模型" },
-			{ field: "defaultModel", label: "子智能体模型", type: "text", placeholder: "留空继承父会话", hint: "独立模型 ID；覆盖父会话模型选择" },
-			{ field: "defaultReasoningEffort", label: "子智能体推理强度", type: "select", options: [["", "（继承/未设置）"], ["off", "关闭"], ["minimal", "极简"], ["low", "低"], ["medium", "中"], ["high", "高"], ["max", "最高（xhigh）"]], hint: "应用于所有子智能体的 LLM 请求；单工具调用仍可覆盖" },
+			{ field: "defaultProvider", label: "子智能体默认模型 · 提供方", type: "text", placeholder: "与父 Agent 相同", hint: "父智能体未指定模型时使用此项。" },
+			{ field: "defaultModel", label: "子智能体默认模型 · 模型", type: "text", placeholder: "与父 Agent 相同", hint: "父智能体未指定模型时使用此项。" },
+			{ field: "defaultReasoningEffort", label: "子智能体默认模型 · 推理强度", type: "select", options: [["", "与父 Agent 相同"], ["off", "关闭"], ["minimal", "极简"], ["low", "低"], ["medium", "中"], ["high", "高"], ["max", "最高（xhigh）"]], hint: "应用于所有子智能体的 LLM 请求；单工具调用仍可覆盖" },
 			{ field: "defaultMaxTokens", label: "子智能体输出上限", type: "number", placeholder: "0 = 不限制", hint: "每个子智能体单次模型响应的最大 token 数" },
 			{ field: "maxTurns", label: "子智能体轮次上限", type: "number", hint: "单次子智能体运行最多多少轮工具调用" },
 			{ field: "maxParallel", label: "并行子智能体", type: "number", hint: "同一根任务允许同时运行的本地子智能体数；驻留空闲子任务不占用" },
-			{ field: "maxActiveSubagents", label: "驻留子智能体上限", type: "number", placeholder: "默认 8", hint: "连续可续接的父子链共享名额；等待、收件箱未处理和停止清理中的子智能体仍占名额" },
-			{ field: "maxDepth", label: "子智能体嵌套深度", type: "number", placeholder: "默认 1；0 = 不限制", hint: "新配置默认只允许一层委派；0 表示不限制，明确由提供方管理的工具使用其自身规则" },
+			{ field: "maxActiveSubagents", label: "子智能体并行数量上限", type: "number", placeholder: "默认 8", hint: "同一主 Agent 下，所有递归层级同时存活的子智能体总数，主 Agent 不计入。达到上限时，新的启动请求会被拒绝。" },
+			{ field: "maxDepth", label: "最大递归深度", type: "number", placeholder: "默认 1；0 = 禁用子智能体", hint: "限制 Agent 创建子智能体的递归层级。如果某个工具单独设置了最大递归深度，以该工具的设置为准。" },
 			{ field: "timeoutSeconds", label: "子智能体超时（秒）", type: "number", placeholder: "0 = 不限制", hint: "单次子智能体运行的总时长上限；0 表示不限制" },
 			{ field: "toolCallMode", label: "工具调用呈现", type: "select", options: [["auto", "自动"], ["code", "代码块"], ["native", "原生"]], hint: "子智能体工具调用在轨迹中的呈现方式" },
 			{ field: "serviceTier", label: "服务等级", type: "text", placeholder: "（无）", hint: "透传给支持 service_tier 的 Provider（OpenAI/Anthropic）" },
@@ -692,9 +692,9 @@ window.__ModuleLoader__.load({
 			const v = (field) => state.namespace?.value?.[field];
 			return (0, react_jsx_runtime.jsxs)("section", { className: "dshSub", children: [
 				(0, react_jsx_runtime.jsx)("h2", { children: "子智能体" }),
-				(0, react_jsx_runtime.jsx)("div", { className: "dshSubHint", children: "配置子智能体的默认路由、模型和运行限制。模型留空时继承父会话，其余字段含义见各项说明。" }),
-				(0, react_jsx_runtime.jsx)("div", { className: "dshSubSectionTitle", children: (0, react_jsx_runtime.jsx)("h3", { children: "默认值与限制" }) }),
-				(0, react_jsx_runtime.jsx)("div", { className: "dshSubGroup", children: (0, react_jsx_runtime.jsx)("div", { className: "dshSubGrid", children: subagentFields.map((f) => [
+				(0, react_jsx_runtime.jsx)("div", { className: "dshSubHint", children: "设置子智能体的递归层级、数量和模型。" }),
+				(0, react_jsx_runtime.jsx)("div", { className: "dshSubSectionTitle", children: (0, react_jsx_runtime.jsx)("h3", { children: "运行限制" }) }),
+				(0, react_jsx_runtime.jsx)("div", { className: "dshSubGroup", children: (0, react_jsx_runtime.jsx)("div", { className: "dshSubGrid", children: subagentFields.filter((f) => ["defaultProvider", "defaultModel"].includes(f.field) === false).map((f) => [
 					(0, react_jsx_runtime.jsxs)("label", { htmlFor: "sub-" + f.field, children: [f.label, f.hint ? (0, react_jsx_runtime.jsx)("small", { children: f.hint }) : null] }, f.field + "-l"),
 					f.type === "select"
 						? (0, react_jsx_runtime.jsx)("select", { id: "sub-" + f.field, value: v(f.field) ?? "", onChange: (e) => setField(f.field, e.target.value), children: f.options.map(([val, label]) => (0, react_jsx_runtime.jsx)("option", { value: val, children: label }, val)) }, f.field)
@@ -760,20 +760,20 @@ window.__ModuleLoader__.load({
 				if (!provider && !model) return mutate([{ op: "set", path: ["defaultModel"], value: null }]);
 				if (provider && model) return mutate([{ op: "set", path: ["defaultModel"], value: { provider, model } }]);
 			};
-			if (state.loading) return h("section", { className: "dshSub" }, h("div", { className: "dshSubHint" }, "正在加载子智能体模型选择设置…"));
+			if (state.loading) return h("section", { className: "dshSub" }, h("div", { className: "dshSubHint" }, "正在加载模型…"));
 			return h("section", { className: "dshSub" },
-				h("h2", null, "子智能体模型选择"),
-				h("div", { className: "dshSubHint" }, "允许模型在委派时显式选择子智能体模型；开启后需至少配置一条允许路由。关闭时只能选择父会话当前路由。"),
+				h("div", { className: "dshSubSectionTitle" }, h("h3", null, "模型选择")),
 				!state.namespace ? h("div", { className: "dshSubHint" }, "当前宿主未注册子智能体模型选择设置。") : h(react.Fragment, null,
 					h("div", { className: "dshSubGroup" },
 						h("div", { className: "dshSubGrid" },
-							h("label", { htmlFor: "subms-enabled" }, h("span", null, "允许显式选择"), h("small", null, "开启后模型可通过 subagent 工具选择允许的路由，并用 list_subagent_models 发现可用路由")),
-							h("div", { className: "dshSubRow" }, h("input", { id: "subms-enabled", type: "checkbox", "aria-label": "允许子智能体显式选择模型", checked: Boolean(value.enabled), onChange: (e) => mutate([{ op: "set", path: ["enabled"], value: e.target.checked }]) }))
-						)
+							h("label", { htmlFor: "subms-enabled" }, h("span", null, "允许 Agent 为子智能体选择模型"), h("small", null, "开启后，Agent 可以从下方授权模型中，为每个子智能体选择提供方、模型和推理强度。修改会立即对所有会话生效。")),
+							h("div", { className: "dshSubRow" }, h("input", { id: "subms-enabled", type: "checkbox", role: "switch", "aria-label": "允许 Agent 为子智能体选择模型", checked: Boolean(value.enabled), onChange: (e) => mutate([{ op: "set", path: ["enabled"], value: e.target.checked }]) }))
+						),
+						!value.enabled && h("div", { className: "dshSubHint" }, "关闭后，子智能体使用配置的默认模型或继承父 Agent 的模型。已保存的模型选择会保留。")
 					),
-					h("div", { className: "dshSubSectionTitle" }, h("h3", null, "允许的子智能体模型路由")),
+					h("div", { className: "dshSubSectionTitle" }, h("h3", null, "Agent 可选择的模型")),
 					h("div", { className: "dshSubGroup" },
-						routes.length === 0 ? h("div", { className: "dshSubHint" }, "尚未配置允许的路由。") : routes.map((route, index) => h("div", { className: "dshSubRow", key: index },
+						routes.length === 0 ? h("div", { className: "dshSubHint" }, "尚未配置允许的模型。留空表示可使用任意已配置模型。") : routes.map((route, index) => h("div", { className: "dshSubRow", key: index },
 							h("input", { "aria-label": `允许路由 ${index + 1} 提供方`, placeholder: "提供方 ID", value: route?.provider ?? "", onChange: (e) => updateRoute(index, { provider: e.target.value }) }),
 							h("input", { "aria-label": `允许路由 ${index + 1} 模型`, placeholder: "模型 ID", value: route?.model ?? "", onChange: (e) => updateRoute(index, { model: e.target.value }) }),
 							h("button", { type: "button", onClick: () => removeRoute(index) }, "删除")
@@ -784,12 +784,12 @@ window.__ModuleLoader__.load({
 							h("button", { type: "button", onClick: addRoute }, "添加路由")
 						)
 					),
-					h("div", { className: "dshSubSectionTitle" }, h("h3", null, "默认子智能体模型（可选）")),
+					h("div", { className: "dshSubSectionTitle" }, h("h3", null, "子智能体默认模型")),
 					h("div", { className: "dshSubGroup" },
-						h("div", { className: "dshSubHint" }, "委派调用未指定路由时使用；留空则继承父会话当前路由。"),
+						h("div", { className: "dshSubHint" }, "父智能体未指定模型时使用此项。"),
 						h("div", { className: "dshSubRow" },
-							h("input", { "aria-label": "默认子智能体提供方", placeholder: "提供方 ID（留空继承）", value: defaultDraft.provider, onChange: (e) => { const next = { ...defaultDraft, provider: e.target.value }; setDefaultDraft(next); if (Boolean(next.provider.trim()) === Boolean(next.model.trim())) commitDefault(next); } }),
-							h("input", { "aria-label": "默认子智能体模型", placeholder: "模型 ID（留空继承）", value: defaultDraft.model, onChange: (e) => { const next = { ...defaultDraft, model: e.target.value }; setDefaultDraft(next); if (Boolean(next.provider.trim()) === Boolean(next.model.trim())) commitDefault(next); } })
+							h("input", { "aria-label": "子智能体默认模型提供方", placeholder: "与父 Agent 相同", value: defaultDraft.provider, onChange: (e) => { const next = { ...defaultDraft, provider: e.target.value }; setDefaultDraft(next); if (Boolean(next.provider.trim()) === Boolean(next.model.trim())) commitDefault(next); } }),
+							h("input", { "aria-label": "子智能体默认模型", placeholder: "与父 Agent 相同", value: defaultDraft.model, onChange: (e) => { const next = { ...defaultDraft, model: e.target.value }; setDefaultDraft(next); if (Boolean(next.provider.trim()) === Boolean(next.model.trim())) commitDefault(next); } })
 						)
 					)
 				),

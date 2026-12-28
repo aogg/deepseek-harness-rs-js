@@ -408,7 +408,7 @@ window.__ModuleLoader__.load({
 				notice !== null && (0, react_jsx_runtime.jsx)("div", { className: "dshContextHint", role: "status", children: notice })
 			] });
 		}
-		function ModelSelect({ locked, available, directory, load, select, t, useProjection, compact }) {
+		function ModelSelect({ locked, available, directory, load, select, t, useProjection, compact, setTeamEnabled }) {
 			const state = (0, react.useSyncExternalStore)((fn) => directory.subscribe(fn), () => directory.getSnapshot());
 			const [open, setOpen] = (0, react.useState)(false);
 			const [pane, setPane] = (0, react.useState)("root");
@@ -417,6 +417,17 @@ window.__ModuleLoader__.load({
 			const [toast, setToast] = (0, react.useState)(null);
 			const toastSeq = (0, react.useRef)(0);
 			const rootRef = (0, react.useRef)(null);
+			const [teamEnabled, setTeamEnabledState] = (0, react.useState)(false);
+			const [teamPending, setTeamPending] = (0, react.useState)(false);
+			const [teamError, setTeamError] = (0, react.useState)(null);
+			const toggleTeam = (next) => {
+				if (typeof setTeamEnabled !== "function") { setTeamError(t("team.failed", { message: "unavailable" })); return; }
+				setTeamPending(true); setTeamError(null);
+				Promise.resolve(setTeamEnabled(next)).then((failure) => {
+					if (failure) setTeamError(t("team.failed", { message: String(failure) }));
+					else setTeamEnabledState(next);
+				}, (error) => setTeamError(t("team.failed", { message: error instanceof Error ? error.message : String(error) }))).finally(() => setTeamPending(false));
+			};
 			const triggerRef = (0, react.useRef)(null);
 			const itemRefs = (0, react.useRef)([]);
 			const id = (0, react.useId)();
@@ -632,6 +643,19 @@ window.__ModuleLoader__.load({
 									}),
 									(0, react_jsx_runtime.jsx)(DshModelChevron, { dir: "right", className: ModelSelect_module_css_default.cellChevron })
 								]
+							}), (0, react_jsx_runtime.jsxs)("button", {
+								ref: itemRef(),
+								type: "button",
+								role: "menuitem",
+								className: ModelSelect_module_css_default.cell,
+								"data-model-menu-pane": "agent-team",
+								disabled: locked,
+								onClick: () => { setPane("team"); setTeamError(null); },
+								children: [
+									(0, react_jsx_runtime.jsx)("span", { className: ModelSelect_module_css_default.cellLabel, children: t("team.title") }),
+									(0, react_jsx_runtime.jsx)("span", { className: ModelSelect_module_css_default.cellValue, children: t(teamEnabled ? "team.on" : "team.off") }),
+									(0, react_jsx_runtime.jsx)(DshModelChevron, { dir: "right", className: ModelSelect_module_css_default.cellChevron })
+								]
 							}), reasoning !== void 0 && effortChoices.length > 0 && (0, react_jsx_runtime.jsx)(EffortSlider, { choices: effortChoices, current: ultra ? "ultra" : effectiveEffort, disabled: busy, onCommit: commitEffort, t }), currentChoice !== void 0 && (0, react_jsx_runtime.jsx)(ContextSection, { useProjection, current: state.current, compact, t })] }),
 							pane === "model" && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
 								(0,react_jsx_runtime.jsx)("input",{type:"search",className:ModelSelect_module_css_default.search,value:modelQuery,"aria-label":t("search"),placeholder:t("search"),autoFocus:true,onChange:event=>setModelQuery(event.target.value),onKeyDown:event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(currentChoice===void 0)close(true);else setPane("root")}}}),
@@ -713,6 +737,15 @@ window.__ModuleLoader__.load({
 									children: t(choices.length === 0 ? "empty.models" : "search.empty")
 								})
 							] }),
+							pane === "team" && (0, react_jsx_runtime.jsxs)("div", { className: "dshTeamMenuPane", "data-model-menu-team": true, children: [
+								(0, react_jsx_runtime.jsxs)("label", { className: "dshTeamMenuRow", children: [
+									(0, react_jsx_runtime.jsx)("span", { className: "dshTeamMenuLabel", children: t("team.label") }),
+									(0, react_jsx_runtime.jsx)("input", { type: "checkbox", role: "switch", checked: teamEnabled, disabled: locked || teamPending, "aria-label": t("team.label"), onChange: (event) => toggleTeam(event.target.checked) })
+								] }),
+								(0, react_jsx_runtime.jsx)("p", { className: "dshTeamMenuDescription", children: t("team.description") }),
+								teamError && (0, react_jsx_runtime.jsx)("div", { className: "dshTeamMenuDescription", role: "alert", children: teamError }),
+								(0, react_jsx_runtime.jsx)("style", { children: ".dshTeamMenuPane{padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}.dshTeamMenuRow{display:flex;align-items:center;justify-content:space-between;gap:12px}.dshTeamMenuLabel{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}.dshTeamMenuDescription{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}" })
+							] }),
 							pane === "effort" && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [state.error !== null && lastActionRef.current === "load" && (0, react_jsx_runtime.jsxs)("div", {
 								className: ModelSelect_module_css_default.error,
 								children: [(0, react_jsx_runtime.jsx)("span", { children: t("error.action", { message: state.error }) }), (0, react_jsx_runtime.jsx)("button", {
@@ -793,6 +826,12 @@ window.__ModuleLoader__.load({
 			"trigger.ariaEffort": "选择模型，当前 {model}，推理等级 {effort}",
 			"menu.aria": "模型与推理等级",
 			"menu.model": "模型",
+			"team.title": "智能体团队协作",
+			"team.on": "开启",
+			"team.off": "关闭",
+			"team.label": "开启智能体团队协作",
+			"team.description": "通过共享任务板协调多个智能体的分工与进度，复杂任务表现更佳，token 开销也相应更高。",
+			"team.failed": "无法确认智能体团队协作设置已保存，请重试：{message}",
 			"menu.effort": "推理等级",
 			"search": "搜索模型名称、ID 或连接",
 			"effort.providerDefault": "提供方默认",
@@ -834,6 +873,12 @@ window.__ModuleLoader__.load({
 			"trigger.ariaEffort": "Select model, current {model}, reasoning effort {effort}",
 			"menu.aria": "Model and reasoning effort",
 			"menu.model": "Model",
+			"team.title": "Agent teamwork",
+			"team.on": "On",
+			"team.off": "Off",
+			"team.label": "Enable agent teamwork",
+			"team.description": "Coordinate multiple agents through a shared task board. Complex tasks benefit, with higher token usage.",
+			"team.failed": "Could not confirm the agent teamwork setting was saved; try again: {message}",
 			"menu.effort": "Effort",
 			"search": "Search model name, ID, or connection",
 			"effort.providerDefault": "Default",
@@ -972,8 +1017,13 @@ window.__ModuleLoader__.load({
 					inject: (sessionId) => {
 						const directory = models.directoryFor(sessionId);
 						const available = modelSelectable(sessions, sessionId);
+						const connection = scope.get("connection");
 						return {
 							available,
+							setTeamEnabled: async (enabled) => {
+								const response = await connection.api.agentTeams.setEnabled({ sessionId, enabled });
+								return response?.result?.ok === false ? response.result.error?.message ?? "Request failed" : null;
+							},
 							directory: directory.store,
 							load: () => {
 								if (available) directory.load().catch(() => {});

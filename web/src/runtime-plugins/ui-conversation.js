@@ -2541,6 +2541,107 @@ window.__ModuleLoader__.load({
                 if (this.root[COMPOSER_TIP_OWNER] === this) { delete this.root[COMPOSER_TIP_OWNER]; delete this.root.dataset.composerTips; }
             }
         }
+        // #region dsh-rs: ui-chat display preferences (official chat-settings.ts)
+        const CHAT_DISPLAY_NAMESPACE = "ui-chat";
+        const CHAT_DISPLAY_OWNER = Symbol.for("dsh.chat-display.owner");
+        const CHAT_DISPLAY_MODES = {
+            transcriptView: ["compact", "standard", "detailed", "verbose"],
+            collapseTiming: ["completion", "next-input"],
+            foldedReplies: ["all", "final"],
+            performanceUsage: ["compact", "detailed"]
+        };
+        const CHAT_DISPLAY_DEFAULTS = { transcriptView: "detailed", collapseTiming: "completion", foldedReplies: "all", performanceUsage: "detailed" };
+        const CHAT_DISPLAY_LEGACY_TRANSCRIPT = { normal: "detailed", expanded: "detailed" };
+        const chatDisplayCss = "html[data-chat-transcript-view=compact] [data-chat-flow-kind=command],html[data-chat-transcript-view=compact] [data-chat-flow-kind=compaction],html[data-chat-transcript-view=compact] [data-chat-flow-kind=manual-compaction],html[data-chat-transcript-view=compact] [data-chat-flow-kind=model-retry],html[data-chat-transcript-view=compact] [data-chat-flow-kind=context]{display:none!important}.dshTurnProcessHeading{appearance:none;background:0 0;border:none;font:inherit;cursor:pointer;text-align:left}.dshTurnProcessHeading:hover{color:var(--dsw-alias-label-secondary)}.dshTurnProcessChevron{display:inline-flex;flex:none;margin-right:4px;transition:transform .12s}.dshTurnProcessHeading[aria-expanded=false] .dshTurnProcessChevron{transform:rotate(-90deg)}.dshChatDisplayRows{display:flex;flex-direction:column}";
+        if (typeof document !== "undefined" && !document.querySelector("style[data-dsh-chat-display]")) {
+            const style = document.createElement("style"); style.dataset.dshChatDisplay = ""; style.textContent = chatDisplayCss; document.head.appendChild(style);
+        }
+        class ChatDisplayPreference {
+            store = (0, _deepseek_ai_dsh_client_runtime_client.createSnapshotStore)({ ...CHAT_DISPLAY_DEFAULTS, writable: false, saving: false, error: null });
+            saving = false;
+            disposed = false;
+            constructor(host, root = document.documentElement) {
+                this.host = host; this.root = root; root[CHAT_DISPLAY_OWNER] = this;
+                this.unsubscribe = host.subscribe(() => this.adopt()); this.adopt();
+            }
+            normalize(raw) {
+                const read = (field, mode) => {
+                    const value = raw?.[field];
+                    if (field === "transcriptView" && CHAT_DISPLAY_LEGACY_TRANSCRIPT[value] !== undefined) return CHAT_DISPLAY_LEGACY_TRANSCRIPT[value];
+                    return CHAT_DISPLAY_MODES[field].includes(value) ? value : CHAT_DISPLAY_DEFAULTS[field];
+                };
+                return { transcriptView: read("transcriptView"), collapseTiming: read("collapseTiming"), foldedReplies: read("foldedReplies"), performanceUsage: read("performanceUsage") };
+            }
+            publish(value) {
+                if (this.disposed) return;
+                if (this.root[CHAT_DISPLAY_OWNER] === this) {
+                    this.root.dataset.chatTranscriptView = value.transcriptView;
+                    this.root.dataset.chatCollapseTiming = value.collapseTiming;
+                    this.root.dataset.chatFoldedReplies = value.foldedReplies;
+                    this.root.dataset.chatPerformanceUsage = value.performanceUsage;
+                }
+                this.store.set(value);
+            }
+            adopt() {
+                if (this.disposed) return;
+                const accepted = this.host.getSnapshot(), previous = this.store.getSnapshot();
+                const next = this.saving ? { transcriptView: previous.transcriptView, collapseTiming: previous.collapseTiming, foldedReplies: previous.foldedReplies, performanceUsage: previous.performanceUsage } : this.normalize(accepted.value);
+                this.publish({ ...next, writable: accepted.writable === true && accepted.mode !== "memory", saving: this.saving, error: previous.error });
+            }
+            async set(field, value) {
+                if (!CHAT_DISPLAY_MODES[field] || !CHAT_DISPLAY_MODES[field].includes(value)) throw new Error("Invalid chat display setting");
+                const previous = this.store.getSnapshot();
+                if (this.disposed || this.saving || !previous.writable || previous[field] === value) return;
+                this.saving = true; this.publish({ ...previous, [field]: value, saving: true, error: null });
+                let failure = null;
+                try {
+                    if (typeof this.host.setChecked !== "function") throw new Error("settings.chatDisplay.unavailable");
+                    await this.host.setChecked(field, value);
+                } catch (error) { failure = error instanceof Error ? error.message : String(error); }
+                finally {
+                    this.saving = false;
+                    if (!this.disposed) { this.publish({ ...this.store.getSnapshot(), error: failure, saving: false }); this.adopt(); }
+                }
+            }
+            dispose() {
+                this.disposed = true; this.unsubscribe();
+                if (this.root[CHAT_DISPLAY_OWNER] === this) { delete this.root[CHAT_DISPLAY_OWNER]; delete this.root.dataset.chatTranscriptView; delete this.root.dataset.chatCollapseTiming; delete this.root.dataset.chatFoldedReplies; delete this.root.dataset.chatPerformanceUsage; }
+            }
+        }
+        function useChatDisplayPreference() {
+            return (0, react.useSyncExternalStore)(
+                (listener) => { const owner = typeof document !== "undefined" ? document.documentElement[CHAT_DISPLAY_OWNER] : void 0; if (!owner?.store?.subscribe) return () => {}; return owner.store.subscribe(listener); },
+                () => { const owner = typeof document !== "undefined" ? document.documentElement[CHAT_DISPLAY_OWNER] : void 0; return owner?.store?.getSnapshot?.() ?? CHAT_DISPLAY_DEFAULTS; },
+                () => CHAT_DISPLAY_DEFAULTS
+            );
+        }
+        function ChatDisplayRow({ useChatDisplay, setChatDisplay, t }) {
+            const value = useChatDisplay((snapshot) => snapshot);
+            const unavailable = !value.writable || value.saving;
+            const [openKey, setOpenKey] = (0, react.useState)(null);
+            const rows = [
+                { field: "transcriptView", title: "settings.transcript.title", description: "settings.transcript.description", labels: { compact: "settings.transcript.compact", standard: "settings.transcript.standard", detailed: "settings.transcript.detailed", verbose: "settings.transcript.verbose" } },
+                { field: "collapseTiming", title: "settings.collapse.title", description: "settings.collapse.description", labels: { completion: "settings.collapse.completion", "next-input": "settings.collapse.nextInput" } },
+                { field: "foldedReplies", title: "settings.foldedReplies.title", description: "settings.foldedReplies.description", labels: { all: "settings.foldedReplies.all", final: "settings.foldedReplies.final" } },
+                { field: "performanceUsage", title: "settings.performance.title", description: "settings.performance.description", labels: { compact: "settings.performance.compact", detailed: "settings.performance.detailed" } }
+            ];
+            return (0, react_jsx_runtime.jsxs)("div", { className: "dshChatDisplayRows", "data-chat-display-settings": true, children: [
+                ...rows.map((row) => {
+                    const open = openKey === row.field && !unavailable;
+                    return (0, react_jsx_runtime.jsxs)("div", { className: EnterBehaviorRow_module_css_default.row, "data-chat-display-setting": row.field, children: [
+                        (0, react_jsx_runtime.jsxs)("div", { className: EnterBehaviorRow_module_css_default.rowText, children: [
+                            (0, react_jsx_runtime.jsx)("div", { className: EnterBehaviorRow_module_css_default.title, children: t(row.title) }),
+                            (0, react_jsx_runtime.jsx)("div", { className: EnterBehaviorRow_module_css_default.desc, children: t(row.description) })
+                        ] }),
+                        (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Menu, { open, onClose: () => setOpenKey(null), items: CHAT_DISPLAY_MODES[row.field].map((id) => ({ id, label: t(row.labels[id]) })), selectedId: value[row.field], onSelect: (id) => { setOpenKey(null); setChatDisplay(row.field, id); }, align: "end", portal: true,
+                            anchor: (0, react_jsx_runtime.jsxs)("button", { type: "button", className: EnterBehaviorRow_module_css_default.selector, disabled: unavailable, "aria-label": t(row.title), "aria-haspopup": "menu", "aria-expanded": open, onClick: () => setOpenKey(open ? null : row.field), children: [t(row.labels[value[row.field]]), (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconChevronDownOutline14, { className: EnterBehaviorRow_module_css_default.chevron })] })
+                        })
+                    ] }, row.field);
+                }),
+                value.error && (0, react_jsx_runtime.jsx)("div", { className: "dshReplyHintSettingError", role: "alert", children: value.error.startsWith("settings.") ? t(value.error) : value.error })
+            ] });
+        }
+        // #endregion
 		//#region lib/types/client/input/submission-policy.js
 		/**
 		* Composer submission policy. It owns the live busy-Enter
@@ -3245,6 +3346,7 @@ window.__ModuleLoader__.load({
 		}
 		function userFacingPromptError(error, t) {
 			const text = String(error?.message ?? error ?? "");
+			if (error?.code === "session/writer-held" || /session\/writer-held|SESSION_IN_USE|another process owns this Session/i.test(text)) return t("error.sessionInUse");
 			if (/not a git repository/i.test(text)) return t("error.notGit");
 			if (/Unable to read current working directory/i.test(text)) return t("error.workdir");
 			if (/SANDBOX_UNAVAILABLE/i.test(text)) return t("error.sandboxUnavailable");
@@ -6721,6 +6823,7 @@ window.__ModuleLoader__.load({
 
             "placeholder.tipNewline": "Shift+Enter 换行，Enter 发送",
             "placeholder.tipImage": "粘贴或拖入图片，再输入你想修改的内容",
+            "error.sessionInUse": "当前会话已被占用，可能是其他正在运行的 DSH 导致的（如其他 dsh web、桌面端），请退出其他正在运行的 DSH 后重试。",
             "error.notGit": "当前目录不是 Git 仓库，Git 命令未执行成功。",
             "error.workdir": "当前工作目录无法读取，请检查目录路径和访问权限。",
             "error.sandboxUnavailable": "Windows 沙箱运行器不可用，请检查安装包的核心程序。",
@@ -6889,6 +6992,25 @@ window.__ModuleLoader__.load({
 			"message.turnProcess.worked": "已完成",
 			"message.turnProcess.took": "已完成，用时 ",
 			"message.turnProcess.failed": "处理失败",
+			"settings.transcript.title": "工作步骤展示",
+			"settings.transcript.description": "选择希望看到多少工具调用细节",
+			"settings.transcript.compact": "简洁",
+			"settings.transcript.standard": "标准",
+			"settings.transcript.detailed": "详细",
+			"settings.transcript.verbose": "完全展开",
+			"settings.collapse.title": "工作步骤收起时机",
+			"settings.collapse.description": "选择何时自动收起工作步骤",
+			"settings.collapse.completion": "回答结束后",
+			"settings.collapse.nextInput": "下次有新消息时",
+			"settings.foldedReplies.title": "收起后显示的回复",
+			"settings.foldedReplies.description": "工作步骤收起后，保留哪些助手回复",
+			"settings.foldedReplies.all": "全部回复",
+			"settings.foldedReplies.final": "仅最终回答",
+			"settings.performance.title": "性能与用量",
+			"settings.performance.description": "选择性能与用量信息展示的详细程度",
+			"settings.performance.compact": "简洁",
+			"settings.performance.detailed": "详细",
+			"settings.chatDisplay.unavailable": "当前无法保存聊天显示设置。",
 			"message.maxTokens": "已达到输出 token 上限",
 			"message.maxTokens.hint": "回答被截断，已有输出保留在对话中。发送“继续”可让模型接着输出。",
 			"message.ranFor": "用时 {duration}",
@@ -7067,6 +7189,7 @@ window.__ModuleLoader__.load({
 
             "placeholder.tipNewline": "Shift+Enter for a new line; Enter to send",
             "placeholder.tipImage": "Paste or drop an image, then describe your changes",
+            "error.sessionInUse": "This session is already in use, possibly by another running DSH instance (such as dsh web or the desktop app). Quit other running DSH instances and try again.",
             "error.notGit": "This directory is not a Git repository; the Git command failed.",
             "error.workdir": "The working directory cannot be read. Check its path and access permissions.",
             "error.sandboxUnavailable": "The Windows sandbox runner is unavailable. Check the installed core executable.",
@@ -7235,6 +7358,25 @@ window.__ModuleLoader__.load({
 			"message.turnProcess.worked": "Completed",
 			"message.turnProcess.took": "Completed in ",
 			"message.turnProcess.failed": "Failed",
+			"settings.transcript.title": "Work details",
+			"settings.transcript.description": "Choose how much tool-call detail you want to see",
+			"settings.transcript.compact": "Compact",
+			"settings.transcript.standard": "Standard",
+			"settings.transcript.detailed": "Detailed",
+			"settings.transcript.verbose": "Verbose",
+			"settings.collapse.title": "When work details collapse",
+			"settings.collapse.description": "Choose when work details fold automatically",
+			"settings.collapse.completion": "When the reply finishes",
+			"settings.collapse.nextInput": "When the next message is sent",
+			"settings.foldedReplies.title": "Replies after collapse",
+			"settings.foldedReplies.description": "Choose which assistant replies stay visible when work details collapse",
+			"settings.foldedReplies.all": "All replies",
+			"settings.foldedReplies.final": "Final answer only",
+			"settings.performance.title": "Performance and usage",
+			"settings.performance.description": "Choose how much performance and usage detail is shown",
+			"settings.performance.compact": "Compact",
+			"settings.performance.detailed": "Detailed",
+			"settings.chatDisplay.unavailable": "Chat display settings cannot be saved right now.",
 			"message.maxTokens": "Output token limit reached",
 			"message.maxTokens.hint": "The reply was cut off; earlier output is preserved in the conversation. Send \"continue\" to let the model resume.",
 			"message.ranFor": "Ran for {duration}",
@@ -10494,7 +10636,7 @@ window.__ModuleLoader__.load({
 		});
 		//#endregion
 		/** Settled-Turn heading above the closing assistant reply, aligned with the official RC. */
-		function completedTurnHeading(turn, t) {
+		function completedTurnHeading(turn, t, open = true, onToggle = undefined) {
 			const reason = turn.end?.data?.reason?.kind;
 			const stopped = reason === "aborted" || reason === "interrupted";
 			const elapsed = turn.start === void 0 || turn.end === void 0 ? void 0 : Math.max(1e3, turn.end.time - turn.start.time);
@@ -10516,9 +10658,12 @@ window.__ModuleLoader__.load({
 					whiteSpace: "nowrap"
 				},
 				children: announcement
-			}), (0, react_jsx_runtime.jsx)("div", {
+			}), (0, react_jsx_runtime.jsx)("button", {
+				type: "button",
 				className: "dshTurnProcessHeading",
 				"data-turn-process": turn.turn ?? true,
+				"aria-expanded": open,
+				onClick: onToggle,
 				dir: "auto",
 				style: {
 					boxSizing: "border-box",
@@ -10536,7 +10681,7 @@ window.__ModuleLoader__.load({
 					overflow: "hidden",
 					textOverflow: "ellipsis"
 				},
-				children: label
+				children: [(0, react_jsx_runtime.jsx)("span", { className: "dshTurnProcessChevron", "aria-hidden": true, children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconChevronDownOutline14 || "svg", {}) }), label]
 			})] });
 		}
 		//#region lib/types/client/chat/AssistantNodeView.js
@@ -10561,7 +10706,9 @@ window.__ModuleLoader__.load({
 			]);
 			const mentions = (0, react.useMemo)(() => owner === void 0 ? void 0 : fileMentions(owner), [fileMentions, owner]);
 			const isClosing = turn?.status === "closed" && data.finalNode !== void 0 && tail?.closing?.finalNode.seq === data.finalNode.seq && turn.end !== void 0;
-			const heading = isClosing ? completedTurnHeading(turn, t) : null;
+			const chatDisplay = useChatDisplayPreference();
+			const [turnOpen, setTurnOpen] = (0, react.useState)(true);
+			const heading = isClosing ? completedTurnHeading(turn, t, turnOpen, () => setTurnOpen((value) => !value)) : null;
 			const markdown = (0, react_jsx_runtime.jsx)(AssistantMarkdown, {
 				blocks: data.blocks,
 				streaming: data.status === "running",
@@ -10571,7 +10718,8 @@ window.__ModuleLoader__.load({
 				mentions,
 				t
 			});
-			return heading === null ? markdown : (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [heading, markdown] });
+			const showReply = !isClosing || turnOpen || chatDisplay.foldedReplies === "final" || chatDisplay.foldedReplies === "all";
+			return heading === null ? markdown : (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [heading, turnOpen ? markdown : null] });
 		});
 		//#endregion
 		//#region \0dsh-css:D:\HermesTemp\deepseek-harness\packages\client\ui-conversation\src\client\chat\GenericCommandCard.module.css.mjs
@@ -11127,6 +11275,10 @@ window.__ModuleLoader__.load({
 			const conversationSettings = ctx.settingsScope.bind({ namespace: CONVERSATION_SETTINGS_NAMESPACE });
             const submissionPolicy = new ComposerSubmissionPolicy(conversationSettings);
             const hintDisplay = new ReplyHintPreference(conversationSettings);
+            const chatDisplayScope = ctx.settingsScope.bind({ namespace: CHAT_DISPLAY_NAMESPACE });
+            const chatDisplay = new ChatDisplayPreference(chatDisplayScope);
+            ctx.effect(() => () => chatDisplay.dispose(), "ui-chat display preferences");
+            ctx.slots.inject("settings.general.item", () => ctx.slots.register({ name: "settings.general.item", id: "chat-display", order: 19, locale: NS, inject: () => ({ hooks: { chatDisplay: chatDisplay.store }, setChatDisplay: (field, value) => chatDisplay.set(field, value) }) }, ChatDisplayRow));
             const composerTips = new ComposerTipPreference(conversationSettings);
             ctx.effect(() => () => composerTips.dispose(), "composer tips preference");
             ctx.slots.inject("settings.general.item", () => ctx.slots.register({name:"settings.general.item",id:"composer-tips",order:22,locale:NS,inject:()=>({hooks:{composerTips:composerTips.store},setComposerTips:mode=>composerTips.set(mode)})}, ComposerTipRow));

@@ -5394,8 +5394,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 		* is re-exported here as the domain-local name.
 		*/
 		/** WorkspaceView row of every workspace.* response. */
+		const environmentResourceSchema = object({
+			kind: string(),
+			path: string()
+		});
+		const environmentViewSchema = object({
+			environmentId: string(),
+			resources: array(environmentResourceSchema),
+			createdAt: string(),
+			updatedAt: string()
+		});
 		const workspaceViewSchema = object({
 			workspaceId: workspaceIdSchema,
+			defaultEnvironmentId: string().optional(),
+			environments: array(environmentViewSchema).optional(),
 			path: string(),
 			title: string(),
 			directories: array(string()).optional(),
@@ -5423,6 +5435,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 		const workspaceRenameValueSchema = object({ workspace: workspaceViewSchema });
 		/** workspace.setDirectories response value. */
 		const workspaceSetDirectoriesValueSchema = object({ workspace: workspaceViewSchema });
+		/** workspace.updateEnvironment response value. */
+		const environmentValueSchema = object({ environment: environmentViewSchema });
+		/** workspace.checkResources response value. */
+		const environmentResourcesCheckValueSchema = object({ unavailable: array(environmentResourceSchema) });
 		/** models.catalog response value (official 0.4 model catalog + auxiliary slots). */
 		const modelRouteSchema = object({ provider: string(), model: string() });
 		const auxiliarySlotSchema = looseObject({
@@ -6092,6 +6108,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			"workspace.create": workspaceCreateValueSchema,
 			"workspace.rename": workspaceRenameValueSchema,
 			"workspace.setDirectories": workspaceSetDirectoriesValueSchema,
+			"workspace.updateEnvironment": environmentValueSchema,
+			"workspace.checkResources": environmentResourcesCheckValueSchema,
 			"workspace.delete": workspaceDeleteValueSchema,
 			"workspace.insertBefore": workspaceInsertBeforeValueSchema,
 			"workspace.insertSessionBefore": workspaceInsertSessionBeforeValueSchema,
@@ -6361,6 +6379,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 				create: (payload, signal) => this.callUnary("workspace.create", payload, signal),
 				rename: (payload, signal) => this.callUnary("workspace.rename", payload, signal),
 				setDirectories: (payload, signal) => this.callUnary("workspace.setDirectories", payload, signal),
+				updateEnvironment: (payload, signal) => this.callUnary("workspace.updateEnvironment", payload, signal),
+				checkResources: (payload, signal) => this.callUnary("workspace.checkResources", payload, signal),
 				delete: (payload, signal) => this.callUnary("workspace.delete", payload, signal),
 				insertBefore: (payload, signal) => this.callUnary("workspace.insertBefore", payload, signal),
 				insertSessionBefore: (payload, signal) => this.callUnary("workspace.insertSessionBefore", payload, signal),
@@ -6381,6 +6401,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 learningConfirm:(payload,signal)=>this.callUnary("memory.learningConfirm",payload,signal),
                 learningReview:(payload,signal)=>this.callUnary("memory.learningReview",payload,signal),
                 learningPreview:(payload,signal)=>this.callUnary("memory.learningPreview",payload,signal)
+			};
+			agentTeams = {
+				setEnabled: (payload, signal) => this.callUnary("agentTeams.setEnabled", payload, signal)
 			};
 			agentPresets = {
 				list: (payload, signal) => this.callUnary("agentPreset.list", payload, signal),
@@ -8089,10 +8112,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			let attachedSessions = options.empty ? 0 : 1;
 			const wid = (raw) => raw;
 			const fixtureEpoch = (/* @__PURE__ */ new Date(Date.now() - 3e5)).toISOString();
+			const fixtureWorkspaceId = wid("fx-ws-fixture");
+			const fixtureEnvironmentId = "env-fx-ws-fixture";
 			const workspaces = options.empty ? [] : [{
-				workspaceId: wid("fx-ws-fixture"),
+				workspaceId: fixtureWorkspaceId,
+				defaultEnvironmentId: fixtureEnvironmentId,
+				environments: [{
+					environmentId: fixtureEnvironmentId,
+					resources: [{ kind: "dir", path: "/tmp/fixture" }],
+					createdAt: fixtureEpoch,
+					updatedAt: fixtureEpoch
+				}],
 				path: "/tmp/fixture",
 				title: "fixture",
+				directories: ["/tmp/fixture"],
 				sessionIds: [
 					sid("fx-alpha"),
 					sid("fx-beta"),
@@ -9490,10 +9523,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 								created: false
 							});
 							const now = (/* @__PURE__ */ new Date()).toISOString();
+							const createdId = wid(`fx-ws-${nextWorkspace++}`);
+							const createdEnvironmentId = `env-${createdId}`;
 							const created = {
-								workspaceId: wid(`fx-ws-${nextWorkspace++}`),
+								workspaceId: createdId,
+								defaultEnvironmentId: createdEnvironmentId,
+								environments: [{
+									environmentId: createdEnvironmentId,
+									resources: [{ kind: "dir", path }],
+									createdAt: now,
+									updatedAt: now
+								}],
 								path,
 								title: path.split("/").filter(Boolean).at(-1) ?? path,
+								directories: [path],
 								sessionIds: [],
 								createdAt: now,
 								updatedAt: now
@@ -9507,6 +9550,30 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 								workspace: { ...created },
 								created: true
 							});
+						},
+						updateEnvironment: (request) => {
+							const { environmentId, resources } = request.payload;
+							const workspace = workspaces.find((w) => (w.environments ?? []).some((env) => env.environmentId === environmentId));
+							if (workspace === void 0) return err(request, {
+								code: "workspace-not-found",
+								message: `no environment ${environmentId}`,
+								details: { workspaceId: environmentId }
+							});
+							const now = (/* @__PURE__ */ new Date()).toISOString();
+							const environment = workspace.environments.find((env) => env.environmentId === environmentId);
+							environment.resources = resources.map((resource) => ({ kind: resource.kind ?? "dir", path: resource.path }));
+							environment.updatedAt = now;
+							if (resources[0] !== void 0) {
+								workspace.path = resources[0].path;
+								workspace.directories = resources.map((resource) => resource.path);
+							}
+							workspace.updatedAt = now;
+							emitHost({ type: "host/workspace-changed", workspace: { ...workspace } });
+							return ok(request, { environment: { ...environment } });
+						},
+						checkResources: (request) => {
+							const unavailable = request.payload.resources.filter((resource) => !directoryTree.has(resource.path) && resource.path !== "/tmp/fixture");
+							return ok(request, { unavailable });
 						},
 						rename: (request) => {
 							const { workspaceId, title } = request.payload;
@@ -10071,6 +10138,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 					case "workspace.create": return this.api.workspace.create(request);
 					case "workspace.rename": return this.api.workspace.rename(request);
 					case "workspace.setDirectories": return this.api.workspace.setDirectories(request);
+					case "workspace.updateEnvironment": return this.api.workspace.updateEnvironment(request);
+					case "workspace.checkResources": return this.api.workspace.checkResources(request);
+					case "agentTeams.setEnabled": return { rpcId: request.rpcId, result: { ok: true, value: {} } };
 					case "workspace.delete": return this.api.workspace.delete(request);
 					case "workspace.insertBefore": return this.api.workspace.insertBefore(request);
 					case "workspace.insertSessionBefore": return this.api.workspace.insertSessionBefore(request);

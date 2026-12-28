@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
 .dshRcDesc{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
 .dshRcNotice{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);white-space:pre-line}
 .dshRcError{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary,#d92d20)}
+.dshRcNoticeWarning{color:var(--dsw-alias-state-warn-primary,#b45309)}
 .dshRcLinkRow{display:flex;align-items:center;gap:12px;min-width:0}
 .dshRcLinkPreview{display:flex;align-items:center;flex:1;box-sizing:border-box;height:28px;min-width:0;overflow:hidden;padding:0 10px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px)}
 .dshRcLinkUrl{display:block;width:100%;min-width:0;overflow:hidden;white-space:nowrap;font-size:13px;line-height:20px;-webkit-mask-image:linear-gradient(to right,var(--dsw-alias-label-primary) 55%,transparent 98%);mask-image:linear-gradient(to right,var(--dsw-alias-label-primary) 55%,transparent 98%)}
@@ -125,9 +126,15 @@ window.__ModuleLoader__.load({
       impactLogout: "退出成功后，需要重新登录才能在该设备上访问",
       actionFor: (action, name) => `${action}：${name}`,
       logoutCompleted: (name) => `已退出 ${name} 的相关登录`,
+      logoutPartial: (name) => `${name} 的部分登录已退出，其他登录未能确认`,
       logoutFailed: (name) => `未能完成 ${name} 的退出登录`,
+      logoutUnknown: (name) => `无法确认 ${name} 的退出结果`,
       logoutNotFound: (name) => `${name} 已不在设备列表中`,
+      logoutInProgress: (name) => `${name} 正在退出登录`,
+      logoutNoKnownIssuer: (name) => `未找到 ${name} 的相关登录`,
+      logoutUnsupported: (name) => `${name} 不支持远程退出登录`,
       logoutCurrent: (name) => `请在另一台设备上退出 ${name} 的登录`,
+      logoutDeviceRequired: (name) => `识别出当前浏览器后才能退出 ${name} 的登录`,
     };
 
     function api(action, extra, signal) {
@@ -150,10 +157,24 @@ window.__ModuleLoader__.load({
       });
     }
 
+    function platformName(platform) {
+      if (!platform) return "";
+      const key = String(platform).toLowerCase().replace(/\s+/g, "");
+      const names = { macos: "macOS", ios: "iOS", android: "Android", windows: "Windows", chromeos: "Chrome OS", linux: "Linux" };
+      return names[key] || String(platform);
+    }
+
+    function browserName(browser) {
+      if (!browser) return "";
+      if (typeof browser === "string") return browser;
+      return browser.name || "";
+    }
+
     function deviceName(device) {
       if (!device) return COPY.unknownDevice;
-      const platform = device.platform || "";
-      const browser = device.browser || "";
+      const platform = platformName(device.platform);
+      const browser = browserName(device.browser);
+      if (device.model) return device.model;
       if (device.kind === "phone") return platform || COPY.phone;
       if (platform && browser) return `${platform} 上的 ${browser}`;
       if (browser) return browser;
@@ -163,10 +184,67 @@ window.__ModuleLoader__.load({
 
     function presenceLabel(device) {
       const states = Array.isArray(device.states) ? device.states : [];
-      if (states.some((state) => state.source === "dsh/gateway" && state.status === "live")) return { label: COPY.live, live: true };
-      if (states.length > 0 && states.every((state) => state.source === "dsh/gateway" && state.status === "disconnected")) return { label: COPY.disconnected, live: false };
-      if (states.length === 0) return { label: COPY.unknownPresence, live: false };
-      return { label: COPY.disconnected, live: false };
+      if (states.length === 1 && states[0] && states[0].source === "dsh/admission") {
+        if (states[0].status === "pending") return { label: COPY.pairing, live: false, pairing: true };
+        if (states[0].status === "preparing") return { label: COPY.waitingForConnection, live: false, pairing: false };
+      }
+      if (states.some((state) => state && state.source === "dsh/gateway" && state.status === "live")) return { label: COPY.live, live: true, pairing: false };
+      if (states.length > 0 && states.every((state) => state && state.source === "dsh/gateway" && state.status === "disconnected")) return { label: COPY.disconnected, live: false, pairing: false };
+      if (states.length === 0) return { label: COPY.unknownPresence, live: false, pairing: false };
+      return { label: COPY.disconnected, live: false, pairing: false };
+    }
+
+    function logoutOutcome(value, error) {
+      if (error) {
+        if (error.code === "device-hub/current-device") return "current-device";
+        if (error.code === "device-hub/device-required") return "device-required";
+        return "unknown";
+      }
+      if (!value || typeof value !== "object") return "unknown";
+      if (value.status === "rejected") {
+        switch (value.reason) {
+          case "not-found": return "not-found";
+          case "in-progress": return "in-progress";
+          case "no-known-issuer": return "no-known-issuer";
+          case "unsupported": return "unsupported";
+          default: return "unknown";
+        }
+      }
+      if (value.status === "completed") return "completed";
+      if (value.status === "failed") {
+        const issuers = Array.isArray(value.issuers) ? value.issuers : [];
+        const partial = issuers.some((issuer) => issuer && (issuer.state === "revoked" || issuer.state === "partial"));
+        return partial ? "partial" : "failed";
+      }
+      switch (value.status) {
+        case "partial":
+        case "not-found":
+        case "current-device":
+        case "device-required":
+        case "in-progress":
+        case "no-known-issuer":
+        case "unsupported":
+        case "failed":
+        case "unknown":
+          return value.status;
+        default:
+          return "unknown";
+      }
+    }
+
+    function logoutNoticeFor(outcome, name) {
+      switch (outcome) {
+        case "completed": return { text: COPY.logoutCompleted(name), warning: false };
+        case "partial": return { text: COPY.logoutPartial(name), warning: true };
+        case "not-found": return { text: COPY.logoutNotFound(name), warning: true };
+        case "in-progress": return { text: COPY.logoutInProgress(name), warning: true };
+        case "no-known-issuer": return { text: COPY.logoutNoKnownIssuer(name), warning: true };
+        case "unsupported": return { text: COPY.logoutUnsupported(name), warning: true };
+        case "current-device": return { text: COPY.logoutCurrent(name), warning: true };
+        case "device-required": return { text: COPY.logoutDeviceRequired(name), warning: true };
+        case "failed": return { text: COPY.logoutFailed(name), warning: true };
+        default: return { text: COPY.logoutUnknown(name), warning: true };
+      }
     }
 
     function formatRecent(ms) {
@@ -220,9 +298,9 @@ window.__ModuleLoader__.load({
       const [pairingBusy, setPairingBusy] = React.useState(false);
       const [devices, setDevices] = React.useState(null);
       const [devicesError, setDevicesError] = React.useState("");
-      const [logoutBusy, setLogoutBusy] = React.useState(false);
+      const [pendingLogouts, setPendingLogouts] = React.useState([]);
       const [confirmDevice, setConfirmDevice] = React.useState(null);
-      const [actionNotice, setActionNotice] = React.useState("");
+      const [actionNotice, setActionNotice] = React.useState(null);
 
       const mounted = React.useRef(true);
       const controllerRef = React.useRef(null);
@@ -322,6 +400,14 @@ window.__ModuleLoader__.load({
         }, 3500);
       };
 
+      const showActionNotice = (text, warning) => {
+        setActionNotice({ text, warning: Boolean(warning) });
+        if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = setTimeout(() => {
+          if (mounted.current) setActionNotice(null);
+        }, warning ? 6500 : 4000);
+      };
+
       const onCopyLink = async () => {
         if (linkBusy) return;
         setLinkBusy(true);
@@ -394,22 +480,25 @@ window.__ModuleLoader__.load({
 
       const onConfirmLogout = async () => {
         const device = confirmDevice;
-        if (!device || logoutBusy) return;
+        if (!device || pendingLogouts.includes(device.id)) return;
         const name = deviceName(device);
-        setLogoutBusy(true);
+        setConfirmDevice(null);
+        setPendingLogouts((prev) => (prev.includes(device.id) ? prev : [...prev, device.id]));
         try {
-          const value = await api("logoutDevice", { id: device.id });
+          let value = null;
+          let error = null;
+          try {
+            value = await api("logoutDevice", { id: device.id });
+          } catch (requestError) {
+            error = requestError;
+          }
           if (!mounted.current) return;
-          if (value.status === "completed") showTransient(setActionNotice, COPY.logoutCompleted(name));
-          else if (value.status === "not-found") showTransient(setActionNotice, COPY.logoutNotFound(name));
-          else if (value.status === "current-device") showTransient(setActionNotice, COPY.logoutCurrent(name));
-          else showTransient(setActionNotice, COPY.logoutFailed(name));
-          setConfirmDevice(null);
+          const outcome = logoutOutcome(value, error);
+          const notice = logoutNoticeFor(outcome, name);
+          showActionNotice(notice.text, notice.warning);
           loadDevices();
-        } catch (error) {
-          if (mounted.current) showTransient(setActionNotice, COPY.logoutFailed(name));
         } finally {
-          if (mounted.current) setLogoutBusy(false);
+          if (mounted.current) setPendingLogouts((prev) => prev.filter((id) => id !== device.id));
         }
       };
 
@@ -535,6 +624,8 @@ window.__ModuleLoader__.load({
             const name = deviceName(device);
             const presence = presenceLabel(device);
             const recent = formatRecent(device.lastLoginAt);
+            const pendingLogout = pendingLogouts.includes(device.id);
+            const canLogout = Boolean(currentId) && !isCurrent && !presence.pairing;
             return h("li", { className: "dshRcDeviceRow", key: device.id, "data-dsh-rc-device": device.id },
               h("div", { className: "dshRcDeviceMain" },
                 h("div", { className: "dshRcDeviceName" },
@@ -544,9 +635,11 @@ window.__ModuleLoader__.load({
                 ),
                 recent && h("span", { className: "dshRcDeviceMeta" }, `${COPY.recent} ${recent}`)
               ),
-              !isCurrent && h("button", {
+              canLogout && h("button", {
                 type: "button",
                 className: "dshRcBtn dshRcBtnDanger",
+                disabled: pendingLogout,
+                "aria-busy": pendingLogout || undefined,
                 "aria-label": COPY.actionFor(COPY.logout, name),
                 onClick: () => setConfirmDevice(device),
               }, COPY.logout)
@@ -571,14 +664,18 @@ window.__ModuleLoader__.load({
           devices && ((Array.isArray(devices.devices) && devices.devices.length > 0) || devicesError) &&
             card(COPY.devicesTitle, renderDevicesBody(), { "data-dsh-rc-devices-card": "1" })
         ),
-        actionNotice && h("p", { className: "dshRcNotice", role: "status", "data-dsh-rc-action-notice": "1" }, actionNotice),
+        actionNotice && h("p", {
+          className: `dshRcNotice${actionNotice.warning ? " dshRcNoticeWarning" : ""}`,
+          role: actionNotice.warning ? "alert" : "status",
+          "data-dsh-rc-action-notice": actionNotice.warning ? "warning" : "success",
+        }, actionNotice.text),
         confirmDevice && h("div", { className: "dshRcOverlay", role: "dialog", "aria-modal": "true" },
           h("div", { className: "dshRcDialog" },
             h("h3", null, COPY.confirmLogout(deviceName(confirmDevice))),
             h("p", null, COPY.impactLogout),
             h("div", { className: "dshRcDialogActions" },
-              h("button", { type: "button", className: "dshRcBtn", disabled: logoutBusy, onClick: () => setConfirmDevice(null) }, COPY.close),
-              h("button", { type: "button", className: "dshRcBtn dshRcBtnPrimary", disabled: logoutBusy, onClick: onConfirmLogout, "data-dsh-rc-logout-confirm": "1" }, COPY.logout)
+              h("button", { type: "button", className: "dshRcBtn", onClick: () => setConfirmDevice(null) }, COPY.close),
+              h("button", { type: "button", className: "dshRcBtn dshRcBtnPrimary", disabled: pendingLogouts.includes(confirmDevice.id), onClick: onConfirmLogout, "data-dsh-rc-logout-confirm": "1" }, COPY.logout)
             )
           )
         )

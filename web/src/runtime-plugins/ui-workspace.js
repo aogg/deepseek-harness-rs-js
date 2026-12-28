@@ -503,13 +503,9 @@ window.__ModuleLoader__.load({
 			if (apps?.length === 0) appItems.push({ id: "apps-empty", label: t("openApp.empty"), disabled: true });
 			if (appError) appItems.push({ id: "apps-error", label: appError, disabled: true });
 			const workspaceMenuItems = [{ id: "open-app", label: t("openApp.title"), icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconFolderOpen16, {}), submenu: appItems }, {
-				id: "rename",
-				label: t("rename"),
+				id: "edit",
+				label: t("project.edit"),
 				icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconEditOutline16, {})
-			}, {
-				id: "directories",
-				label: t("directories.menu"),
-				icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconFolderOpen16, {})
 			}, {
 				id: "delete",
 				label: t("delete.workspace"),
@@ -555,7 +551,8 @@ window.__ModuleLoader__.load({
 							onSelect: (id) => {
 								if (id.startsWith("app:")) { void openApp(id.slice(4)); return; }
 								setMenuOpen(false);
-								if (id === "rename") actions.rename();
+								if (id === "edit") actions.edit?.();
+								else if (id === "rename") actions.rename?.();
 								else if (id === "directories") actions.directories?.();
 								else if (id === "delete") actions.delete();
 							},
@@ -1482,7 +1479,7 @@ window.__ModuleLoader__.load({
 			return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
 		}
 		/** The scrolling session tree; unmounting drops the sessions subscription and expand-all state. */
-		function SessionTree({ revealSessionId, useSessions, startSession, open, forkSession, workspaces, archivedSessionIds, archiveFilter, onRenameRequest, onDirectoriesRequest, onDeleteRequest, onSessionRename, onSessionArchive, insertWorkspaceBefore, insertSessionBefore, orderBy, groupExpansion, setGroupExpanded, sessionOrderByAccount, sessionUpdatedAtByAccount, syncSessionOrderAccount, setSessionOrder, t }) {
+		function SessionTree({ revealSessionId, useSessions, startSession, open, forkSession, workspaces, archivedSessionIds, archiveFilter, onRenameRequest, onDirectoriesRequest, onEditRequest, onDeleteRequest, onSessionRename, onSessionArchive, insertWorkspaceBefore, insertSessionBefore, orderBy, groupExpansion, setGroupExpanded, sessionOrderByAccount, sessionUpdatedAtByAccount, syncSessionOrderAccount, setSessionOrder, t }) {
 			const list = useSessions((s) => s);
 			const current = list.current;
 			const [expandedSessionGroups, setExpandedSessionGroups] = (0, react.useState)([]);
@@ -1683,12 +1680,14 @@ window.__ModuleLoader__.load({
 										},
 										drag: workspaceDragProps,
 										actions: group.workspaceId === void 0 ? void 0 : {
+											edit: () => {
+												if (group.workspaceId !== void 0) onEditRequest(group.workspaceId, group.label);
+											},
 											rename: () => {
-												/* v8 ignore next -- narrowing guard: the actions object exists only for real-workspace groups. */
-												if (group.workspaceId !== void 0) onRenameRequest(group.workspaceId, group.label);
+												if (group.workspaceId !== void 0) onEditRequest(group.workspaceId, group.label);
 											},
 											directories: () => {
-												if (group.workspaceId !== void 0) onDirectoriesRequest(group.workspaceId, group.label);
+												if (group.workspaceId !== void 0) onEditRequest(group.workspaceId, group.label);
 											},
 											delete: () => {
 												/* v8 ignore next -- narrowing guard: the actions object exists only for real-workspace groups. */
@@ -1992,7 +1991,7 @@ window.__ModuleLoader__.load({
                 state.busy&&react.createElement("div",{role:"status",className:WorkspaceBrowser_module_css_default.deleteStatus},t("archive.confirm.pending")),
                 state.error&&react.createElement("div",{role:"alert",className:WorkspaceBrowser_module_css_default.renameError},state.error));
         }
-		function WorkspaceBrowser({ wide, expandSidebar, useSessions, useWorkspaces, useStore, actions, startSession, open, renameSession, readSessionTitle, forkSession, renameWorkspace, deleteWorkspace, setWorkspaceDirectories, insertWorkspaceBefore, archiveSession, unarchiveSession, archiveConnection, insertSessionBefore, createWorkspace, searchSessions, searchResultLimit, useDirectoryFlow, renderSlot, shortcuts, t }) {
+		function WorkspaceBrowser({ wide, expandSidebar, useSessions, useWorkspaces, useStore, actions, startSession, open, renameSession, readSessionTitle, forkSession, renameWorkspace, deleteWorkspace, setWorkspaceDirectories, updateWorkspaceEnvironment, checkWorkspaceResources, insertWorkspaceBefore, archiveSession, unarchiveSession, archiveConnection, insertSessionBefore, createWorkspace, searchSessions, searchResultLimit, useDirectoryFlow, renderSlot, shortcuts, t }) {
 			const shortcutSession = useSessions(state => state.current === undefined ? null : state.byId[state.current]);
 			const shortcutOwner = react.useRef(null);
 			const workspaces = useWorkspaces((state) => state.items);
@@ -2139,6 +2138,79 @@ window.__ModuleLoader__.load({
 			const [renameDraft, setRenameDraft] = (0, react.useState)("");
 			const [renaming, setRenaming] = (0, react.useState)(false);
 			const [renameError, setRenameError] = (0, react.useState)(null);
+			const [editTarget, setEditTarget] = (0, react.useState)(null);
+			const [editUnavailable, setEditUnavailable] = (0, react.useState)(() => new Set());
+			const [editBusy, setEditBusy] = (0, react.useState)(false);
+			const [editError, setEditError] = (0, react.useState)(null);
+			const [editFlowOpen, setEditFlowOpen] = (0, react.useState)(false);
+			const checkEditResources = (resources) => {
+				if (typeof checkWorkspaceResources !== "function") return;
+				Promise.resolve(checkWorkspaceResources(resources)).then((unavailable) => {
+					const list = Array.isArray(unavailable) ? unavailable : [];
+					setEditUnavailable(new Set(list.map((entry) => typeof entry === "string" ? entry : entry?.path).filter(Boolean)));
+				}).catch(() => {});
+			};
+			const openEditWorkspace = (workspaceId) => {
+				const workspace = workspaces.find((item) => item.workspaceId === workspaceId);
+				if (workspace === void 0) return;
+				const environments = Array.isArray(workspace.environments) ? workspace.environments : [];
+				const environmentId = workspace.defaultEnvironmentId ?? environments[0]?.environmentId ?? `env-${workspaceId}`;
+				const environment = environments.find((entry) => entry.environmentId === environmentId) ?? environments[0];
+				const rawResources = Array.isArray(environment?.resources) && environment.resources.length > 0 ? environment.resources : (Array.isArray(workspace.directories) && workspace.directories.length > 0 ? workspace.directories : [workspace.path]).map((path) => ({ kind: "dir", path }));
+				const resources = rawResources.map((entry) => ({ kind: entry.kind ?? "dir", path: entry.path }));
+				setEditTarget({
+					workspaceId,
+					environmentId,
+					originalTitle: workspace.title,
+					draftName: workspace.title,
+					resources,
+					originalResources: resources.map((entry) => ({ ...entry }))
+				});
+				setEditUnavailable(new Set());
+				setEditError(null);
+				setEditFlowOpen(false);
+				checkEditResources(resources);
+			};
+			const closeEditWorkspace = () => {
+				if (editBusy) return;
+				setEditTarget(null);
+				setEditError(null);
+				setEditFlowOpen(false);
+			};
+			const saveEditWorkspace = async () => {
+				const target = editTarget;
+				if (target === null || editBusy) return;
+				const trimmed = (target.draftName ?? "").trim();
+				if (trimmed === "") return;
+				const titleChanged = trimmed !== target.originalTitle;
+				const foldersChanged = target.resources.length !== target.originalResources.length || target.resources.some((entry, index) => entry.path !== target.originalResources[index]?.path || (entry.kind ?? "dir") !== (target.originalResources[index]?.kind ?? "dir"));
+				if (!titleChanged && !foldersChanged) {
+					setEditTarget(null);
+					return;
+				}
+				setEditBusy(true);
+				setEditError(null);
+				try {
+					if (titleChanged) await renameWorkspace(target.workspaceId, trimmed);
+					if (foldersChanged) {
+						if (typeof updateWorkspaceEnvironment === "function") await updateWorkspaceEnvironment(target.environmentId, target.resources);
+						else if (typeof setWorkspaceDirectories === "function") await setWorkspaceDirectories(target.workspaceId, target.resources.map((entry) => entry.path));
+					}
+					setEditBusy(false);
+					setEditTarget(null);
+				} catch (reason) {
+					setEditBusy(false);
+					const code = reason?.code;
+					if (code === "workspace-invalid-path" || code === "workspace/environment-resources-invalid") {
+						setEditError({ kind: "foldersInvalid" });
+						checkEditResources(target.resources);
+					} else if (code === "workspace-not-found" || code === "workspace/environment-not-found") {
+						setEditError({ kind: "gone" });
+					} else {
+						setEditError({ kind: "saveFailed" });
+					}
+				}
+			};
 			const renameTrimmed = renameDraft.trim();
 			const renameDuplicate = renameTarget !== null && renameTrimmed !== "" && renameTrimmed !== renameTarget.currentTitle && workspaces.some((w) => w.title === renameTrimmed);
 			const renameBlocked = renaming || renameTrimmed === "" || renameTarget === null || renameTrimmed === renameTarget.currentTitle || renameDuplicate;
@@ -2461,20 +2533,13 @@ window.__ModuleLoader__.load({
 							orderBy,
 							t,
 							onRenameRequest: (workspaceId, currentTitle) => {
-								setRenameTarget({
-									workspaceId,
-									currentTitle
-								});
-								setRenameDraft(currentTitle);
-								setRenameError(null);
+								openEditWorkspace(workspaceId);
 							},
 							onDirectoriesRequest: (workspaceId, title) => {
-								const workspace = workspaces.find((item) => item.workspaceId === workspaceId);
-								if (workspace === void 0) return;
-								const all = workspace.directories && workspace.directories.length > 0 ? workspace.directories : [workspace.path];
-								setDirTarget({ workspaceId, title, path: all[0] || workspace.path });
-								setDirDraft(all.slice(1).map((entry) => ({ value: entry })));
-								setDirError(null);
+								openEditWorkspace(workspaceId);
+							},
+							onEditRequest: (workspaceId, title) => {
+								openEditWorkspace(workspaceId);
 							},
 							onDeleteRequest: (workspaceId, title) => {
 								setDeleteTarget({
@@ -2485,57 +2550,104 @@ window.__ModuleLoader__.load({
 							}
 						}))
 					}),
-					(0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
-						open: dirTarget !== null,
-						onClose: closeDirs,
+					editTarget !== null && renderSlot("workspace.dialogs.directoryFlow", {
+						open: editFlowOpen,
+						busy: false,
+						onPicked: (path) => {
+							setEditFlowOpen(false);
+							setEditError(null);
+							setEditTarget((target) => target === null || target.resources.some((entry) => entry.path === path) ? target : { ...target, resources: [...target.resources, { kind: "dir", path }] });
+						},
+						onCancel: () => setEditFlowOpen(false),
+						onError: (message) => {
+							setEditFlowOpen(false);
+							setEditError({ kind: "pick", message });
+						}
+					}),
+					editTarget !== null && (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
+						open: true,
+						onClose: closeEditWorkspace,
 						closeLabel: t("close"),
-						title: t("directories.title"),
+						title: t("project.edit.title"),
 						footer: (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 							variant: "outline",
-							disabled: dirBusy,
-							onClick: closeDirs,
+							disabled: editBusy,
+							onClick: closeEditWorkspace,
 							children: t("cancel")
 						}), (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 							variant: "primary",
-							disabled: dirBusy || dirTarget === null,
-							onClick: confirmDirs,
-							children: t("directories.save")
+							disabled: editBusy || (editTarget.draftName ?? "").trim() === "",
+							onClick: () => { void saveEditWorkspace(); },
+							children: t("save")
 						})] }),
 						children: [
-							(0, react_jsx_runtime.jsx)("p", { style: { margin: "0 0 8px", color: "var(--dsw-alias-label-secondary)" }, children: t("directories.hint") }),
-							(0, react_jsx_runtime.jsx)("div", { "data-workspace-directory": "main", style: { display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }, children: [
-								(0, react_jsx_runtime.jsx)("strong", { style: { minWidth: 76 }, children: t("directories.main") }),
-								(0, react_jsx_runtime.jsx)("input", { className: WorkspaceBrowser_module_css_default.renameInput, value: dirTarget?.path ?? "", readOnly: true, "aria-label": t("directories.main") })
-							] }),
-							...dirDraft.map((entry, index) => (0, react_jsx_runtime.jsxs)("div", { key: index, "data-workspace-directory": "extra", style: { display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }, children: [
-								(0, react_jsx_runtime.jsx)("input", {
-									className: WorkspaceBrowser_module_css_default.renameInput,
-									value: entry.value,
-									placeholder: t("directories.placeholder"),
-									"aria-label": t("directories.extra", { n: index + 1 }),
-									disabled: dirBusy,
-									onChange: (e) => {
-										const value = e.target.value;
-										setDirDraft((rows) => rows.map((row, rowIndex) => rowIndex === index ? { value } : row));
-										setDirError(null);
+							(0, react_jsx_runtime.jsx)("input", {
+								className: WorkspaceBrowser_module_css_default.renameInput,
+								value: editTarget.draftName,
+								"aria-label": t("field.workspaceName"),
+								"data-modal-autofocus": true,
+								disabled: editBusy,
+								onFocus: (event) => event.target.select(),
+								onChange: (event) => {
+									const value = event.target.value;
+									setEditTarget((target) => target === null ? target : { ...target, draftName: value });
+									setEditError(null);
+								},
+								onKeyDown: (event) => {
+									if (event.key === "Enter" && !event.nativeEvent?.isComposing) {
+										event.preventDefault();
+										void saveEditWorkspace();
 									}
-								}),
-								(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
-									variant: "outline",
-									disabled: dirBusy,
-									"aria-label": `${t("directories.remove")} ${index + 1}`,
-									onClick: () => setDirDraft((rows) => rows.filter((_, rowIndex) => rowIndex !== index)),
-									children: t("directories.remove")
-								})
-							] })),
-							dirDraft.length === 0 ? (0, react_jsx_runtime.jsx)("p", { style: { margin: "0 0 8px", fontSize: 13, color: "var(--dsw-alias-label-secondary)" }, children: t("directories.empty") }) : null,
-							(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
-								variant: "outline",
-								disabled: dirBusy,
-								onClick: () => { setDirDraft((rows) => [...rows, { value: "" }]); setDirError(null); },
-								children: t("directories.add")
+								}
 							}),
-							dirError !== null && (0, react_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_module_css_default.renameError, role: "alert", children: dirError })
+							(0, react_jsx_runtime.jsx)("div", { className: "dshEditWorkspaceLabel", style: { margin: "12px 0 6px", fontSize: 13, fontWeight: 500 }, children: t("project.field.folders") }),
+							(0, react_jsx_runtime.jsxs)("ul", { className: "dshEditWorkspaceFolders", style: { listStyle: "none", margin: "0 0 8px", padding: 0, display: "grid", gap: 6 }, children: [
+								...editTarget.resources.map((resource, index) => {
+									const unavailable = editUnavailable.has(resource.path);
+									const main = index === 0;
+									const sole = editTarget.resources.length === 1;
+									const name = resource.path.split(/[\\/]/).filter(Boolean).at(-1) ?? resource.path;
+									return (0, react_jsx_runtime.jsxs)("li", { "data-project-folder": "", "data-unavailable": unavailable ? "" : void 0, style: { display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", border: "1px solid var(--dsw-alias-border-l2)", borderRadius: 8 }, children: [
+										(0, react_jsx_runtime.jsx)("span", { "aria-hidden": "true", className: "dshEditWorkspaceFolderIcon", style: { display: "inline-flex", color: unavailable ? "var(--dsw-alias-warning-main)" : "var(--dsw-alias-label-secondary)" }, children: unavailable ? (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconWarningTriangleOutline16, { size: 16 }) : (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconFolderClose16, { size: 16 }) }),
+										(0, react_jsx_runtime.jsxs)("span", { title: resource.path, style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: [
+											(0, react_jsx_runtime.jsx)("span", { className: "dshEditWorkspaceFolderName", children: name }),
+											unavailable
+												? (0, react_jsx_runtime.jsx)("span", { className: "dshEditWorkspaceUnavailable", title: t("project.folder.unavailableReason"), style: { marginLeft: 8, fontSize: 12, color: "var(--dsw-alias-warning-main)" }, children: t("project.folder.unavailable") })
+												: (0, react_jsx_runtime.jsx)("span", { className: "dshEditWorkspaceFolderParent", style: { marginLeft: 8, fontSize: 12, color: "var(--dsw-alias-label-secondary)" }, children: resource.path.slice(0, Math.max(0, resource.path.length - name.length)).replace(/[\\/]+$/, "") })
+										] }),
+										main && !sole && (0, react_jsx_runtime.jsx)("span", { className: "dshEditWorkspaceMainTag", style: { fontSize: 12, color: "var(--dsw-alias-label-secondary)" }, children: t("project.folder.main") }),
+										!main && (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+											size: "sm",
+											disabled: editBusy || unavailable,
+											onClick: () => {
+												setEditTarget((target) => target === null ? target : { ...target, resources: [resource, ...target.resources.filter((entry) => entry.path !== resource.path)] });
+												setEditError(null);
+											},
+											children: t("project.folder.makeMain")
+										}),
+										(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+											size: "sm",
+											"aria-label": t("project.folder.remove", { name }),
+											disabled: editBusy || sole,
+											onClick: () => {
+												setEditTarget((target) => target === null ? target : { ...target, resources: target.resources.filter((entry) => entry.path !== resource.path) });
+												setEditError(null);
+											},
+											children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconCloseFill14, { size: 14 })
+										})
+									] }, resource.path);
+								}),
+								(0, react_jsx_runtime.jsxs)("li", { style: { listStyle: "none" }, children: [(0, react_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "dshEditWorkspaceAddFolder",
+									disabled: editBusy || editFlowOpen,
+									onClick: () => { setEditFlowOpen(true); setEditError(null); },
+									style: { display: "inline-flex", alignItems: "center", gap: 4, background: "none", border: "none", padding: "4px 2px", color: "var(--dsw-alias-brand-primary)", cursor: "pointer" },
+									children: [(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconPlusOutline16, { size: 14 }), t("project.folder.add")]
+								})] })
+							] }),
+							(0, react_jsx_runtime.jsx)("p", { style: { margin: "0 0 8px", fontSize: 12, color: "var(--dsw-alias-label-secondary)" }, children: t("project.field.foldersHint") }),
+							editError !== null && (0, react_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_module_css_default.renameError, role: "alert", children: editError.kind === "pick" ? editError.message : editError.kind === "foldersInvalid" ? (editTarget.resources.some((entry) => editUnavailable.has(entry.path)) ? t("project.error.foldersUnavailable") : t("project.error.foldersInvalid")) : t(`project.error.${editError.kind}`) })
 						]
 					}),
 					(0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
@@ -2882,6 +2994,21 @@ window.__ModuleLoader__.load({
 			"empty.none": "暂无会话",
 			"empty.noMatches": "无匹配结果",
 			"workspace.add": "添加工作区",
+			"project.edit": "编辑工作区…",
+			"project.edit.title": "编辑工作区",
+			"field.workspaceName": "工作区名称",
+			"project.field.folders": "目录",
+			"project.field.foldersHint": "目录的修改对这个工作区的全部会话生效，已有会话从下一轮开始使用新的目录",
+			"project.folder.main": "主目录",
+			"project.folder.makeMain": "设为主目录",
+			"project.folder.remove": "移除 {name}",
+			"project.folder.add": "添加文件夹",
+			"project.folder.unavailable": "不可用",
+			"project.folder.unavailableReason": "这个文件夹不存在，或者不是文件夹",
+			"project.error.foldersUnavailable": "标为「不可用」的文件夹不存在或不是文件夹，请移除后重试。",
+			"project.error.foldersInvalid": "有文件夹不存在或不是文件夹，请移除后重试。",
+			"project.error.gone": "这个工作区已不存在。",
+			"project.error.saveFailed": "保存失败，请重试。",
 			"search.sessions.aria": "搜索会话",
 			"search.placeholder": "搜索会话…",
 			"search.clear": "清除搜索",
@@ -3006,6 +3133,21 @@ window.__ModuleLoader__.load({
 			"empty.none": "No sessions yet",
 			"empty.noMatches": "No matches",
 			"workspace.add": "Add workspace",
+			"project.edit": "Edit workspace…",
+			"project.edit.title": "Edit workspace",
+			"field.workspaceName": "Workspace name",
+			"project.field.folders": "Folders",
+			"project.field.foldersHint": "Folder changes apply to every session in this workspace. Existing sessions use the new folders from their next turn.",
+			"project.folder.main": "Main folder",
+			"project.folder.makeMain": "Set as main folder",
+			"project.folder.remove": "Remove {name}",
+			"project.folder.add": "Add folder",
+			"project.folder.unavailable": "Unavailable",
+			"project.folder.unavailableReason": "This folder is missing or is not a folder",
+			"project.error.foldersUnavailable": "A folder marked Unavailable is missing or is not a folder. Remove it and try again.",
+			"project.error.foldersInvalid": "A folder in the list is missing or is not a folder. Remove it and try again.",
+			"project.error.gone": "This workspace no longer exists.",
+			"project.error.saveFailed": "Could not save the workspace. Try again.",
 			"search.sessions.aria": "Search sessions",
 			"search.placeholder": "Search sessions...",
 			"search.clear": "Clear search",
@@ -3144,6 +3286,7 @@ window.__ModuleLoader__.load({
 			});
 			const browserFlowSource = flowSource("sidebar.workspaces.directoryFlow");
 			const pickerFlowSource = flowSource("conversation.hero.workspace.directoryFlow");
+			const dialogFlowSource = flowSource("workspace.dialogs.directoryFlow");
 			const browserInjected = () => ({
 				shortcuts: ctx.shortcuts,
 				startSession: (workspaceId) => {
@@ -3181,6 +3324,19 @@ window.__ModuleLoader__.load({
 					if (!response.result.ok) throw new Error(response.result.error?.message || "workspace.setDirectories failed");
 					return response.result.value.workspace;
 				},
+				updateWorkspaceEnvironment: async (environmentId, resources) => {
+					const response = await ctx.connection.api.workspace.updateEnvironment({ environmentId, resources });
+					if (!response.result.ok) {
+						const error = response.result.error;
+						throw Object.assign(new Error(error?.message || "workspace.updateEnvironment failed"), { code: error?.code, details: error?.details });
+					}
+					return response.result.value.environment;
+				},
+				checkWorkspaceResources: async (resources) => {
+					const response = await ctx.connection.api.workspace.checkResources({ resources });
+					if (!response.result.ok) throw new Error(response.result.error?.message || "workspace.checkResources failed");
+					return response.result.value.unavailable;
+				},
 				deleteWorkspace: async (workspaceId) => {
 					await ctx.workspaces.delete(workspaceId);
 				},
@@ -3196,7 +3352,7 @@ window.__ModuleLoader__.load({
 					await ctx.workspaces.insertSessionBefore(workspaceId, sessionId, beforeSessionId);
 				},
 				createWorkspace: (input) => ctx.workspaces.create(input),
-				hooks: { directoryFlow: browserFlowSource }
+				hooks: { directoryFlow: browserFlowSource, editDirectoryFlow: dialogFlowSource }
 			});
 			const pickerInjected = () => ({
 				createWorkspace: (input) => ctx.workspaces.create(input),
@@ -3208,10 +3364,16 @@ window.__ModuleLoader__.load({
 			});
 			ctx.slots.inject("sidebar.workspaces", () => ctx.slots.register({
 				name: "sidebar.workspaces",
-				children: { "sidebar.workspaces.directoryFlow": {
-					kind: "single",
-					scope: "root"
-				} },
+				children: {
+					"sidebar.workspaces.directoryFlow": {
+						kind: "single",
+						scope: "root"
+					},
+					"workspace.dialogs.directoryFlow": {
+						kind: "single",
+						scope: "root"
+					}
+				},
 				store: createWorkspaceViewStore(),
 				inject: browserInjected,
 				locale: NS

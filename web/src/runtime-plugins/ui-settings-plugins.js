@@ -458,7 +458,7 @@ window.__ModuleLoader__.load({
         function pluginOperationActive(operation){return operation&&["running","cancelling","awaiting-client","rolling-back","committing"].includes(operation.phase);}
         function PluginInstallControls(){
             react.useEffect(()=>{const style=document.createElement("style");style.dataset.pluginCenterControls="1";style.textContent=pluginCenterControlsCss;document.head.appendChild(style);return()=>style.remove();},[]);
-            const [spec,setSpec]=react.useState(""),[action,setAction]=react.useState("add"),[sending,setSending]=react.useState(false),[confirm,setConfirm]=react.useState(false),[error,setError]=react.useState(""),[operation,setOperation]=react.useState(null),[configurationError,setConfigurationError]=react.useState(""),[clientFailures,setClientFailures]=react.useState([]);
+            const [spec,setSpec]=react.useState(""),[registry,setRegistry]=react.useState(""),[action,setAction]=react.useState("add"),[sending,setSending]=react.useState(false),[confirm,setConfirm]=react.useState(false),[error,setError]=react.useState(""),[operation,setOperation]=react.useState(null),[configurationError,setConfigurationError]=react.useState(""),[clientFailures,setClientFailures]=react.useState([]);
             const alive=react.useRef(false),generation=react.useRef(0),inFlight=react.useRef(false);
             react.useEffect(()=>{
                 alive.current=true;const abort=new AbortController();let timer,disposed=false;
@@ -469,15 +469,80 @@ window.__ModuleLoader__.load({
             const busy=sending||pluginOperationActive(operation),h=react.createElement;
             const phase={running:"正在处理","awaiting-client":"等待界面切换","rolling-back":"正在恢复原状态",committing:"正在保存",cancelling:"正在取消并清理",succeeded:"已完成",failed:"操作失败",cancelled:"已取消",interrupted:"操作被中断","recovery-required":"需要恢复检查"}[operation?.phase]||"";
             return h("section",{className:"dshSettingsDisclosure dshPluginInstall",style:{marginBottom:20,maxWidth:760}},
-                h("h3",null,"安装与移除"),h("p",null,"支持本地目录绝对路径（/abs/path 或 file:/abs/path）、GitHub（github:owner/repo[#ref] 或 https://github.com/owner/repo）与 npm 包名（如 dsh-context 或 dsh-context@版本）。"),
+                h("h3",null,"安装与移除"),h("p",null,"支持本地目录绝对路径（/abs/path 或 file:/abs/path）、本地或 HTTP(S) tarball（.tgz/.tar.gz）、GitHub（github:owner/repo[#ref] 或 https://github.com/owner/repo）与 npm 包名（如 dsh-context 或 dsh-context@版本）。"),
                 clientFailures.map(failure=>h("p",{key:failure.id,role:"alert"},`插件 ${failure.id} 无法启动：${failure.message}。其他功能可继续使用，可在插件清单中停用或移除。`)),
                 configurationError&&h("div",{role:"alert"},h("p",null,configurationError),h("button",{disabled:busy,onClick:()=>mutate({action:"recover"})},"恢复上次有效配置")),
                 h("label",null,"操作",h("select",{value:action,disabled:busy,onChange:e=>{setAction(e.target.value);setConfirm(false)}},h("option",{value:"add"},"安装 / 更新"),h("option",{value:"remove"},"移除"))),
-                h("label",null,action==="add"?"插件来源":"已安装包名",h("input",{value:spec,disabled:busy,maxLength:400,placeholder:action==="add"?"/abs/path/to/plugin、github:owner/repo 或 dsh-context":"@scope/package",onChange:e=>{setSpec(e.target.value);setConfirm(false)},style:{width:"100%",boxSizing:"border-box"}})),
+                h("label",null,action==="add"?"插件来源":"已安装包名",h("input",{value:spec,disabled:busy,maxLength:400,placeholder:action==="add"?"/abs/path/to/plugin.tgz、github:owner/repo 或 dsh-context":"@scope/package",onChange:e=>{setSpec(e.target.value);setConfirm(false)},style:{width:"100%",boxSizing:"border-box"}})),
+                action==="add"&&h("label",null,"Registry（可选）",h("input",{value:registry,disabled:busy,maxLength:2048,placeholder:"https://registry.npmjs.org",onChange:e=>setRegistry(e.target.value),style:{width:"100%",boxSizing:"border-box"}})),
                 h("button",{type:"button",disabled:busy||!spec.trim(),onClick:()=>setConfirm(true)},busy?"正在处理…":"检查操作"),
-                confirm&&h("div",null,h("p",null,action==="add"?"插件将在浏览器中运行；确认信任此来源并安装？":"移除后重启应用生效；确认移除此插件？"),h("button",{disabled:busy,onClick:()=>mutate({action,spec:spec.trim()})},"确认"),h("button",{disabled:busy,onClick:()=>setConfirm(false)},"取消")),
-                operation&&h("div",{"aria-live":"polite"},h("p",{role:"status"},phase),pluginOperationActive(operation)&&h("button",{type:"button",disabled:sending||operation.phase==="cancelling",onClick:()=>mutate({action:"cancel",operationId:operation.operationId})},"取消操作"),operation.restartRequired&&h("p",null,"更新已提交，重启应用后生效。"),operation.error&&h("p",{role:"alert"},operation.error),operation.log&&h("pre",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}},operation.log)),
+                confirm&&h("div",null,h("p",null,action==="add"?"插件将在浏览器中运行；确认信任此来源并安装？":"移除后重启应用生效；确认移除此插件？"),h("button",{disabled:busy,onClick:()=>mutate({action,spec:spec.trim(),...(action==="add"&&registry.trim()?{registry:registry.trim()}:{})})},"确认"),h("button",{disabled:busy,onClick:()=>setConfirm(false)},"取消")),
+                operation&&h("div",{"aria-live":"polite"},h("p",{role:"status"},phase),pluginOperationActive(operation)&&h("button",{type:"button",disabled:sending||operation.phase==="cancelling",onClick:()=>mutate({action:"cancel",operationId:operation.operationId})},"取消操作"),operation.pendingBuilds&&operation.pendingBuilds.length>0&&h("div",{role:"alert"},h("p",null,"以下依赖的构建脚本待批准："+operation.pendingBuilds.join("、")),h("button",{type:"button",disabled:busy,onClick:()=>mutate({action:"add",spec:operation.spec,registry:operation.registry||undefined,approvedBuilds:operation.pendingBuilds})},"允许这些脚本并重试")),operation.restartRequired&&h("p",null,"更新已提交，刷新页面后生效。"),operation.error&&h("p",{role:"alert"},operation.error),operation.log&&h("pre",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}},operation.log)),
                 error&&h("p",{role:"alert"},error));
+        }
+
+        async function pluginMarketRequest(input){
+            const response=await fetch("/__dsh-plugin-market",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});
+            const value=await response.json();if(!response.ok)throw new Error(value.error||"插件市场请求失败");return value;
+        }
+        function PluginMarketPreview({detail}){
+            const h=react.createElement;
+            if(!detail)return null;
+            const text=detail.markdown||detail.error||"暂无详情";
+            return h("div",{className:"dshPluginMarketDetail",style:{marginTop:10,padding:12,border:"1px solid var(--dsw-alias-border-l2,#dedede)",borderRadius:8,background:"var(--dsw-alias-bg-layer-1,#fff)"}},
+                h("div",{style:{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}},h("strong",null,"README"),h("button",{type:"button",onClick:()=>detail.onClose&&detail.onClose()},"关闭")),
+                detail.origin&&h("p",{style:{fontSize:12,wordBreak:"break-all"}},detail.origin),
+                h("pre",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:360,overflow:"auto",font:"inherit"}},text));
+        }
+        function DiscoverTab(){
+            const h=react.createElement;
+            const [state,setState]=react.useState(null),[entries,setEntries]=react.useState([]),[total,setTotal]=react.useState(0),[query,setQuery]=react.useState(""),[busy,setBusy]=react.useState(false),[error,setError]=react.useState(""),[showConfig,setShowConfig]=react.useState(false),[indexesText,setIndexesText]=react.useState(""),[detail,setDetail]=react.useState(null),[notice,setNotice]=react.useState("");
+            const alive=react.useRef(true);
+            react.useEffect(()=>()=>{alive.current=false;},[]);
+            const run=async(action,extra)=>{setBusy(true);setError("");try{return await pluginMarketRequest({action,...extra});}catch(e){if(alive.current)setError(e.message);return null;}finally{if(alive.current)setBusy(false);}};
+            const loadState=async(refresh)=>{const value=await run(refresh?"refresh":"state",{});if(value&&alive.current){setState(value);setIndexesText((value.indexes||[]).join("\n"));}};
+            const search=async(q)=>{const value=await run("search",{query:q===void 0?query:q,limit:100});if(value&&alive.current){setEntries(value.entries||[]);setTotal(value.total||0);}};
+            react.useEffect(()=>{loadState(false).then(()=>search(""));},[]);
+            react.useEffect(()=>{if(!state)return;const timer=setTimeout(()=>{search(query);},250);return()=>clearTimeout(timer);},[query]);
+            const openDetail=async(entry)=>{setDetail(null);const value=await run("detail",{name:entry.name});if(value&&alive.current){setDetail({...value.detail,entry:value.entry,version:value.version,onClose:()=>setDetail(null)});}};
+            const install=async(entry,version)=>{const install=version&&version.install?version.install:entry.install;if(!install)return;setNotice("");try{const result=await pluginOperationRequest({action:"add",spec:install.spec,...(install.registry?{registry:install.registry}:{})});if(alive.current)setNotice(`已提交安装 ${entry.name}：${result.operation?result.operation.phase||"running":"已提交"}，可在插件中心查看进度与构建脚本审批。`);}catch(e){if(alive.current)setError(e.message);}await loadState(false);await search(query);};
+            const saveIndexes=async()=>{const indexes=indexesText.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);const value=await run("set-indexes",{indexes,refresh:true});if(value&&alive.current){setState(value);setIndexesText((value.indexes||[]).join("\n"));setShowConfig(false);setNotice("插件市场索引已更新。");await search(query);}};
+            const style={maxWidth:760,padding:20,boxSizing:"border-box",display:"flex",flexDirection:"column",gap:12};
+            return h("section",{className:"dshPluginInstall dshPluginMarket",style},
+                h("h3",null,"插件市场"),
+                h("p",null,"从配置的市场索引发现并安装插件；安装使用精确版本目标（npm 或固定提交的 Git 来源）。"),
+                h("div",{style:{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}},
+                    h("input",{value:query,placeholder:"搜索插件名称、描述或关键词",onChange:e=>setQuery(e.target.value),style:{flex:"1 1 220px"}}),
+                    h("button",{type:"button",disabled:busy,onClick:()=>search(query)},"搜索"),
+                    h("button",{type:"button",disabled:busy,onClick:()=>loadState(false)},"刷新"),
+                    h("button",{type:"button",disabled:busy,onClick:()=>setShowConfig(!showConfig)},"索引设置")),
+                showConfig&&h("div",{style:{display:"flex",flexDirection:"column",gap:8}},
+                    h("label",null,"索引地址（每行一个，支持 https://…/index.json 或 git+https://…?path=index.json&ref=main）",h("textarea",{rows:4,value:indexesText,onChange:e=>setIndexesText(e.target.value)})),
+                    h("button",{type:"button",disabled:busy,onClick:saveIndexes},"保存索引")),
+                state&&state.sources&&state.sources.filter(source=>!source.ok).map(source=>h("p",{key:source.url,role:"alert"},`索引读取失败 ${source.url}：${source.error||"未知错误"}`)),
+                state&&state.sources&&state.sources.length===0&&h("p",null,"尚未配置插件市场索引。点击“索引设置”添加索引地址。"),
+                error&&h("p",{role:"alert"},error),
+                notice&&h("p",{role:"status"},notice),
+                entries.length>0&&h("p",null,`共 ${total} 个插件`),
+                h("ul",{style:{listStyle:"none",padding:0,margin:0,display:"flex",flexDirection:"column",gap:10}},entries.map(entry=>h("li",{key:entry.name,style:{display:"flex",gap:10,padding:12,border:"1px solid var(--dsw-alias-border-l2,#dedede)",borderRadius:8,background:"var(--dsw-alias-bg-layer-1,#fff)"}},
+                    h("div",{style:{display:"flex",gap:10,alignItems:"flex-start"}},
+                        entry.icon&&h("img",{src:entry.icon,alt:"",width:36,height:36,style:{borderRadius:8,objectFit:"cover"}}),
+                        h("div",{style:{flex:1,minWidth:0}},
+                            h("strong",null,entry.title||entry.name),
+                            h("div",{style:{fontSize:12,opacity:.75,wordBreak:"break-all"}},entry.name," · ",entry.latestVersion||"",entry.indexTitle?` · ${entry.indexTitle}`:""),
+                            entry.description&&h("p",{style:{margin:"4px 0"}},entry.description),
+                            h("div",{style:{display:"flex",gap:6,flexWrap:"wrap",fontSize:12}},
+                                entry.installed&&h("span",null,`已安装 ${entry.installedVersion||""}`),
+                                !entry.compatible&&h("span",{role:"alert"},"当前 DSH 版本不兼容"),
+                                entry.author&&h("span",null,`作者 ${entry.author}`),
+                                entry.metadata&&Array.isArray(entry.metadata.labels)&&entry.metadata.labels.map(label=>h("span",{key:label},`#${label}`))))),
+                        h("div",{style:{display:"flex",flexDirection:"column",gap:6}},
+                            h("button",{type:"button",disabled:busy,onClick:()=>openDetail(entry)},"详情"),
+                            h("button",{type:"button",disabled:busy||entry.installed,onClick:()=>install(entry)},"安装"))))),
+                detail&&h("div",null,
+                    h("h4",null,detail.entry?.title||detail.entry?.name),
+                    detail.version&&h("p",null,`版本 ${detail.version.version}`),
+                    h(PluginMarketPreview,{detail})));
         }
 
 		function PluginsSettingsSection({ t, renderSlot, useTabs }) {
@@ -1455,6 +1520,12 @@ window.__ModuleLoader__.load({
 					scope: "root"
 				} }
 			}, PluginsSettingsSection));
+			ctx.slots.inject("settings.plugins.tab", () => ctx.slots.register({
+				name: "settings.plugins.tab",
+				id: "market",
+				order: 10,
+				label: () => "插件市场"
+			}, DiscoverTab));
 			ctx.slots.inject("settings.plugins.tab", () => ctx.slots.register({
 				name: "settings.plugins.tab",
 				id: "configurable",

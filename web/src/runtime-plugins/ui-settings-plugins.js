@@ -790,6 +790,74 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		/**
+		* Render the reminders card.
+		* @param props - locale copy, the card snapshot, and its form actions.
+		* @returns the card.
+		*/
+		function ScheduleCard(props) {
+			const { t } = props;
+			const state = props.useScheduleCard((snapshot) => snapshot);
+			return (0, react_jsx_runtime.jsx)(PluginCard, {
+				t,
+				titleKey: "scheduleTitle",
+				descriptionKey: "scheduleDescription",
+				initialOpen: props.initialOpen,
+				state,
+				onSave: props.save,
+				onDiscard: props.discard,
+				children: (0, react_jsx_runtime.jsx)(BooleanField, {
+					id: "plugin-config-schedule-enabled",
+					label: t("scheduleEnabled"),
+					hint: t("scheduleEnabledHint"),
+					overriddenLabel: t("overridden"),
+					resetLabel: t("reset"),
+					checked: state.enabled.text === "true",
+					overridden: state.enabled.overridden,
+					disabled: !state.writable,
+					onToggle: (checked) => {
+						props.edit("enabled", checked ? "true" : "false");
+					},
+					onReset: () => {
+						props.resetField("enabled");
+					}
+				})
+			});
+		}
+		/**
+		* Render the collaboration card.
+		* @param props - locale copy, the card snapshot, and its form actions.
+		* @returns the card.
+		*/
+		function TeamCard(props) {
+			const { t } = props;
+			const state = props.useTeamCard((snapshot) => snapshot);
+			return (0, react_jsx_runtime.jsx)(PluginCard, {
+				t,
+				titleKey: "teamTitle",
+				descriptionKey: "teamDescription",
+				initialOpen: props.initialOpen,
+				state,
+				onSave: props.save,
+				onDiscard: props.discard,
+				children: (0, react_jsx_runtime.jsx)(BooleanField, {
+					id: "plugin-config-team-enabled",
+					label: t("teamEnabled"),
+					hint: t("teamEnabledHint"),
+					overriddenLabel: t("overridden"),
+					resetLabel: t("reset"),
+					checked: state.enabled.text === "true",
+					overridden: state.enabled.overridden,
+					disabled: !state.writable,
+					onToggle: (checked) => {
+						props.edit("enabled", checked ? "true" : "false");
+					},
+					onReset: () => {
+						props.resetField("enabled");
+					}
+				})
+			});
+		}
 		//#endregion
 		//#region lib/types/client/card-form.js
 		/**
@@ -1351,6 +1419,66 @@ window.__ModuleLoader__.load({
 			}
 		};
 		//#endregion
+		//#region lib/types/client/schedule-card-controller.js
+		/** Namespace of the reminders plugin switch. */
+		const SCHEDULE_NS = "schedule";
+		/** Bridges the `schedule` scope onto the reminders card's staged form. */
+		var ScheduleCardController = class {
+			form;
+			store;
+			/** @param scope - the bound settings scope for the `schedule` namespace. */
+			constructor(scope) {
+				this.form = new CardForm(scope, [booleanField("enabled")]);
+				this.store = this.form.bind(() => this.projection());
+			}
+			projection() {
+				return {
+					...this.form.shell(),
+					enabled: this.form.field("enabled")
+				};
+			}
+			/**
+			* Build the face the card's slot registration injects.
+			* @returns the card's snapshot and its form actions.
+			*/
+			inject() {
+				return {
+					hooks: { scheduleCard: this.store },
+					...this.form.actions()
+				};
+			}
+		};
+		//#endregion
+		//#region lib/types/client/team-card-controller.js
+		/** Namespace of the collaboration plugin switch. */
+		const TEAM_NS = "agent-teams";
+		/** Bridges the `agent-teams` scope onto the collaboration card's staged form. */
+		var TeamCardController = class {
+			form;
+			store;
+			/** @param scope - the bound settings scope for the `agent-teams` namespace. */
+			constructor(scope) {
+				this.form = new CardForm(scope, [booleanField("enabled")]);
+				this.store = this.form.bind(() => this.projection());
+			}
+			projection() {
+				return {
+					...this.form.shell(),
+					enabled: this.form.field("enabled")
+				};
+			}
+			/**
+			* Build the face the card's slot registration injects.
+			* @returns the card's snapshot and its form actions.
+			*/
+			inject() {
+				return {
+					hooks: { teamCard: this.store },
+					...this.form.actions()
+				};
+			}
+		};
+		//#endregion
 		//#region lib/types/client/locales.js
 		/** Locale bundles for the plugin configuration section and its plugin cards. */
 		/** English copy. */
@@ -1399,7 +1527,15 @@ window.__ModuleLoader__.load({
 			memoryTitle: "Memory & context",
 			memoryDescription: "Cross-session memory, learning and context compaction.",
 			memoryEnabled: "Enable memory & context",
-			memoryEnabledHint: "When off, hides the Memory & context settings section and stops the memory tool, prompt injection, learning and auto compaction."
+			memoryEnabledHint: "When off, hides the Memory & context settings section and stops the memory tool, prompt injection, learning and auto compaction.",
+			scheduleTitle: "Reminders",
+			scheduleDescription: "Scheduled tasks delivered back into this conversation.",
+			scheduleEnabled: "Enable reminders",
+			scheduleEnabledHint: "When off, hides the tasks entry and the agent stops creating or managing scheduled tasks.",
+			teamTitle: "Collaboration",
+			teamDescription: "Named teammates sharing a task board and peer mailbox.",
+			teamEnabled: "Enable collaboration",
+			teamEnabledHint: "When off, hides the collaboration controls and the agent_team tool, and stops team prompt guidance."
 		};
 		/** Simplified Chinese copy. */
 		const zh = {
@@ -1447,7 +1583,15 @@ window.__ModuleLoader__.load({
 			memoryTitle: "记忆与上下文",
 			memoryDescription: "跨会话记忆、学习与上下文自动压缩。",
 			memoryEnabled: "启用记忆与上下文",
-			memoryEnabledHint: "关闭后隐藏“记忆与上下文”设置页，并停用记忆工具、记忆注入、学习与自动压缩。"
+			memoryEnabledHint: "关闭后隐藏“记忆与上下文”设置页，并停用记忆工具、记忆注入、学习与自动压缩。",
+			scheduleTitle: "提醒",
+			scheduleDescription: "到点后回送到本会话执行的定时任务。",
+			scheduleEnabled: "启用提醒",
+			scheduleEnabledHint: "关闭后隐藏“任务”入口，智能体不再创建或管理定时任务。",
+			teamTitle: "协作",
+			teamDescription: "共享任务板与同伴信箱的命名队友。",
+			teamEnabled: "启用协作",
+			teamEnabledHint: "关闭后隐藏协作入口与 agent_team 工具，并停止协作提示注入。"
 		};
 		//#endregion
 		//#region lib/types/client/index.js
@@ -1487,6 +1631,8 @@ window.__ModuleLoader__.load({
 			const webSearch = new WebSearchCardController(ctx.settingsScope.bind({ namespace: WEB_SEARCH_NS }), api);
 			const knowledge = new KnowledgeCardController(ctx.settingsScope.bind({ namespace: KNOWLEDGE_NS }));
 			const memory = new MemoryCardController(ctx.settingsScope.bind({ namespace: MEMORY_NS }));
+			const schedule = new ScheduleCardController(ctx.settingsScope.bind({ namespace: SCHEDULE_NS }));
+			const team = new TeamCardController(ctx.settingsScope.bind({ namespace: TEAM_NS }));
 			ctx.effect(() => ctx.remote.$on("credentials/updated", (ref) => {
 				webSearch.refreshCredential(ref);
 			}), "ui-settings-plugins: credential invalidations");
@@ -1848,6 +1994,20 @@ window.__ModuleLoader__.load({
 					locale: NS,
 					inject: () => memory.inject()
 				}, (props) => props && props.selectedId === "memory" ? react.createElement(MemoryCard, props) : null);
+				yield ctx.slots.register({
+					name: "plugin-center.setting",
+					id: "schedule",
+					order: 50,
+					locale: NS,
+					inject: () => schedule.inject()
+				}, (props) => props && props.selectedId === "schedule" ? react.createElement(ScheduleCard, props) : null);
+				yield ctx.slots.register({
+					name: "plugin-center.setting",
+					id: "team",
+					order: 60,
+					locale: NS,
+					inject: () => team.inject()
+				}, (props) => props && props.selectedId === "team" ? react.createElement(TeamCard, props) : null);
 			});
 			ctx.slots.inject("settings.plugin.item", function* () {
 				yield ctx.slots.register({
@@ -1885,6 +2045,20 @@ window.__ModuleLoader__.load({
 					locale: NS,
 					inject: () => memory.inject()
 				}, MemoryCard);
+				yield ctx.slots.register({
+					name: "settings.plugin.item",
+					id: "schedule",
+					order: 50,
+					locale: NS,
+					inject: () => schedule.inject()
+				}, ScheduleCard);
+				yield ctx.slots.register({
+					name: "settings.plugin.item",
+					id: "team",
+					order: 60,
+					locale: NS,
+					inject: () => team.inject()
+				}, TeamCard);
 			});
 		}
 		//#endregion

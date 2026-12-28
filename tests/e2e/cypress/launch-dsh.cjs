@@ -28,7 +28,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn, spawnSync, execFileSync } = require('node:child_process');
 
 const JS_REPO = process.env.DSH_JS_REPO || path.resolve(__dirname, '../../..');
 const RUST_REPO = process.env.DSH_RS_REPO || '/home/user/Doubao/chats/38461371115827970';
@@ -703,6 +703,195 @@ async function runStopArchiveAlignmentProfile(dshBin, cypressArgs) {
     const state = {
       mode: 'stop-archive-alignment',
       port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
+      fakePort: fake.port, workspaceDir, workspaceName,
+    }
+    const stateFile = path.join(home, 'state.json')
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+
+    code = await spawnCypress(cypressArgs, { DSH_E2E_STATE: stateFile, DSH_E2E_HOME: home })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
+// official-rc-stop-flow 单实例模式：在官方 @deepseek-ai/dsh@0.4.0-rc.1（独立安装目录）上验证
+// “正常停止”与“停止并归档”操作流程。fake 慢流式 SSE 回环服务持续输出中文内容，保证“停止生成”
+// 按钮在操作窗口内可见；官方 web 首次访问需要启动日志里的 ?token=... 入口（换取 dsh-auth Cookie），
+// 因此状态文件同时提供 baseUrl 与 visitUrl。临时 DSH_HOME/工作区目录与 settings.json 账号隔离。
+function startFakeOfficialRcServer() {
+  const sockets = new Set()
+  const chunks = 500
+  const chunkMs = 25
+  const server = http.createServer((req, res) => {
+    const bufs = []
+    req.on('data', (c) => bufs.push(c))
+    req.on('end', () => {
+      let body = {}
+      try { body = JSON.parse(Buffer.concat(bufs).toString('utf-8')) } catch (_) { /* 容错 */ }
+      const model = (body && typeof body.model === 'string' && body.model) || 'glm-4.5'
+      const messages = Array.isArray(body.messages) ? body.messages : []
+      const last = messages[messages.length - 1] || {}
+      const lastText = typeof last.content === 'string' ? last.content : JSON.stringify(last.content || '')
+      sockets.add(res)
+      res.on('close', () => sockets.delete(res))
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'connection': 'keep-alive' })
+      const write = (delta, finishReason) => {
+        res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model, choices: [{ index: 0, delta, finish_reason: finishReason === undefined ? null : finishReason }] })}\n\n`)
+      }
+      const endStream = () => {
+        res.write('data: [DONE]\n\n')
+        res.end()
+        sockets.delete(res)
+      }
+      const finishText = (text) => {
+        write({ role: 'assistant', content: '' })
+        for (let i = 0; i < text.length; i += 16) write({ content: text.slice(i, i + 16) })
+        write({}, 'stop')
+        endStream()
+      }
+      if (/Generate the session title/i.test(lastText)) return finishText(lastText.includes('停止并归档') ? '官方RC停止并归档演示' : '官方RC正常停止演示')
+      let i = 0
+      write({ role: 'assistant', content: '' })
+      const tick = () => {
+        if (res.closed) return
+        i += 1
+        write({ content: `第${i}段：官方 RC 0.4.0-rc.1 慢流式演示内容，用于展示运行中与停止操作。\n` })
+        if (i >= chunks) {
+          write({}, 'stop')
+          endStream()
+          return
+        }
+        setTimeout(tick, chunkMs)
+      }
+      setTimeout(tick, chunkMs)
+    })
+  })
+  return new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve({ server, sockets, port: server.address().port }))
+  })
+}
+
+async function runOfficialRcStopFlowProfile(dshBin, cypressArgs) {
+  const officialBin = process.env.DSH_OFFICIAL_BIN || '/home/user/official-dsh-rc/node_modules/.bin/dsh'
+  if (!fs.existsSync(officialBin)) {
+    throw new Error(`未找到官方 dsh 0.4.0-rc.1 可执行入口: ${officialBin}`)
+  }
+  const fake = await startFakeOfficialRcServer()
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-official-rc-home-'))
+  const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-official-rc-homebase-'))
+  const workspaceName = `ws-${Date.now()}`
+  const workspaceDir = path.join(homeBase, workspaceName)
+  fs.mkdirSync(workspaceDir, { recursive: true })
+  const registry = { children: [], homes: [home, homeBase] }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL') } catch (_) { /* 已退出则忽略 */ }
+    }
+    for (const socket of fake.sockets) { try { socket.destroy() } catch (_) { /* 忽略 */ } }
+    try { fake.server.close() } catch (_) { /* 忽略 */ }
+    for (const dir of registry.homes) {
+      try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) { /* 忽略 */ }
+    }
+  }
+  process.on('exit', cleanup)
+
+  let code
+  try {
+    const port = await findFreePort()
+    // 官方 0.4.0-rc.1 的 Web profile 用户层是 $DSH_HOME/profiles/web/cordis.patch.yml
+    // （不再读取 0.4.0-alpha.1 的 settings.json）；预写同款 profile 模板 + 配置补丁：
+    // 中文界面、已确认欢迎声明、回环 fake OpenAI-compatible provider、默认模型与标准预设。
+    const profileDir = path.join(home, 'profiles', 'web')
+    fs.mkdirSync(profileDir, { recursive: true })
+    fs.writeFileSync(path.join(profileDir, 'package.json'), JSON.stringify({
+      name: 'dsh-profile-web',
+      private: true,
+      dependencies: {},
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
+    }, null, 2))
+    fs.writeFileSync(path.join(profileDir, 'cordis.yml'), '# dsh profile root — composed from bundle patches and cordis.patch.yml\n[]\n')
+    fs.writeFileSync(path.join(profileDir, 'pnpm-workspace.yaml'), 'packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n')
+    const patchYaml = [
+      '- id: locale',
+      '  config:',
+      '    preference: zh',
+      '- id: ui-settings-general',
+      '  config:',
+      "    welcomeNoticeVersion: '2026-09-28.1'",
+      '- id: llm-pi-ai',
+      '  config:',
+      '    providers:',
+      '      fake:',
+      '        displayName: Fake GLM',
+      '        api: openai-completions',
+      `        baseURL: http://127.0.0.1:${fake.port}/api/paas/v4`,
+      '        apiKeyEnv: FAKE_KEY',
+      '        models:',
+      '          - id: glm-4.5',
+      '            name: GLM-4.5',
+      '            contextWindow: 128000',
+      '            maxTokens: 4096',
+      '            input: [text]',
+      '- id: agent-default-model',
+      '  config:',
+      '    provider: fake',
+      '    model: glm-4.5',
+      '',
+    ].join('\n')
+    fs.writeFileSync(path.join(profileDir, 'cordis.patch.yml'), patchYaml)
+
+    const env = {
+      ...process.env,
+      DSH_HOME: home,
+      HOME: homeBase,
+      FAKE_KEY: 'fake',
+      NO_PROXY: '127.0.0.1,localhost',
+      no_proxy: '127.0.0.1,localhost',
+    }
+    const child = spawn(officialBin, ['web', '--port', String(port), '--no-open'], {
+      env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+    })
+    registry.children.push(child)
+    let output = ''
+    child.stdout.on('data', (c) => { output += c.toString() })
+    child.stderr.on('data', (c) => { output += c.toString() })
+
+    // 官方 web 启动后在日志打印带 token 的一次性入口；用该 URL 换 dsh-auth Cookie 作为就绪判据。
+    let visitUrl = ''
+    const deadline = Date.now() + 120000
+    let last = '尚未输出 dsh web 入口'
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) {
+        throw new Error(`官方 dsh 提前退出（exit=${child.exitCode}）\n${output.slice(-4000)}`)
+      }
+      const match = output.replace(/\u001b\[[0-9;]*m/g, '').match(/dsh web:\s*(http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9_-]+)/)
+      if (match) {
+        try {
+          const response = await fetch(match[1], { redirect: 'manual' })
+          const cookie = response.headers.get('set-cookie') || ''
+          if (response.status >= 300 && response.status < 400 && cookie.includes('dsh-auth')) {
+            visitUrl = match[1]
+            break
+          }
+          last = `token 入口 HTTP ${response.status} cookie=${cookie ? '有' : '无'}`
+        } catch (error) {
+          last = error && error.message ? error.message : String(error)
+        }
+      }
+      await new Promise((r) => setTimeout(r, 300))
+    }
+    if (!visitUrl) throw new Error(`等待官方 dsh web 就绪超时: ${last}\n--- 输出 ---\n${output.slice(-4000)}`)
+
+    const state = {
+      mode: 'official-rc-stop-flow',
+      officialVersion: '0.4.0-rc.1',
+      port, home, baseUrl: `http://127.0.0.1:${port}`, visitUrl, pid: child.pid,
       fakePort: fake.port, workspaceDir, workspaceName,
     }
     const stateFile = path.join(home, 'state.json')
@@ -1400,9 +1589,9 @@ async function runPluginSourcesAlignmentProfile(dshBin, cypressArgs) {
     })
   }
 
-  const spawnInstance = async (home, homeBase, workspaceName) => {
+  const spawnInstance = async (home, homeBase, workspaceName, fixedPort) => {
     writeSettings(home)
-    const port = await findFreePort()
+    const port = fixedPort || await findFreePort()
     const child = spawn(dshBin, ['web', '--no-open', '--port', String(port), '--js-dir', JS_REPO], {
       env: baseEnv(home, homeBase), stdio: ['ignore', 'pipe', 'pipe'], detached: false,
     })
@@ -1432,9 +1621,10 @@ async function runPluginSourcesAlignmentProfile(dshBin, cypressArgs) {
 
   const restartInstance = async () => {
     if (!current) throw new Error('没有可重启的实例')
-    const { home, homeBase, workspaceName } = current
+    const { home, homeBase, workspaceName, state } = current
     await stopChild(current.child)
-    return spawnInstance(home, homeBase, workspaceName)
+    // 重启沿用原端口，避免同一条 Cypress 测试内跨 origin（Cypress 要求同源命令需用 cy.origin 包裹）。
+    return spawnInstance(home, homeBase, workspaceName, state.port)
   }
 
   const respond = (res, status, value) => {
@@ -1560,6 +1750,12 @@ async function main() {
   // stop-archive-alignment spec 走 fake 慢流式 SSE + 临时 DSH_HOME/工作区的单实例模式（停止/归档对齐）
   if (/stop-archive-alignment\.cy\.js$/.test(specArg)) {
     await runStopArchiveAlignmentProfile(dshBin, cypressArgs)
+    return
+  }
+
+  // official-rc-stop-flow spec 走官方 @deepseek-ai/dsh@0.4.0-rc.1 + fake 慢流式 SSE（正常停止/停止并归档流程）
+  if (/official-rc-stop-flow\.cy\.js$/.test(specArg)) {
+    await runOfficialRcStopFlowProfile(dshBin, cypressArgs)
     return
   }
 

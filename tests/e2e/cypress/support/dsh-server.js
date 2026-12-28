@@ -241,12 +241,13 @@ async function controlDsh(options = {}) {
   const state = await readState();
   if (!state || !state.controlUrl) throw new Error('缺少启动器控制面地址');
   const action = options.action;
-  if (!['new-instance', 'restart', 'run-cli', 'trace'].includes(action)) throw new Error(`未知控制动作: ${action}`);
+  if (!['new-instance', 'restart', 'run-cli', 'trace', 'current'].includes(action)) throw new Error(`未知控制动作: ${action}`);
   const response = await fetch(`${state.controlUrl}/${action}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ args: Array.isArray(options.args) ? options.args : [], message: options.message || '' }),
   });
+  if (action === 'current') return state;
   const value = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(value.error || `控制动作失败: ${action}`);
   return value;

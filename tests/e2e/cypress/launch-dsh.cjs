@@ -278,6 +278,33 @@ function startFakeStreamServerEcho({ chunks = 40, chunkMs = 20 } = {}) {
   })
 }
 
+// plugin-market-hmr 用：本地回环静态服务，只吐出离线市场索引 fixture（GET /index.json），不访问外网。
+function startMarketIndexServer() {
+  const indexPath = path.join(JS_REPO, 'tests/e2e/fixtures/plugin-market/index.json')
+  const body = fs.readFileSync(indexPath)
+  const server = http.createServer((req, res) => {
+    if (req.method === 'GET' && (req.url === '/index.json' || req.url === '/')) {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache' })
+      res.end(body)
+    } else {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+      res.end('not found')
+    }
+  })
+  return new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }))
+  })
+}
+
+// 读取 app-boot crate 的 CARGO_PKG_VERSION（兼容性豁免判定所用运行版本），供 CLI 子命令 --dsh-version 使用。
+function readAppBootVersion() {
+  const cargoToml = path.join(RUST_REPO, 'crates/boot/app-boot/Cargo.toml')
+  const text = fs.readFileSync(cargoToml, 'utf-8')
+  const match = text.match(/^version\s*=\s*"([^"]+)"/m)
+  return match ? match[1] : '0.0.0'
+}
+
 // chat-scroll-streaming 单实例模式：fake SSE + 临时 DSH_HOME/工作区目录 + settings.json 注入。
 async function runScrollStreamingProfile(dshBin, cypressArgs) {
   const fake = await startFakeStreamServer()
@@ -1706,10 +1733,187 @@ async function runPluginSourcesAlignmentProfile(dshBin, cypressArgs) {
   process.exit(code)
 }
 
+// plugin-market-hmr 模式：单 Cypress 进程 + 控制面（new-instance / restart / run-cli / current），
+// 全新临时 DSH_HOME、动态端口；本地回环静态市场索引 + 本地纯 Web 插件 fixture；不访问外网。
+async function runPluginMarketHmrProfile(dshBin, cypressArgs) {
+  const fake = await startFakeStreamServerEcho({ chunks: 4, chunkMs: 5 })
+  const market = await startMarketIndexServer()
+  const marketIndexUrl = `http://127.0.0.1:${market.port}/index.json`
+  const marketFixtureDir = path.join(JS_REPO, 'tests/e2e/fixtures/plugin-local-install/demo-plugin')
+  const dshVersion = readAppBootVersion()
+
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-market-hmr-state-'))
+  const stateFile = path.join(stateDir, 'state.json')
+  const registry = { children: [], homes: [stateDir] }
+  let current = null
+  let seq = 0
+  let controlUrl = ''
+
+  const baseEnv = (home, homeBase) => ({
+    ...process.env,
+    DSH_HOME: home,
+    HOME: homeBase,
+    FAKE_KEY: 'fake',
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+    DSH_NODE_HOST_DIR: process.env.DSH_NODE_HOST_DIR || '/home/user/.dsh/node-host',
+  })
+
+  const writeSettings = (home) => {
+    const settings = {
+      'llm-deepseek': {
+        api: 'openai-completions',
+        baseURL: `http://127.0.0.1:${fake.port}/api/paas/v4`,
+        apiKeyEnv: 'FAKE_KEY',
+        models: [{ id: 'glm-4-flash', name: 'GLM-4-Flash', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text'] }],
+      },
+      'agent-default-model': { provider: 'deepseek-official', model: 'glm-4-flash' },
+    }
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2))
+  }
+
+  const stopChild = async (child) => {
+    if (!child || child.exitCode !== null) return
+    await new Promise((resolve) => {
+      let done = false
+      const finish = () => { if (done) return; done = true; resolve() }
+      child.once('exit', finish)
+      try { child.kill('SIGTERM') } catch (_) { finish() }
+      const t = setTimeout(() => { try { child.kill('SIGKILL') } catch (_) {} finish() }, 5000)
+      if (typeof t.unref === 'function') t.unref()
+    })
+  }
+
+  const spawnInstance = async (home, homeBase, workspaceName, fixedPort) => {
+    writeSettings(home)
+    const port = fixedPort || await findFreePort()
+    const child = spawn(dshBin, ['web', '--no-open', '--port', String(port), '--js-dir', JS_REPO], {
+      env: baseEnv(home, homeBase), stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+    })
+    registry.children.push(child)
+    await waitReady(port, home, child, 90000)
+    const state = {
+      mode: 'plugin-market-hmr',
+      port, home, homeBase, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
+      fakePort: fake.port, workspaceDir: path.join(homeBase, workspaceName), workspaceName,
+      controlUrl, marketIndexUrl, marketFixtureDir, dshVersion,
+    }
+    current = { child, home, homeBase, workspaceName, state }
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+    return state
+  }
+
+  const createFreshInstance = async () => {
+    if (current) await stopChild(current.child)
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-market-hmr-home-'))
+    const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-market-hmr-homebase-'))
+    seq += 1
+    const workspaceName = `ws-${Date.now()}-${seq}`
+    fs.mkdirSync(path.join(homeBase, workspaceName), { recursive: true })
+    registry.homes.push(home, homeBase)
+    return spawnInstance(home, homeBase, workspaceName)
+  }
+
+  const restartInstance = async () => {
+    if (!current) throw new Error('没有可重启的实例')
+    const { home, homeBase, workspaceName, state } = current
+    await stopChild(current.child)
+    return spawnInstance(home, homeBase, workspaceName, state.port)
+  }
+
+  const respond = (res, status, value) => {
+    const body = JSON.stringify(value)
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(body) })
+    res.end(body)
+  }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) { try { child.kill('SIGKILL') } catch (_) {} }
+    for (const socket of fake.sockets) { try { socket.destroy() } catch (_) {} }
+    try { fake.server.close() } catch (_) {}
+    try { market.server.close() } catch (_) {}
+    try { controlServer.close() } catch (_) {}
+    for (const dir of registry.homes) { try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) {} }
+  }
+  process.on('exit', cleanup)
+
+  let controlServer
+  let code
+  try {
+    await new Promise((resolve, reject) => {
+      controlServer = http.createServer(async (req, res) => {
+        try {
+          const chunks = []
+          for await (const c of req) chunks.push(c)
+          const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf-8')) : {}
+          if (req.method === 'POST' && req.url === '/trace') {
+            console.error(`[trace] ${body.message}`)
+            return respond(res, 200, { ok: true })
+          }
+          if (req.method === 'POST' && req.url === '/current') {
+            return respond(res, 200, current ? current.state : null)
+          }
+          if (req.method === 'POST' && req.url === '/new-instance') {
+            const started = Date.now()
+            const st = await createFreshInstance()
+            console.error(`[control] new-instance -> ${st.baseUrl} (${Date.now() - started}ms)`)
+            return respond(res, 200, st)
+          }
+          if (req.method === 'POST' && req.url === '/restart') {
+            const started = Date.now()
+            const st = await restartInstance()
+            console.error(`[control] restart -> ${st.baseUrl} (${Date.now() - started}ms)`)
+            return respond(res, 200, st)
+          }
+          if (req.method === 'POST' && req.url === '/run-cli') {
+            console.error(`[control] run-cli ${JSON.stringify(body.args)}`)
+            if (!current) return respond(res, 500, { error: '没有活动实例' })
+            const args = Array.isArray(body.args) ? body.args.map(String) : []
+            const env = baseEnv(current.home, current.homeBase)
+            const result = spawnSync(dshBin, ['plugin', '--profile', 'web', ...args], {
+              env, encoding: 'utf8', timeout: 240000, maxBuffer: 16 * 1024 * 1024,
+            })
+            return respond(res, 200, {
+              status: result.status,
+              signal: result.signal || null,
+              stdout: result.stdout || '',
+              stderr: result.stderr || '',
+              error: result.error ? String(result.error.message || result.error) : null,
+            })
+          }
+          respond(res, 404, { error: 'not found' })
+        } catch (error) {
+          try { respond(res, 500, { error: error && error.stack ? error.stack : String(error) }) } catch (_) {}
+        }
+      })
+      controlServer.on('error', reject)
+      controlServer.listen(0, '127.0.0.1', () => {
+        controlUrl = `http://127.0.0.1:${controlServer.address().port}`
+        resolve()
+      })
+    })
+
+    await createFreshInstance()
+    code = await spawnCypress(cypressArgs, { DSH_E2E_STATE: stateFile })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
 async function main() {
   const dshBin = resolveDshBin();
   const cypressArgs = process.argv.slice(2);
   const specArg = readSpecArg(cypressArgs);
+
+  // plugin-market-hmr spec 走控制面模式（市场索引/搜索/详情、HMR 安装移除、CLI 版本豁免）
+  if (/plugin-market-hmr\.cy\.js$/.test(specArg)) {
+    await runPluginMarketHmrProfile(dshBin, cypressArgs);
+    return;
+  }
 
   // plugin-sources-alignment spec 走控制面多实例/重启/CLI 模式（四条安装来源）
   if (/plugin-sources-alignment\.cy\.js$/.test(specArg)) {

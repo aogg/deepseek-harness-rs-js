@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "title": { "en": "E2E Fixture Market", "zh": "E2E 测试市场" },
+  "description": { "en": "Offline loopback index for plugin-market-hmr E2E.", "zh": "供 plugin-market-hmr E2E 使用的本地回环索引。" },
+  "plugins": [
+    {
+      "name": "fixture-market-demo",
+      "title": { "en": "Fixture Market Demo", "zh": "测试市场示例插件" },
+      "description": { "en": "A demo plugin listed by the offline loopback index.", "zh": "本地回环索引列出的示例插件。" },
+      "author": "e2e",
+      "metadata": { "keywords": ["demo", "offline"] },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1700000000.0,
+          "source": { "type": "npm" },
+          "engines": { "dsh": "*" }
+        }
+      ]
+    },
+    {
+      "name": "fixture-market-two",
+      "title": { "en": "Second Fixture Plugin", "zh": "第二个测试插件" },
+      "description": { "en": "Second entry exercising the git install target shape.", "zh": "第二个条目，覆盖 Git 安装目标形态。" },
+      "author": "e2e",
+      "metadata": { "keywords": ["git", "fixture"] },
+      "versions": [
+        {
+          "version": "2.1.0",
+          "publishTimestamp": 1700000100.0,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/fixture-org/fixture-market-two.git",
+            "commit": "1111111111111111111111111111111111111111"
+          },
+          "engines": { "dsh": "*" }
+        }
+      ]
+    }
+  ]
+}

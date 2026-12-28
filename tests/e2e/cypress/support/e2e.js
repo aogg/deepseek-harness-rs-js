@@ -37,11 +37,16 @@ function onboardingState($body) {
     // 仅在连续多次轮询都保持 ready 时才认定为“确实没有引导弹窗”，避免误判后返回。
     const view = root.ownerDocument && root.ownerDocument.defaultView
     if (!view) return 'ready'
-    view.__dshOnboardingReadyTicks = (view.__dshOnboardingReadyTicks || 0) + 1
-    return view.__dshOnboardingReadyTicks >= 5 ? 'ready' : 'pending'
+    // 机器负载高时 settings.describe 可能较晚返回，仅在连续 2s 都保持 ready 时才认定确实无引导弹窗
+    const now = Date.now()
+    if (!view.__dshOnboardingReadySince) {
+      view.__dshOnboardingReadySince = now
+      return 'pending'
+    }
+    return now - view.__dshOnboardingReadySince >= 2000 ? 'ready' : 'pending'
   }
   const view = $body[0] && $body[0].ownerDocument && $body[0].ownerDocument.defaultView
-  if (view) view.__dshOnboardingReadyTicks = 0
+  if (view) view.__dshOnboardingReadySince = 0
   return 'pending'
 }
 

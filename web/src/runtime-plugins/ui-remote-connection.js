@@ -5,8 +5,9 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const CSS = `
-.dshRc{display:flex;flex-direction:column;gap:28px;width:100%;max-width:720px;min-width:0;padding:4px 2px 28px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
-.dshRc h2{margin:0;font-size:18px;font-weight:600;line-height:26px}
+.dshRc{display:flex;flex-direction:column;gap:12px;width:100%;max-width:720px;min-width:0;padding:4px 2px 28px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
+.dshRc h2{margin:0 0 2px;font-size:16px;font-weight:500;line-height:24px}
+.dshRcSectionTitle{margin:12px 0 0;font-size:14px;line-height:22px;font-weight:500;color:var(--dsw-alias-label-primary)}
 .dshRcSection{display:flex;flex-direction:column;gap:12px;min-width:0}
 .dshRcCard{display:flex;flex-direction:column;gap:16px;box-sizing:border-box;min-width:0;padding:16px;border:.5px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-xl,16px);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-1))}
 .dshRcCardHeader{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;min-width:0}
@@ -21,17 +22,19 @@ window.__ModuleLoader__.load({
 .dshRcLinkPreview{display:flex;align-items:center;flex:1;box-sizing:border-box;height:28px;min-width:0;overflow:hidden;padding:0 10px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px)}
 .dshRcLinkUrl{display:block;width:100%;min-width:0;overflow:hidden;white-space:nowrap;font-size:13px;line-height:20px;-webkit-mask-image:linear-gradient(to right,var(--dsw-alias-label-primary) 55%,transparent 98%);mask-image:linear-gradient(to right,var(--dsw-alias-label-primary) 55%,transparent 98%)}
 .dshRcActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.dshRcBtn{flex:none;box-sizing:border-box;min-height:32px;padding:5px 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;font-size:13px;line-height:20px;white-space:nowrap;cursor:pointer}
+.dshRcBtn{flex:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 10px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm,8px);background:transparent;box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer}
 .dshRcBtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
-.dshRcBtn:disabled{opacity:.5;cursor:default}
-.dshRcBtnPrimary{background:var(--dsw-alias-state-business-primary,#2563eb);border-color:transparent;color:#fff}
-.dshRcBtnPrimary:hover:not(:disabled){background:var(--dsw-alias-state-business-primary,#2563eb);opacity:.9}
+.dshRcBtn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active)}
+.dshRcBtn:disabled{opacity:.4;cursor:default}
+.dshRcBtnPrimary{background:var(--dsw-alias-button-primary-fill);box-shadow:none;color:var(--dsw-alias-label-primary-foreground)}
+.dshRcBtnPrimary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}
 .dshRcBtnDanger{color:var(--dsw-alias-state-error-primary,#d92d20)}
 .dshRcCaution{display:flex;align-items:flex-start;gap:8px;padding:12px;border:.5px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 40%,transparent);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-state-warn-tertiary,rgba(217,119,6,.08))}
 .dshRcCautionIcon{display:inline-flex;flex:none;margin-top:2px;color:var(--dsw-alias-state-warn-primary,#d97706);font-weight:700}
 .dshRcCautionBody{display:flex;flex-direction:column;gap:4px;min-width:0}
 .dshRcCautionBody strong{font-size:13px;font-weight:500;line-height:20px}
 .dshRcCautionBody p{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.dshRcStepList{margin:0;padding-inline-start:1.5em;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
 .dshRcQrWrap{display:flex;flex-direction:column;gap:10px;align-items:center}
 .dshRcSymbol{display:flex;align-items:center;justify-content:center;width:220px;max-width:100%;aspect-ratio:1/1;margin-inline:auto}
 .dshRcSymbol svg{display:block;width:100%;height:auto;aspect-ratio:1/1;border-radius:var(--dsw-radius-md,10px)}
@@ -549,23 +552,34 @@ window.__ModuleLoader__.load({
       };
 
       const renderAddressBody = () => h(React.Fragment, null,
-        h("p", { className: "dshRcDesc" }, COPY.addressDescription),
         h("div", { className: "dshRcLinkRow" },
           h("div", { className: "dshRcLinkPreview" }, h("code", { className: "dshRcLinkUrl", title: status.url, "data-dsh-rc-url": "1" }, status.url)),
-          h("button", { type: "button", className: "dshRcBtn dshRcBtnPrimary", disabled: !status.loginUrlAllowed || linkBusy, onClick: onCopyLink, "data-dsh-rc-copy": "1" }, COPY.copyLink)
+          h("button", { type: "button", className: "dshRcBtn", disabled: !status.loginUrlAllowed || linkBusy, onClick: onCopyLink, "data-dsh-rc-copy": "1" }, COPY.copyLink)
         ),
-        availability === "unreachable-host" && h("p", { className: "dshRcNotice", role: "note", "data-dsh-rc-availability": availability }, COPY["unreachable-host"]),
-        availability === "untrusted-host" && h("p", { className: "dshRcNotice", role: "note", "data-dsh-rc-availability": availability }, COPY["untrusted-host"]),
         linkNotice && h("p", { className: "dshRcNotice", role: "status" }, linkNotice),
         linkError && h("p", { className: "dshRcError", role: "alert" }, linkError),
-        h("div", { className: "dshRcCaution", role: "note" },
+        linkNotice && h("div", { className: "dshRcCaution", role: "note" },
           h("span", { className: "dshRcCautionIcon", "aria-hidden": "true" }, "!"),
           h("div", { className: "dshRcCautionBody" },
-            h("strong", null, COPY.linkWarningTitle),
-            h("p", null, COPY.linkWarning)
+            h("strong", { className: "dshRcCautionTitle" }, COPY.linkWarningTitle),
+            h("p", null, COPY.linkWarning),
+            isHttp && h("p", null, COPY.httpWarning)
           )
         )
       );
+
+      const renderConnectionNotice = () => {
+        if (availability === "available") return h("p", { className: "dshRcIntro" }, COPY.addressDescription);
+        const lines = String(COPY[availability] || COPY["unreachable-host"]).split("\n");
+        const [message, ...steps] = lines;
+        return h("div", { className: "dshRcCaution", role: "status", "data-dsh-rc-availability": availability },
+          h("span", { className: "dshRcCautionIcon", "aria-hidden": "true" }, "!"),
+          h("div", { className: "dshRcCautionBody" },
+            h("p", null, message),
+            steps.length > 0 && h("ol", { className: "dshRcStepList" }, steps.map((step) => h("li", { key: step }, step)))
+          )
+        );
+      };
 
       const renderPairingBody = () => h(React.Fragment, null,
         h("p", { className: "dshRcDesc" }, COPY.pairingDescription),
@@ -658,11 +672,14 @@ window.__ModuleLoader__.load({
           )
         ),
         status && h(React.Fragment, null,
+          renderConnectionNotice(),
           card(COPY.addressTitle, renderAddressBody(), { "data-dsh-rc-address-card": "1" }),
-          card(COPY.qrTitle, renderQrBody(), { "data-dsh-rc-qr-card": "1" }),
+          qrAvailable && card(COPY.qrTitle, renderQrBody(), { "data-dsh-rc-qr-card": "1" }),
           card(COPY.pairingTitle, renderPairingBody(), { "data-dsh-rc-pairing-card": "1" }),
           devices && ((Array.isArray(devices.devices) && devices.devices.length > 0) || devicesError) &&
-            card(COPY.devicesTitle, renderDevicesBody(), { "data-dsh-rc-devices-card": "1" })
+            h("section", { className: "dshRcSection", "data-dsh-rc-devices-card": "1" },
+              h("h3", { className: "dshRcSectionTitle" }, COPY.devicesTitle),
+              h("div", { className: "dshRcCard" }, renderDevicesBody()))
         ),
         actionNotice && h("p", {
           className: `dshRcNotice${actionNotice.warning ? " dshRcNoticeWarning" : ""}`,

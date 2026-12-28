@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
 			presetIdPlaceholder: "my-agent",
 			displayName: "Name",
 			displayNamePlaceholder: "Shown in the picker; defaults to the identifier",
-			inUse: "In use",
+			inUse: "New task default",
 			builtInGroup: "Built-in",
 			customGroup: "Custom",
 			noDescription: "No description.",
@@ -95,7 +95,7 @@ window.__ModuleLoader__.load({
 			presetIdPlaceholder: "my-agent",
 			displayName: "名称",
 			displayNamePlaceholder: "选择器中显示的名字，缺省用标识符",
-			inUse: "当前使用",
+			inUse: "新任务默认",
 			builtInGroup: "内置",
 			customGroup: "自定义",
 			noDescription: "暂无描述。",
@@ -122,6 +122,27 @@ window.__ModuleLoader__.load({
 			deleteConfirm: "删除",
 			deleting: "正在删除…"
 		};
+		const GUIDE_EN = {"modeExplanation": "Mode details", "howToUse": "How to use", "guideSections": "Guide sections", "guideExampleTask": "Example task", "guideCopy": "Copy", "guideCopied": "Copied", "guideFootnotes": "Footnotes", "guideStandardIntro": "Choose Standard mode when starting a new task. Describe what you want to accomplish, point to the relevant files, and explain how to check the result.", "guideStandardExplanation": "### How it works\n\nThe agent calls tools directly to read and edit files, search, and run terminal commands. It includes Skills, planning, goals, subagents, plugin management, read-only runtime inspection, and context compaction.\n\nFor questions about DSH and plugin or preset work you request, the dsh-doc skill guides the agent to the installed documentation and source. Its instructions load only when requested or relevant; loading it does not change files, tools, or the profile.\n\n### When to choose it\n\nStart here for everyday coding, file work, and research. Standard mode can also write scripts and process files in batches. PTC changes how tool calls are organized; it is not required for batch tasks.", "guideStandardUsage": "### Fix a bug\n\n> Find out why submitting the search form twice makes the results disappear. Fix it and run the relevant tests. Explain the cause and what changed.\n\nExpected output: a code change, the relevant test results, and an explanation of the cause.\n\n### Organize project notes\n\n> Read the Markdown notes in this project. Summarize the agreed decisions and open questions, with links to the source files.\n\nExpected output: a summary with references that you can check against the original notes.", "guideChatIntro": "Choose Chat mode when starting a new task that is a conversation: ask a question, talk through an idea, or have it look something up on the web.", "guideChatExplanation": "### What is included\n\nA one-sentence system prompt, web search, and link reading. With each message the model is told the date, weekday, and language. Older history is compacted automatically under context pressure; use /compact while the agent is idle to compact it manually. The built-in preset does not load Skills, planning, file tools, or a terminal.\n\n### When to choose it\n\nUse it for conversation and for answers that need current information from the web. It cannot read or change files in the workspace or run commands; choose Standard mode for that work.", "guideChatUsage": "### Ask about something current\n\n> What changed in the latest stable Node.js release? List the main changes and link to the sources.\n\nExpected output: a short answer with links to the pages it used.\n\n### Talk through an idea\n\n> I am preparing a ten-minute talk on prompt caching for an engineering team. Suggest an outline and one example worth showing.\n\nExpected output: an outline in the conversation. No files are created.", "guidePtcIntro": "Choose PTC mode when starting a new task. Specify the input files, processing rules, and output format. The agent writes the code.", "guidePtcExplanation": "### How tools are called\n\nPTC means Programmatic Tool Calling. In this built-in preset, the agent uses run_code to write a TypeScript program that calls tools through a generated SDK. The program can use loops, conditions, error handling, and concurrent calls where appropriate.\n\n### What reaches the model\n\nTool results first reach the program, which can filter and combine them. The model receives what the program prints or returns; image results are attached separately. Nested tool calls are still recorded and remain subject to tool permissions.\n\n### Compared with Standard mode\n\nBoth modes can handle coding and batch tasks. Standard mode exposes individual tools directly; PTC organizes tool calls in code. Speed and token use depend on the task and how the program handles its results.", "guidePtcUsage": "### Check a set of configuration files\n\n> Check all JSON files in configs/. List missing required fields and invalid values against schema.json. Save a CSV with one row per issue. Include unreadable files in the report and keep checking the rest. Leave the original files unchanged.\n\nExpected output: an issue summary and a CSV report. The program can repeat the same checks, handle individual failures, and collect the results.\n\n### Summarize error logs\n\n> Analyze the log files in logs/. Group errors by service and error type. Show the ten most frequent groups and one example from each. Save the full counts to a CSV.\n\nExpected output: the top error groups and a complete count table. Intermediate data can be aggregated in the program before the summary reaches the model.", "guideMinimalIntro": "Choose Minimal mode for a new task. For a comparison, hold the model, permissions, input, and starting workspace state constant across runs.", "guideMinimalExplanation": "### What is included\n\nOne persistent shell tool, read_image, and a fixed system prompt. Image reading requires an image-capable model. Older history is compacted automatically under context pressure; use /compact while the agent is idle to compact it manually. The built-in preset does not load Skills, planning, or the standard runtime context.\n\n### When to choose it\n\nUse it as a baseline for experiments and comparisons. It can still read files and execute scripts through shell commands, but offers fewer built-in ways to manage a long task. Fewer tools does not necessarily make it easier for a beginner.", "guideMinimalUsage": "### Compare performance on a small bug fix\n\n> Run the tests for this project, find the cause of the failure, and make the smallest fix. Run the relevant tests again and report the result.\n\nRun the same task separately in Standard and Minimal modes from the same starting state. Compare task completion, tool calls, and the resulting changes. Minimal mode performs the work through terminal commands.", "guideCordisIntro": "Choose Creator mode for a new task. Describe the capability you want, where it should appear, and how you will verify it.", "guideCordisExplanation": "### What you can create\n\nCreator mode focuses on customizing DSH. It shares read-only runtime inspection and dsh-doc guidance with Standard mode. The agent can create a plugin that adds a capability or UI, or a preset that combines tools and prompts for a particular job.\n\n### Plugins and modes\n\nA plugin adds capabilities to DSH, such as a tool, a service connection, or a UI entry. A mode is an agent preset that selects tools and defines how the agent works in a task. A plugin can be included in a custom preset.\n\n### How the result takes effect\n\nAsk the agent to install and verify the result, not just generate source code. A plugin may load immediately or require a restart, depending on what it changes. A newly created preset is selected when starting a new task.", "guideCordisUsage": "### Add a UI\n\n> Create a DSH plugin that adds a project notes entry to the sidebar. Let me browse the Markdown files in this workspace and preview a selected note. Install it and verify that the page opens.\n\nExpected output: an installed plugin with a working entry and preview page, plus any remaining activation steps.\n\n### Add a tool\n\n> Create a plugin with a tool that reads this project’s test report and summarizes the failed tests. Register it and verify it with a sample report.\n\nExpected output: a plugin with a callable tool and a verified sample call.\n\n### Create my own mode\n\n> Create a “Code review” mode based on Standard mode. Have it prioritize potential bugs and test gaps, cite file paths and lines, and ask before modifying files. Save it as a selectable preset.\n\nExpected output: a custom preset for new tasks. These review instructions guide the agent; permission settings determine which actions it can execute."};
+		const GUIDE_ZH = {"modeExplanation": "模式说明", "howToUse": "如何使用", "guideSections": "帮助内容", "guideExampleTask": "示例任务", "guideCopy": "复制", "guideCopied": "已复制", "guideFootnotes": "脚注", "guideStandardIntro": "新建任务时选择「标准模式」，说明要完成什么、相关文件在哪里，以及怎样判断任务完成。", "guideStandardExplanation": "### 工作方式\n\nAgent 直接调用工具来读写文件、检索资料和执行终端命令。包含 Skills、计划、目标、子 Agent、插件管理、只读运行时检查和上下文压缩等能力。\n\n对于 DSH 相关问题以及你要求的插件或预设工作，dsh-doc skill 引导 Agent 查阅已安装的文档和源码。其指令仅在被要求加载或与当前任务相关时加载；加载该 skill 不会改变文件、工具或 profile。\n\n### 什么时候选\n\n日常编程、文件处理和资料整理可以从这里开始。标准模式也能编写脚本、批量处理文件；PTC 改变的是工具调用方式，批量任务并不必须使用 PTC。", "guideStandardUsage": "### 修复一个问题\n\n> 搜索表单连续提交两次后，结果会消失。请定位原因、修复问题并运行相关测试，最后说明原因和修改内容。\n\n预期产出：代码修改、相关测试结果，以及问题原因说明。\n\n### 整理项目资料\n\n> 阅读项目中的 Markdown 记录，整理已经达成的结论和仍待确认的问题，并附上对应文件链接。\n\n预期产出：一份带来源引用的总结，方便回到原文核对。", "guideChatIntro": "新建任务时选择「聊天模式」，直接提问、讨论想法，或让它上网查资料。", "guideChatExplanation": "### 包含哪些能力\n\n系统提示词只有一句，工具只有联网搜索和阅读链接。每次发消息时会把日期、星期和语言告诉模型。上下文压力达到阈值时自动压缩较早历史；Agent 空闲时可输入 /compact 手动压缩。内置预设不加载 Skills、计划、文件工具和终端。\n\n### 什么时候选\n\n适合对话，以及需要从网上获取最新信息的问题。它不能读取或修改工作区里的文件，也不能运行命令；这类工作请用标准模式。", "guideChatUsage": "### 询问最近的事\n\n> Node.js 最新的稳定版有哪些主要变化？列出要点并附上来源链接。\n\n预期产出：一段简短的回答，附带所用网页的链接。\n\n### 讨论一个想法\n\n> 我要给工程团队做十分钟的分享，主题是提示词缓存。帮我列一个提纲，并建议一个值得展示的例子。\n\n预期产出：对话中的一份提纲，不会创建文件。", "guidePtcIntro": "新建任务时选择「PTC 模式」，说明输入文件、处理规则和输出格式。代码由 Agent 编写。", "guidePtcExplanation": "### 怎样调用工具\n\nPTC 是 Programmatic Tool Calling，即通过程序调用工具。当前内置预设让 Agent 通过 run_code 编写 TypeScript 程序，使用生成的工具 SDK 发起调用。程序可以组织循环、条件判断、错误处理，以及适合并发执行的调用。\n\n### 哪些结果交给模型\n\n工具返回的数据先交给程序，经过筛选、计算或合并，再通过输出或返回值交给模型；图片结果会另行附加。程序中的工具调用仍会被记录，也仍受工具权限约束。\n\n### 与标准模式的区别\n\n两种模式都能编程、批量处理文件。标准模式直接向模型提供各个工具；PTC 让模型用代码组织工具调用。速度和 token 用量取决于具体任务与结果处理方式。", "guidePtcUsage": "### 批量检查配置文件\n\n> 检查 configs/ 下所有 JSON 文件，按照 schema.json 找出缺失字段和不合法的值。每个问题写成 CSV 中的一行；读取失败的文件也记入报告，继续检查其余文件。保留原文件。\n\n预期产出：问题汇总和一份 CSV 报告。程序可以对多份文件执行相同检查，处理单个文件的失败，再汇总结果。\n\n### 汇总错误日志\n\n> 分析 logs/ 下的日志，按服务和错误类型统计次数，列出出现最多的十类错误，每类保留一条示例。完整统计另存为 CSV。\n\n预期产出：高频错误摘要和完整统计表。中间数据可以先在程序中聚合，再把汇总交给模型。", "guideMinimalIntro": "新建任务时选择「极简模式」。做对照测试时，保持模型、权限、任务输入和工作区起始状态一致。", "guideMinimalExplanation": "### 保留哪些能力\n\n提供持久 Shell 和 read_image 工具，并使用固定系统提示词。读取图片需要支持图片输入的模型。上下文压力达到阈值时自动压缩较早历史；Agent 空闲时可输入 /compact 手动压缩。内置预设不加载 Skills、计划，也不注入标准运行时上下文。\n\n### 什么时候选\n\n适合作为实验和对照测试的基线。Agent 仍能通过终端命令读写文件、运行脚本，但缺少管理长任务的内置辅助能力。工具少，不代表对新手更容易。", "guideMinimalUsage": "### 对比基础修复表现\n\n> 运行这个项目的测试，找出失败原因，做最小修复，再运行相关测试并报告结果。\n\n分别用标准模式和极简模式，从相同的工作区状态执行这条任务，对比完成情况、工具调用和最终修改。极简模式会通过终端命令完成这些操作。", "guideCordisIntro": "新建任务时选择「创造模式」，说明希望增加什么能力、从哪里使用，以及怎样验证效果。", "guideCordisExplanation": "### 可以创造什么\n\n创造模式专注于定制 DSH。它与标准模式共用只读运行时检查和 dsh-doc 指引。Agent 可以创建插件来添加能力或界面，也可以创建预设，为特定工作组合工具和提示词。\n\n### 插件与模式的关系\n\n插件为 DSH 增加能力，例如工具、服务连接或界面入口。模式是一份 Agent 预设，用来选择任务可用的工具，并约定 Agent 的工作方式。自定义模式中也可以使用自己开发的插件。\n\n### 怎样让成果生效\n\n可以要求 Agent 完成安装并验证实际效果。插件可能即时加载，也可能需要重启，取决于修改内容；新建的模式在创建新任务时选择。", "guideCordisUsage": "### 添加一个界面\n\n> 帮我写一个 DSH 插件，在侧栏增加「项目笔记」入口，列出当前工作区的 Markdown 文件，点击后能预览内容。完成安装并验证页面能打开。\n\n预期产出：带侧栏入口和预览页的插件，以及仍需完成的生效步骤。\n\n### 添加一个工具\n\n> 写一个插件，提供读取项目测试报告、汇总失败用例的工具。注册工具，并用一份示例报告验证调用结果。\n\n预期产出：可调用的新工具，以及一次示例调用的验证结果。\n\n### 创建自己的模式\n\n> 基于标准模式创建「代码审查」模式，优先检查潜在错误和测试缺口，指出文件与行号，修改文件前先询问我。保存成可选择的预设。\n\n预期产出：可在新任务中选择的自定义模式。审查要求用于指导 Agent，实际可执行的操作仍由权限设置决定。"};
+		const PRESET_GUIDE_KEYS = { standard: "Standard", code: "Ptc", minimal: "Minimal", cordis: "Cordis", chat: "Chat" };
+		Object.assign(en, GUIDE_EN);
+		Object.assign(zh, GUIDE_ZH);
+		function presetGuideText(id, page, t) {
+			const suffix = PRESET_GUIDE_KEYS[id];
+			if (suffix === void 0) return null;
+			const intro = t("guide" + suffix + "Intro");
+			const body = t("guide" + suffix + (page === "usage" ? "Usage" : "Explanation"));
+			return [intro, body].filter((part) => typeof part === "string" && part.length > 0).join("\n\n");
+		}
+		function renderGuideText(text) {
+			const h = react.createElement;
+			return String(text || "").split(/\n{2,}/).map((para, index) => {
+				const trimmed = para.trim();
+				if (trimmed.startsWith("### ")) return h("h3", { key: index }, trimmed.slice(4));
+				if (trimmed.startsWith("> ")) return h("blockquote", { key: index }, trimmed.replace(/^>\s?/gm, ""));
+				return h("p", { key: index }, trimmed);
+			});
+		}
 		const BUILT_IN_PRESET_KEYS = {
 			standard: {
 				name: "presetStandardName",
@@ -974,7 +995,7 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region \0dsh-css:D:\HermesTemp\deepseek-harness\packages\client\ui-agent-preset\src\client\AgentPresetSection.module.css.mjs
-		const css = ".Fv0BZq_section{max-width:720px;color:var(--dsw-alias-label-primary);flex-direction:column;gap:12px;display:flex}.Fv0BZq_title{margin:0;font-size:18px;font-weight:600}.Fv0BZq_intro{color:var(--dsw-alias-label-tertiary);margin:0;font-size:13px}.Fv0BZq_group{flex-direction:column;gap:10px;display:flex}.Fv0BZq_group+.Fv0BZq_group{margin-top:20px}.Fv0BZq_groupHead{letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary);margin:0;font-size:12px;font-weight:600}.Fv0BZq_cards{grid-template-columns:repeat(auto-fill,minmax(268px,1fr));grid-auto-rows:1fr;gap:12px;margin:0;padding:0;list-style:none;display:grid}.Fv0BZq_card{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);border-radius:12px;flex-direction:column;transition:border-color .16s,background .16s;display:flex}.Fv0BZq_card:hover:not(.Fv0BZq_cardActive){border-color:var(--dsw-alias-label-dimmed)}.Fv0BZq_cardActive{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-label-primary)}.Fv0BZq_cardBroken,.Fv0BZq_cardBroken:hover{border-color:var(--dsw-alias-state-error-primary)}.Fv0BZq_brokenBadge{white-space:nowrap;background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-bg-layer-3);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:500;line-height:17px}.Fv0BZq_cardBrokenReason{color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere;font-size:12px;line-height:1.5}.Fv0BZq_cardMain{appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;background:0 0;border:0;border-radius:12px 12px 0 0;flex-direction:column;flex:1;gap:8px;padding:14px 16px 12px;display:flex}.Fv0BZq_cardMain:disabled{cursor:default}.Fv0BZq_cardMain:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}.Fv0BZq_cardHead{align-items:center;gap:8px;display:flex}.Fv0BZq_cardName{font-size:15px;font-weight:600;line-height:1.4}.Fv0BZq_badge,.Fv0BZq_inUse{white-space:nowrap;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:500;line-height:17px}.Fv0BZq_badge{border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary)}.Fv0BZq_inUse{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);margin-left:auto}.Fv0BZq_cardDesc{color:var(--dsw-alias-label-secondary);-webkit-line-clamp:4;overflow-wrap:anywhere;-webkit-box-orient:vertical;min-height:42px;font-size:13px;line-height:1.55;display:-webkit-box;overflow:hidden}.Fv0BZq_cardId{font-family:var(--dsw-font-mono,ui-monospace, SFMono-Regular, Menlo, monospace);color:var(--dsw-alias-label-dimmed);margin-top:auto;font-size:11px}.Fv0BZq_cardFoot{border-top:1px solid var(--dsw-alias-border-l2);justify-content:flex-end;gap:2px;padding:6px 10px;display:flex}.Fv0BZq_iconButton{appearance:none;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:0;border-radius:7px;align-items:center;padding:6px;display:inline-flex;position:relative}.Fv0BZq_iconButton:disabled{opacity:.4;cursor:default}.Fv0BZq_iconButton:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}.Fv0BZq_iconButton:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}.Fv0BZq_iconButton:after{content:attr(data-tip);background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);white-space:nowrap;opacity:0;pointer-events:none;border-radius:6px;padding:3px 8px;font-size:11px;line-height:17px;transition:opacity .12s;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translate(-50%)}.Fv0BZq_iconButton:hover:after,.Fv0BZq_iconButton:focus-visible:after{opacity:1}.Fv0BZq_iconDanger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}.Fv0BZq_revealedPath{color:var(--dsw-alias-label-tertiary);align-items:baseline;gap:6px;margin:0;padding:6px 16px 10px;font-size:11px;display:flex}.Fv0BZq_revealedPath code{font-family:var(--dsw-font-mono,ui-monospace, SFMono-Regular, Menlo, monospace);color:var(--dsw-alias-label-secondary);user-select:all;overflow-wrap:anywhere}.Fv0BZq_revealedPathLabel{white-space:nowrap}.Fv0BZq_secondaryButton{color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;background:0 0;border:none;border-radius:7px;padding:5px 8px;font-size:12.5px}.Fv0BZq_secondaryButton:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1)}.Fv0BZq_secondaryButton:disabled{opacity:.5;cursor:default}.Fv0BZq_field{flex-direction:column;gap:6px;display:flex}.Fv0BZq_fieldLabel{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500}.Fv0BZq_input{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);font:inherit;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:10px;padding:9px 12px;font-size:13px}.Fv0BZq_input:focus{border-color:var(--dsw-alias-brand-primary);outline:none}.Fv0BZq_input::placeholder{color:var(--dsw-alias-label-dimmed)}.Fv0BZq_dialog{width:min(560px,100%)}.Fv0BZq_dialogFields{flex-direction:column;gap:12px;display:flex}.Fv0BZq_viewerCode{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);max-height:min(52vh,480px);color:var(--dsw-alias-label-secondary);font-family:var(--dsw-font-mono,ui-monospace, SFMono-Regular, Menlo, monospace);white-space:pre;tab-size:2;--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);border-radius:10px;margin:0;padding:12px;font-size:12.5px;line-height:1.5;overflow:auto}.Fv0BZq_error{color:var(--dsw-alias-state-error-primary);margin:0;font-size:12px}.Fv0BZq_deleteDialog{width:min(480px,100%)}.Fv0BZq_deleteConfirm:not(:disabled){border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}.Fv0BZq_deleteConfirm:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}.Fv0BZq_creatorButton{box-sizing:border-box;border:1px dashed var(--dsw-alias-border-l3);height:44px;font:inherit;color:var(--dsw-alias-label-primary);cursor:pointer;background:0 0;border-radius:12px;justify-content:center;align-self:stretch;align-items:center;gap:6px;font-size:14px;line-height:22px;display:flex}.Fv0BZq_creatorButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.Fv0BZq_creatorButton:disabled{opacity:.4;cursor:default}";
+		const css = ".Fv0BZq_section{max-width:720px;color:var(--dsw-alias-label-primary);flex-direction:column;gap:12px;display:flex}.Fv0BZq_title{margin:0;font-size:18px;font-weight:600}.Fv0BZq_intro{color:var(--dsw-alias-label-tertiary);margin:0;font-size:13px}.Fv0BZq_group{flex-direction:column;gap:10px;display:flex}.Fv0BZq_group+.Fv0BZq_group{margin-top:20px}.Fv0BZq_groupHead{letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary);margin:0;font-size:12px;font-weight:600}.Fv0BZq_cards{grid-template-columns:repeat(auto-fill,minmax(268px,1fr));grid-auto-rows:1fr;gap:12px;margin:0;padding:0;list-style:none;display:grid}.Fv0BZq_card{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);border-radius:12px;flex-direction:column;transition:border-color .16s,background .16s;display:flex}.Fv0BZq_card:hover:not(.Fv0BZq_cardActive){border-color:var(--dsw-alias-label-dimmed)}.Fv0BZq_cardActive{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-label-primary)}.Fv0BZq_cardBroken,.Fv0BZq_cardBroken:hover{border-color:var(--dsw-alias-state-error-primary)}.Fv0BZq_brokenBadge{white-space:nowrap;background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-bg-layer-3);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:500;line-height:17px}.Fv0BZq_cardBrokenReason{color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere;font-size:12px;line-height:1.5}.Fv0BZq_cardMain{appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;background:0 0;border:0;border-radius:12px 12px 0 0;flex-direction:column;flex:1;gap:8px;padding:14px 16px 12px;display:flex}.Fv0BZq_cardMain:disabled{cursor:default}.Fv0BZq_cardMain:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}.Fv0BZq_cardHead{align-items:flex-start;gap:12px;display:flex}.Fv0BZq_cardName{min-width:0;font-size:15px;font-weight:600;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.Fv0BZq_badge,.Fv0BZq_inUse{white-space:nowrap;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:500;line-height:17px}.Fv0BZq_badge{border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary)}.Fv0BZq_inUse{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3)}.Fv0BZq_cardIdentity{flex:1;min-width:0;display:flex;align-items:center;gap:6px}.Fv0BZq_cardDesc{color:var(--dsw-alias-label-secondary);-webkit-line-clamp:4;overflow-wrap:anywhere;-webkit-box-orient:vertical;min-height:42px;font-size:13px;line-height:1.55;display:-webkit-box;overflow:hidden}.Fv0BZq_cardId{flex-shrink:0;max-width:35%;margin-left:auto;font-family:var(--dsw-font-mono,ui-monospace, SFMono-Regular, Menlo, monospace);color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.Fv0BZq_cardFoot{align-items:center;flex-wrap:wrap;border-top:.5px solid var(--dsw-alias-border-l2);justify-content:flex-end;gap:2px;padding:6px 10px;display:flex}.Fv0BZq_cardHelp{align-items:center;gap:4px;margin-right:auto;display:flex}.Fv0BZq_helpButton{appearance:none;border:0;background:none;color:var(--dsw-alias-label-tertiary);padding:5px 6px;min-height:28px;border-radius:var(--dsw-radius-sm,8px);font:inherit;font-size:12px;line-height:18px;font-weight:400;cursor:pointer}.Fv0BZq_helpButton:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}.Fv0BZq_guideBody{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}.Fv0BZq_guideBody h3{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}.Fv0BZq_guideBody p{margin:0}.Fv0BZq_guideBody blockquote{margin:0;padding:6px 10px;border-left:2px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}.Fv0BZq_guideDialog{width:min(640px,100%)}.Fv0BZq_iconButton{appearance:none;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:0;border-radius:7px;align-items:center;padding:6px;display:inline-flex;position:relative}.Fv0BZq_iconButton:disabled{opacity:.4;cursor:default}.Fv0BZq_iconButton:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}.Fv0BZq_iconButton:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}.Fv0BZq_iconButton:after{content:attr(data-tip);background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);white-space:nowrap;opacity:0;pointer-events:none;border-radius:6px;padding:3px 8px;font-size:11px;line-height:17px;transition:opacity .12s;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translate(-50%)}.Fv0BZq_iconButton:hover:after,.Fv0BZq_iconButton:focus-visible:after{opacity:1}.Fv0BZq_iconDanger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}.Fv0BZq_revealedPath{color:var(--dsw-alias-label-tertiary);align-items:baseline;gap:6px;margin:0;padding:6px 16px 10px;font-size:11px;display:flex}.Fv0BZq_revealedPath code{font-family:var(--dsw-font-mono,ui-monospace, SFMono-Regular, Menlo, monospace);color:var(--dsw-alias-label-secondary);user-select:all;overflow-wrap:anywhere}.Fv0BZq_revealedPathLabel{white-space:nowrap}.Fv0BZq_secondaryButton{color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;background:0 0;border:none;border-radius:7px;padding:5px 8px;font-size:12.5px}.Fv0BZq_secondaryButton:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1)}.Fv0BZq_secondaryButton:disabled{opacity:.5;cursor:default}.Fv0BZq_field{flex-direction:column;gap:6px;display:flex}.Fv0BZq_fieldLabel{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500}.Fv0BZq_input{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);font:inherit;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:10px;padding:9px 12px;font-size:13px}.Fv0BZq_input:focus{border-color:var(--dsw-alias-brand-primary);outline:none}.Fv0BZq_input::placeholder{color:var(--dsw-alias-label-dimmed)}.Fv0BZq_dialog{width:min(560px,100%)}.Fv0BZq_dialogFields{flex-direction:column;gap:12px;display:flex}.Fv0BZq_viewerCode{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);max-height:min(52vh,480px);color:var(--dsw-alias-label-secondary);font-family:var(--dsw-font-mono,ui-monospace, SFMono-Regular, Menlo, monospace);white-space:pre;tab-size:2;--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);border-radius:10px;margin:0;padding:12px;font-size:12.5px;line-height:1.5;overflow:auto}.Fv0BZq_error{color:var(--dsw-alias-state-error-primary);margin:0;font-size:12px}.Fv0BZq_deleteDialog{width:min(480px,100%)}.Fv0BZq_deleteConfirm:not(:disabled){border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}.Fv0BZq_deleteConfirm:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}.Fv0BZq_creatorButton{box-sizing:border-box;border:1px dashed var(--dsw-alias-border-l3);height:44px;font:inherit;color:var(--dsw-alias-label-primary);cursor:pointer;background:0 0;border-radius:12px;justify-content:center;align-self:stretch;align-items:center;gap:6px;font-size:14px;line-height:22px;display:flex}.Fv0BZq_creatorButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.Fv0BZq_creatorButton:disabled{opacity:.4;cursor:default}";
 		const tagId = "@deepseek-ai/dsh-client-ui-agent-preset/AgentPresetSection.module.css";
 		if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") === null) {
 			const tag = document.createElement("style");
@@ -1014,6 +1035,10 @@ window.__ModuleLoader__.load({
 			"intro": "Fv0BZq_intro",
 			"badge": "Fv0BZq_badge",
 			"cardFoot": "Fv0BZq_cardFoot",
+			"cardHelp": "Fv0BZq_cardHelp",
+			"helpButton": "Fv0BZq_helpButton",
+			"guideBody": "Fv0BZq_guideBody",
+			"guideDialog": "Fv0BZq_guideDialog",
 			"creatorButton": "Fv0BZq_creatorButton",
 			"inUse": "Fv0BZq_inUse",
 			"deleteConfirm": "Fv0BZq_deleteConfirm",
@@ -1150,6 +1175,7 @@ window.__ModuleLoader__.load({
 		*/
 		function AgentPresetSection(props) {
 			const { useAgentPresetSection, t, load } = props;
+			const [guide, setGuide] = react.useState(null);
 			const state = useAgentPresetSection((snapshot) => snapshot);
 			const viewedId = state.view?.id;
 			const viewedRow = viewedId === void 0 ? void 0 : state.rows.find((row) => row.id === viewedId);
@@ -1235,42 +1261,68 @@ window.__ModuleLoader__.load({
 												},
 												children: [
 													(0, react_jsx_runtime.jsxs)("span", {
-														className: AgentPresetSection_module_css_default.cardHead,
-														children: [
-															(0, react_jsx_runtime.jsx)("span", {
-																className: AgentPresetSection_module_css_default.cardName,
-																children: text.name
+																className: AgentPresetSection_module_css_default.cardHead,
+																children: [
+																	(0, react_jsx_runtime.jsxs)("span", {
+																		className: AgentPresetSection_module_css_default.cardIdentity,
+																		children: [
+																				(0, react_jsx_runtime.jsx)("span", {
+																					className: AgentPresetSection_module_css_default.cardName,
+																					children: text.name
+																				}),
+																				row.broken !== void 0 ? (0, react_jsx_runtime.jsx)("span", {
+																					className: AgentPresetSection_module_css_default.brokenBadge,
+																					children: t("brokenBadge")
+																				}) : null,
+																				(0, react_jsx_runtime.jsx)("span", {
+																					className: AgentPresetSection_module_css_default.badge,
+																					children: row.trust === "user" ? t("userTrust") : t("builtIn")
+																				}),
+																				row.isDefault ? (0, react_jsx_runtime.jsx)("span", {
+																					className: AgentPresetSection_module_css_default.inUse,
+																					children: t("inUse")
+																				}) : null
+														
+																		]
+																	}),
+																	(0, react_jsx_runtime.jsx)("code", {
+																		className: AgentPresetSection_module_css_default.cardId,
+																		title: row.id,
+																		children: row.id
+																	})
+																]
 															}),
-															row.broken !== void 0 ? (0, react_jsx_runtime.jsx)("span", {
-																className: AgentPresetSection_module_css_default.brokenBadge,
-																children: t("brokenBadge")
-															}) : null,
-															(0, react_jsx_runtime.jsx)("span", {
-																className: AgentPresetSection_module_css_default.badge,
-																children: row.trust === "user" ? t("userTrust") : t("builtIn")
-															}),
-															row.isDefault ? (0, react_jsx_runtime.jsx)("span", {
-																className: AgentPresetSection_module_css_default.inUse,
-																children: t("inUse")
-															}) : null
-														]
-													}),
-													(0, react_jsx_runtime.jsx)(CardDescription, { text: text.description ?? t("noDescription") }),
+															(0, react_jsx_runtime.jsx)(CardDescription, { text: text.description ?? t("noDescription") }),
 													row.broken === void 0 ? null : (0, react_jsx_runtime.jsx)("span", {
 														className: AgentPresetSection_module_css_default.cardBrokenReason,
 														role: "alert",
 														children: row.broken
-													}),
-													(0, react_jsx_runtime.jsx)("code", {
-														className: AgentPresetSection_module_css_default.cardId,
-														children: row.id
 													})
 												]
 											}),
 											(0, react_jsx_runtime.jsxs)("div", {
 												className: AgentPresetSection_module_css_default.cardFoot,
 												children: [
-													row.trust === "system" ? row.broken === void 0 ? (0, react_jsx_runtime.jsx)("button", {
+													row.trust === "system" && presetGuideText(row.id, "explanation", t) !== null ? 													(0, react_jsx_runtime.jsx)("div", {
+														className: AgentPresetSection_module_css_default.cardHelp,
+														children: [
+															(0, react_jsx_runtime.jsx)("button", {
+																type: "button",
+																className: AgentPresetSection_module_css_default.helpButton,
+																"aria-label": `${t("modeExplanation")}: ${text.name}`,
+																onClick: () => setGuide({ title: text.name, page: "explanation", text: presetGuideText(row.id, "explanation", t) }),
+																children: t("modeExplanation")
+															}),
+															(0, react_jsx_runtime.jsx)("button", {
+																type: "button",
+																className: AgentPresetSection_module_css_default.helpButton,
+																"aria-label": `${t("howToUse")}: ${text.name}`,
+																onClick: () => setGuide({ title: text.name, page: "usage", text: presetGuideText(row.id, "usage", t) }),
+																children: t("howToUse")
+															})
+														]
+													}) : null,
+												row.trust === "system" ? row.broken === void 0 ? (0, react_jsx_runtime.jsx)("button", {
 														type: "button",
 														className: AgentPresetSection_module_css_default.iconButton,
 														"data-tip": t("view"),
@@ -1384,6 +1436,26 @@ window.__ModuleLoader__.load({
 							},
 							children: state.deleting ? t("deleting") : t("deleteConfirm")
 						})] })
+					}),
+					guide === null ? null : (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
+						open: true,
+						onClose: () => {
+							setGuide(null);
+						},
+						title: `${guide.title} · ${guide.page === "usage" ? t("howToUse") : t("modeExplanation")}`,
+						closeLabel: t("close"),
+						className: AgentPresetSection_module_css_default.guideDialog,
+						footer: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+							variant: "outline",
+							onClick: () => {
+								setGuide(null);
+							},
+							children: t("close")
+						}),
+						children: (0, react_jsx_runtime.jsx)("div", {
+							className: AgentPresetSection_module_css_default.guideBody,
+							children: renderGuideText(guide.text)
+						})
 					})
 				]
 			});

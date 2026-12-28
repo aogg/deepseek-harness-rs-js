@@ -61,6 +61,11 @@ window.__ModuleLoader__.load({
 				id: "dark",
 				labelKey: "appearance.dark",
 				Icon: _deepseek_ai_dsh_client_ui_primitives.IconDarkOutline16
+			},
+			{
+				id: "system",
+				labelKey: "appearance.system",
+				Icon: _deepseek_ai_dsh_client_ui_primitives.IconFollowsystemOutline16
 			}
 		];
 		/**
@@ -120,13 +125,15 @@ window.__ModuleLoader__.load({
 		const zh = {
 			"appearance.title": "外观",
 			"appearance.light": "浅色",
-			"appearance.dark": "深色"
+			"appearance.dark": "深色",
+			"appearance.system": "跟随系统"
 		};
 		/** English dictionary, checked complete against the zh key set. */
 		const en = {
 			"appearance.title": "Appearance",
 			"appearance.light": "Light",
-			"appearance.dark": "Dark"
+			"appearance.dark": "Dark",
+			"appearance.system": "System"
 		};
 		//#endregion
 		//#region ../../../vendor/cosmokit/src/misc.ts

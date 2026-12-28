@@ -7593,8 +7593,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			* land in promptError (same error-strip display slot). A continuable
 			* subagent address routes through `subagent.interrupt`, whose durable
 			* parent-address authority works without a live parent Agent; a one-shot
-			* address stays uncancellable (the UI offers no stop action, so this arm is
-			* defensive).
+			* address routes through the same `subagents.interrupt` RPC; the Host
+			* handles live one-shot activation cancellation (official dsh rc).
 			* @returns the cancel result.
 			*/
 			cancel() {
@@ -7621,22 +7621,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			}
 			async cancelRequests(requestIds) {
 				const address = this.address;
-				if (address !== void 0 && address.mode === "one-shot") {
-					const result = {
-						ok: false,
-						error: {
-							code: "subagent-delivery-unavailable",
-							message: "subagent activation cancellation is unavailable",
-							details: { childSessionId: address.childSessionId }
-						}
-					};
-					this.promptError = {
-						op: "stop",
-						error: result.error
-					};
-					this.notifier.markDirty();
-					return result;
-				}
 				let result;
 				try {
 					const batches = requestIds.length ? Array.from({ length: Math.ceil(requestIds.length / 64) }, (_, index) => requestIds.slice(index * 64, index * 64 + 64)) : [[]];
@@ -10372,8 +10356,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			* @param sessionId - session to archive.
 			* @returns the wire result.
 			*/
-			async archiveSession(sessionId, stopSchedules = false, signal) {
-				const { result } = await this.api.workspace.archiveSession({ sessionId, ...(stopSchedules ? { stopSchedules: true } : {}) }, signal);
+			async archiveSession(sessionId, stopActivity = false, signal) {
+				const { result } = await this.api.workspace.archiveSession({ sessionId, ...(stopActivity ? { stopActivity: true } : {}) }, signal);
 				if (!signal?.aborted && result.ok) this.installArchived(result.value.archivedSessionIds);
 				return result;
 			}

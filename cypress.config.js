@@ -55,6 +55,8 @@ module.exports = defineConfig({
         rcPairingStatus: (options) => dsh.rcPairingStatus(options || {}),
         readCapture: (options) => dsh.readCapture(options || {}),
         decodeCaptureImages: (options) => dsh.decodeCaptureImages(options || {}),
+        controlDsh: (options) => dsh.controlDsh(options || {}),
+        statHomePath: (options) => dsh.statHomePath(options || {}),
       })
       return config
     },

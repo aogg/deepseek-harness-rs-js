@@ -217,6 +217,41 @@ async function decodeCaptureImages(options = {}) {
   return images;
 }
 
+// 查询临时 DSH_HOME 下路径的存在/类型/大小/符号链接状态（不读取大文件内容）
+async function statHomePath(options = {}) {
+  const { home, rel } = options;
+  if (!home || !rel) return { exists: false };
+  const p = path.join(home, rel);
+  try {
+    const st = fs.lstatSync(p);
+    return {
+      exists: true,
+      isSymlink: st.isSymbolicLink(),
+      isDirectory: st.isDirectory(),
+      isFile: st.isFile(),
+      size: st.size,
+    };
+  } catch (_) {
+    return { exists: false };
+  }
+}
+
+// 调用外部启动器控制面：new-instance / restart / run-cli（plugin-sources-alignment 专用）
+async function controlDsh(options = {}) {
+  const state = await readState();
+  if (!state || !state.controlUrl) throw new Error('缺少启动器控制面地址');
+  const action = options.action;
+  if (!['new-instance', 'restart', 'run-cli', 'trace'].includes(action)) throw new Error(`未知控制动作: ${action}`);
+  const response = await fetch(`${state.controlUrl}/${action}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ args: Array.isArray(options.args) ? options.args : [], message: options.message || '' }),
+  });
+  const value = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(value.error || `控制动作失败: ${action}`);
+  return value;
+}
+
 module.exports = {
   readState,
   killDsh,
@@ -230,4 +265,6 @@ module.exports = {
   rcPairingStatus,
   readCapture,
   decodeCaptureImages,
+  controlDsh,
+  statHomePath,
 };

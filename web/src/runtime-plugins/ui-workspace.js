@@ -1946,22 +1946,51 @@ window.__ModuleLoader__.load({
             let alive=true,serial=0,abort=null,state={target:null,busy:false,error:""};
             const update=patch=>{state={...state,...patch};if(alive)publish(state);};
             const reset=()=>{serial++;abort?.abort();update({target:null,busy:false,error:""});};
-            const run=async(sessionId,archived,stopSchedules=false)=>{
+            const run=async(sessionId,archived,stopActivity=false,displayTitle)=>{
                 if(!alive||state.busy)return;
                 const token=++serial,host=generation?.getSnapshot();abort?.abort();const current=new AbortController();abort=current;
                 const valid=()=>alive&&serial===token&&!current.signal.aborted&&generation?.getSnapshot()===host;
                 update({busy:true,error:""});
-                try{if(archived)await unarchiveSession(sessionId);else await archiveSession(sessionId,stopSchedules,current.signal);if(valid())update({target:null,busy:false});}
-                catch(error){if(!valid())return;if(!archived&&!stopSchedules&&error?.code==="agent-busy"&&error.details?.reason==="active-schedules")update({target:{sessionId,host},busy:false});else update({busy:false,error:error.message||String(error)});}
+                try{if(archived)await unarchiveSession(sessionId);else await archiveSession(sessionId,stopActivity,current.signal);if(valid())update({target:null,busy:false,error:""});}
+                catch(error){
+                    if(!valid())return;
+                    if(!archived&&!stopActivity&&error?.code==="workspace/session-active"){
+                        const activity=Array.isArray(error?.details?.activity)?error.details.activity:[];
+                        update({target:{sessionId,host,displayTitle:displayTitle||state.target?.displayTitle||sessionId,activity},busy:false,error:""});
+                    }else update({busy:false,error:error?.message||String(error)});
+                }
             };
             const stop=generation?.subscribe(reset);
-            return {getSnapshot:()=>state,request:(sessionId,archived)=>{if(!state.busy){reset();void run(sessionId,archived);}},confirm:()=>{const target=state.target;if(target&&target.host===generation?.getSnapshot())return run(target.sessionId,false,true);},cancel:reset,dispose:()=>{alive=false;serial++;abort?.abort();stop?.();}};
+            return {getSnapshot:()=>state,request:(sessionId,archived,displayTitle)=>{if(!state.busy){reset();void run(sessionId,archived,false,displayTitle);}},confirm:()=>{const target=state.target;if(target&&target.host===generation?.getSnapshot())return run(target.sessionId,false,true,target.displayTitle);},cancel:reset,dispose:()=>{alive=false;serial++;abort?.abort();stop?.();}};
+        }
+        // One activity family line: its count and the item labels (ids when an item has no label).
+        function archiveActivityLine(entry,t) {
+            const items=Array.isArray(entry?.items)?entry.items:[];
+            const n=items.length;
+            const names=items.map(item=>item?.label||item?.id||"").join(t("archive.confirm.listSeparator"));
+            const plural=n===1?"one":"other";
+            switch(entry?.kind){
+                case "turn":return t("archive.confirm.turn");
+                case "subagent":return t(`archive.confirm.subagents.${plural}`,{n,names});
+                case "job":return t(`archive.confirm.jobs.${plural}`,{n,names});
+                case "schedule":return t(`archive.confirm.schedules.${plural}`,{n,names});
+                default:return t(`archive.confirm.other.${plural}`,{kind:entry?.kind??"",n});
+            }
         }
         function ArchiveReminderDialog({state,controller,t}) {
-            if(!state.target)return null;
+            const request=state.target;
+            if(!request)return null;
             const close=()=>{if(!state.busy)controller?.cancel();};
-            return react.createElement(_deepseek_ai_dsh_client_ui_primitives.Modal,{open:true,title:t("archive.stopSchedulesTitle"),closeLabel:t("close"),onClose:close,
-                footer:react.createElement(react.Fragment,null,react.createElement("button",{type:"button",disabled:state.busy,onClick:close},t("cancel")),react.createElement("button",{type:"button",disabled:state.busy,onClick:()=>void controller?.confirm()},t("archive.stopSchedulesConfirm")))},react.createElement("p",null,t("archive.stopSchedulesHint")));
+            const activity=Array.isArray(request.activity)?request.activity:[];
+            return react.createElement(_deepseek_ai_dsh_client_ui_primitives.Modal,{open:true,title:t("archive.confirm.title"),closeLabel:t("close"),onClose:close,
+                description:t("archive.confirm.desc",{title:request.displayTitle||request.sessionId}),
+                footer:react.createElement(react.Fragment,null,
+                    react.createElement("button",{type:"button",disabled:state.busy,onClick:close},t("cancel")),
+                    react.createElement("button",{type:"button",className:WorkspaceBrowser_module_css_default.deleteAction,disabled:state.busy,onClick:()=>void controller?.confirm()},t("archive.confirm.action")))},
+                react.createElement("ul",{"aria-label":t("archive.confirm.activity"),style:{margin:"0 0 8px",paddingLeft:"18px",fontSize:"13px",lineHeight:"20px",color:"var(--dsw-alias-label-primary)"}},
+                    activity.map((entry,index)=>react.createElement("li",{key:`${entry?.kind??"activity"}-${index}`,style:{overflowWrap:"anywhere"}},archiveActivityLine(entry,t)))),
+                state.busy&&react.createElement("div",{role:"status",className:WorkspaceBrowser_module_css_default.deleteStatus},t("archive.confirm.pending")),
+                state.error&&react.createElement("div",{role:"alert",className:WorkspaceBrowser_module_css_default.renameError},state.error));
         }
 		function WorkspaceBrowser({ wide, expandSidebar, useSessions, useWorkspaces, useStore, actions, startSession, open, renameSession, readSessionTitle, forkSession, renameWorkspace, deleteWorkspace, setWorkspaceDirectories, insertWorkspaceBefore, archiveSession, unarchiveSession, archiveConnection, insertSessionBefore, createWorkspace, searchSessions, searchResultLimit, useDirectoryFlow, renderSlot, shortcuts, t }) {
 			const shortcutSession = useSessions(state => state.current === undefined ? null : state.byId[state.current]);
@@ -2195,7 +2224,12 @@ window.__ModuleLoader__.load({
 			};
             const archiveOwner=react.useRef(null),[archiveState,setArchiveState]=react.useState({target:null,busy:false,error:""});
             react.useEffect(()=>{const controller=createArchiveController({archiveSession,unarchiveSession,generation:archiveConnection?.generation,publish:setArchiveState});archiveOwner.current=controller;setArchiveState(controller.getSnapshot());return()=>{controller.dispose();if(archiveOwner.current===controller)archiveOwner.current=null;};},[archiveSession,unarchiveSession,archiveConnection]);
-			const onSessionArchive = (sessionId, archived) => archiveOwner.current?.request(sessionId,archived);
+			const onSessionArchive = (sessionId, archived) => {
+				const titleSnapshot = readSessionTitle?.(sessionId) ?? null;
+				const displayTitle = typeof titleSnapshot === "string" ? titleSnapshot : titleSnapshot?.value;
+				archiveOwner.current?.request(sessionId,archived,displayTitle || sessionId);
+			};
+
 			shortcutOwner.current = { current: shortcutSession, startSession, onSessionRename, forkSession, onSessionArchive, directoryFlowAvailable,
 				search: () => { setWsPickerOpen(false); setSearchExpanded(true); if(!wide){setSearchOnExpand(true);expandSidebar();}else searchInput.current?.focus({preventScroll:true}); },
 				add: () => setWsPickerOpen(true) };
@@ -2886,9 +2920,21 @@ window.__ModuleLoader__.load({
 			"menu.archiveSession": "归档会话",
 			"menu.unarchiveSession": "恢复会话",
 			"archive.nav": "归档管理",
-			"archive.stopSchedulesTitle": "停止提醒并归档？",
-			"archive.stopSchedulesConfirm": "停止提醒并归档",
-			"archive.stopSchedulesHint": "此会话仍有待发送提醒；归档会停止这些提醒，已有消息和发送记录会保留。",
+			"archive.confirm.title": "停止并归档此会话？",
+			"archive.confirm.desc": "“{title}”仍有正在进行的工作。归档会先停止这些工作；之后可在侧栏筛选“全部对话（显示已归档）”中恢复会话，被停止的工作不会自动继续。",
+			"archive.confirm.activity": "将被停止的工作",
+			"archive.confirm.turn": "进行中的回合",
+			"archive.confirm.subagents.one": "{n} 个运行中的子智能体：{names}",
+			"archive.confirm.subagents.other": "{n} 个运行中的子智能体：{names}",
+			"archive.confirm.jobs.one": "{n} 个后台任务：{names}",
+			"archive.confirm.jobs.other": "{n} 个后台任务：{names}",
+			"archive.confirm.schedules.one": "{n} 条定时提醒：{names}",
+			"archive.confirm.schedules.other": "{n} 条定时提醒：{names}",
+			"archive.confirm.other.one": "{n} 项其他工作（{kind}）",
+			"archive.confirm.other.other": "{n} 项其他工作（{kind}）",
+			"archive.confirm.listSeparator": "、",
+			"archive.confirm.action": "停止并归档",
+			"archive.confirm.pending": "正在停止并归档…",
 			"archive.title": "归档会话",
 			"archive.description": "归档只会隐藏会话，完整记录仍会保留。你可以恢复或永久删除记录。",
 			"archive.empty": "暂无归档会话",
@@ -2998,9 +3044,21 @@ window.__ModuleLoader__.load({
 			"menu.archiveSession": "Archive session",
 			"menu.unarchiveSession": "Restore session",
 			"archive.nav": "Archive",
-			"archive.stopSchedulesTitle": "Stop reminders and archive?",
-			"archive.stopSchedulesConfirm": "Stop reminders and archive",
-			"archive.stopSchedulesHint": "This conversation has pending reminders. Archiving stops them; existing messages and delivery records remain.",
+			"archive.confirm.title": "Stop and archive this session?",
+			"archive.confirm.desc": "“{title}” still has work in progress. Archiving stops it first; you can restore the session later from the “All conversations (show archived)” filter in the sidebar, and the stopped work will not resume on its own.",
+			"archive.confirm.activity": "Work that will be stopped",
+			"archive.confirm.turn": "The turn in progress",
+			"archive.confirm.subagents.one": "{n} running subagent: {names}",
+			"archive.confirm.subagents.other": "{n} running subagents: {names}",
+			"archive.confirm.jobs.one": "{n} background job: {names}",
+			"archive.confirm.jobs.other": "{n} background jobs: {names}",
+			"archive.confirm.schedules.one": "{n} scheduled reminder: {names}",
+			"archive.confirm.schedules.other": "{n} scheduled reminders: {names}",
+			"archive.confirm.other.one": "{n} other item of work ({kind})",
+			"archive.confirm.other.other": "{n} other items of work ({kind})",
+			"archive.confirm.listSeparator": ", ",
+			"archive.confirm.action": "Stop and archive",
+			"archive.confirm.pending": "Stopping and archiving…",
 			"archive.title": "Archived sessions",
 			"archive.description": "Archiving only hides a session; its complete record is retained. Restore or permanently delete it here.",
 			"archive.empty": "No archived sessions",

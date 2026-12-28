@@ -135,7 +135,7 @@ describe('dsh-rs 插件中心从本地目录安装纯 Web 插件（plugin-local-
     openPluginCenter()
 
     // Then(预期结果)：说明文案包含本地目录绝对路径与 40 位提交 SHA 说明
-    cy.contains('支持纯 Web 插件：本地目录绝对路径（/abs/path 或 file:/abs/path），或 github:owner/repo#40位提交 SHA。')
+    cy.contains('支持本地目录绝对路径（/abs/path 或 file:/abs/path）、GitHub（github:owner/repo[#ref] 或 https://github.com/owner/repo）与 npm 包名（如 dsh-context 或 dsh-context@版本）。')
       .should('be.visible')
     cy.contains('本地目录绝对路径').should('be.visible')
 
@@ -148,7 +148,7 @@ describe('dsh-rs 插件中心从本地目录安装纯 Web 插件（plugin-local-
     sourceInput()
       .should('be.visible')
       .and('be.enabled')
-      .and('have.attr', 'placeholder', '/abs/path/to/plugin 或 github:owner/repo#40位提交 SHA')
+      .and('have.attr', 'placeholder', '/abs/path/to/plugin、github:owner/repo 或 dsh-context')
       // 初始为空时“检查操作”禁用，说明未输入来源不能提交
     cy.contains('button', /^\s*检查操作\s*$/).should('be.visible').and('be.disabled')
 

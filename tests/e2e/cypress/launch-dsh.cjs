@@ -578,6 +578,143 @@ async function runSessionCommandQuestionProfile(dshBin, cypressArgs) {
   process.exit(code)
 }
 
+// stop-archive-alignment 单实例模式：fake OpenAI-compatible 慢流式 SSE 服务。
+// 标题生成请求返回固定会话标题；普通消息节流持续输出大量中文内容（慢流，保证停止按钮在窗口内可见）。
+// 仅绑定 127.0.0.1，不访问外网；结束时由启动器兜底关闭连接与服务。
+function startFakeStopArchiveServer() {
+  const sockets = new Set()
+  const chunks = 500
+  const chunkMs = 25
+  const server = http.createServer((req, res) => {
+    const bufs = []
+    req.on('data', (c) => bufs.push(c))
+    req.on('end', () => {
+      let body = {}
+      try { body = JSON.parse(Buffer.concat(bufs).toString('utf-8')) } catch (_) { /* 容错 */ }
+      const model = (body && typeof body.model === 'string' && body.model) || 'glm-4.5'
+      const messages = Array.isArray(body.messages) ? body.messages : []
+      const last = messages[messages.length - 1] || {}
+      const lastText = typeof last.content === 'string' ? last.content : JSON.stringify(last.content || '')
+      sockets.add(res)
+      res.on('close', () => sockets.delete(res))
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'connection': 'keep-alive' })
+      const write = (delta, finishReason) => {
+        res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model, choices: [{ index: 0, delta, finish_reason: finishReason === undefined ? null : finishReason }] })}\n\n`)
+      }
+      const endStream = () => {
+        res.write('data: [DONE]\n\n')
+        res.end()
+        sockets.delete(res)
+      }
+      const finishText = (text) => {
+        write({ role: 'assistant', content: '' })
+        for (let i = 0; i < text.length; i += 16) write({ content: text.slice(i, i + 16) })
+        write({}, 'stop')
+        endStream()
+      }
+
+      // 会话标题生成请求不带 tools
+      if (/Generate the session title/i.test(lastText)) return finishText('停止归档对齐测试会话')
+
+      let i = 0
+      write({ role: 'assistant', content: '' })
+      const tick = () => {
+        if (res.closed) return
+        i += 1
+        const content = `第${i}段：用于停止与归档对齐回归的慢流式中文内容，长度保持稳定。\n`
+        write({ content })
+        if (i >= chunks) {
+          write({}, 'stop')
+          endStream()
+          return
+        }
+        setTimeout(tick, chunkMs)
+      }
+      setTimeout(tick, chunkMs)
+    })
+  })
+  return new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve({ server, sockets, port: server.address().port }))
+  })
+}
+
+// stop-archive-alignment 单实例模式：fake 慢流式 SSE + 临时 DSH_HOME/工作区目录 + settings.json 注入。
+async function runStopArchiveAlignmentProfile(dshBin, cypressArgs) {
+  const fake = await startFakeStopArchiveServer()
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-stop-archive-home-'))
+  const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-stop-archive-homebase-'))
+  const workspaceName = `ws-${Date.now()}`
+  const workspaceDir = path.join(homeBase, workspaceName)
+  fs.mkdirSync(workspaceDir, { recursive: true })
+  const registry = { children: [], homes: [home, homeBase] }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) {
+      try { child.kill('SIGKILL') } catch (_) { /* 已退出则忽略 */ }
+    }
+    for (const socket of fake.sockets) { try { socket.destroy() } catch (_) { /* 忽略 */ } }
+    try { fake.server.close() } catch (_) { /* 忽略 */ }
+    for (const dir of registry.homes) {
+      try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) { /* 忽略 */ }
+    }
+  }
+  process.on('exit', cleanup)
+
+  let code
+  try {
+    const port = await findFreePort()
+    const settings = {
+      'ui-onboarding': { welcomeNoticeVersion: '2026-08-13.1' },
+      locale: { preference: 'zh' },
+      'llm-pi-ai': {
+        providers: {
+          fake: {
+            displayName: 'Fake GLM',
+            api: 'openai-completions',
+            baseURL: `http://127.0.0.1:${fake.port}/api/paas/v4`,
+            apiKeyEnv: 'FAKE_KEY',
+            models: [{ id: 'glm-4.5', name: 'GLM-4.5', contextWindow: 128000, maxTokens: 4096, input: ['text'] }],
+          },
+        },
+      },
+      'agent-default-model': { provider: 'fake', model: 'glm-4.5' },
+      'agent-presets': { default: 'blank' },
+    }
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2))
+
+    const env = {
+      ...process.env,
+      DSH_HOME: home,
+      HOME: homeBase,
+      FAKE_KEY: 'fake',
+      NO_PROXY: '127.0.0.1,localhost',
+      no_proxy: '127.0.0.1,localhost',
+    }
+    const child = spawn(dshBin, ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open'], {
+      env, stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+    })
+    registry.children.push(child)
+    await waitReady(port, home, child, 60000)
+
+    const state = {
+      mode: 'stop-archive-alignment',
+      port, home, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
+      fakePort: fake.port, workspaceDir, workspaceName,
+    }
+    const stateFile = path.join(home, 'state.json')
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+
+    code = await spawnCypress(cypressArgs, { DSH_E2E_STATE: stateFile, DSH_E2E_HOME: home })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
 // model-selection-unconfigured 双实例模式：主实例注入 llm-pi-ai 第三方 provider（两个测试模型），
 // 不写 agent-default-model；空目录实例为全新临时 DSH_HOME、不写 settings.json。fake SSE 回环服务
 // 按请求体 model 回显；两个实例各自独立临时 DSH_HOME/工作区目录与动态空闲端口。
@@ -1216,10 +1353,179 @@ async function runAlpha2Profile(dshBin, cypressArgs) {
   process.exit(code)
 }
 
+
+// plugin-sources-alignment 模式：单 Cypress 进程 + 控制面（new-instance / restart / run-cli），
+// 每个场景独立临时 DSH_HOME、独立工作区与动态端口；支持 Web 安装后重启再进入对话验证 dsh-context。
+async function runPluginSourcesAlignmentProfile(dshBin, cypressArgs) {
+  const fake = await startFakeStreamServerEcho({ chunks: 4, chunkMs: 5 })
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-plugin-sources-state-'))
+  const stateFile = path.join(stateDir, 'state.json')
+  const registry = { children: [], homes: [stateDir] }
+  let current = null
+  let seq = 0
+  let controlUrl = ''
+
+  const baseEnv = (home, homeBase) => ({
+    ...process.env,
+    DSH_HOME: home,
+    HOME: homeBase,
+    FAKE_KEY: 'fake',
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+    DSH_NODE_HOST_DIR: process.env.DSH_NODE_HOST_DIR || '/home/user/.dsh/node-host',
+  })
+
+  const writeSettings = (home) => {
+    const settings = {
+      'llm-deepseek': {
+        api: 'openai-completions',
+        baseURL: `http://127.0.0.1:${fake.port}/api/paas/v4`,
+        apiKeyEnv: 'FAKE_KEY',
+        models: [{ id: 'glm-4-flash', name: 'GLM-4-Flash', contextWindow: 128000, maxTokens: 4096, inputModalities: ['text'] }],
+      },
+      'agent-default-model': { provider: 'deepseek-official', model: 'glm-4-flash' },
+    }
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(settings, null, 2))
+  }
+
+  const stopChild = async (child) => {
+    if (!child || child.exitCode !== null) return
+    await new Promise((resolve) => {
+      let done = false
+      const finish = () => { if (done) return; done = true; resolve() }
+      child.once('exit', finish)
+      try { child.kill('SIGTERM') } catch (_) { finish() }
+      const t = setTimeout(() => { try { child.kill('SIGKILL') } catch (_) {} finish() }, 5000)
+      if (typeof t.unref === 'function') t.unref()
+    })
+  }
+
+  const spawnInstance = async (home, homeBase, workspaceName) => {
+    writeSettings(home)
+    const port = await findFreePort()
+    const child = spawn(dshBin, ['web', '--no-open', '--port', String(port), '--js-dir', JS_REPO], {
+      env: baseEnv(home, homeBase), stdio: ['ignore', 'pipe', 'pipe'], detached: false,
+    })
+    registry.children.push(child)
+    await waitReady(port, home, child, 90000)
+    const state = {
+      mode: 'plugin-sources-alignment',
+      port, home, homeBase, baseUrl: `http://127.0.0.1:${port}`, pid: child.pid,
+      fakePort: fake.port, workspaceDir: path.join(homeBase, workspaceName), workspaceName,
+      controlUrl,
+    }
+    current = { child, home, homeBase, workspaceName, state }
+    fs.writeFileSync(stateFile, JSON.stringify(state))
+    return state
+  }
+
+  const createFreshInstance = async () => {
+    if (current) await stopChild(current.child)
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-plugin-sources-home-'))
+    const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-e2e-plugin-sources-homebase-'))
+    seq += 1
+    const workspaceName = `ws-${Date.now()}-${seq}`
+    fs.mkdirSync(path.join(homeBase, workspaceName), { recursive: true })
+    registry.homes.push(home, homeBase)
+    return spawnInstance(home, homeBase, workspaceName)
+  }
+
+  const restartInstance = async () => {
+    if (!current) throw new Error('没有可重启的实例')
+    const { home, homeBase, workspaceName } = current
+    await stopChild(current.child)
+    return spawnInstance(home, homeBase, workspaceName)
+  }
+
+  const respond = (res, status, value) => {
+    const body = JSON.stringify(value)
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(body) })
+    res.end(body)
+  }
+
+  let cleaned = false
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    for (const child of registry.children) { try { child.kill('SIGKILL') } catch (_) {} }
+    for (const socket of fake.sockets) { try { socket.destroy() } catch (_) {} }
+    try { fake.server.close() } catch (_) {}
+    try { controlServer.close() } catch (_) {}
+    for (const dir of registry.homes) { try { fs.rmSync(dir, { recursive: true, force: true }) } catch (_) {} }
+  }
+  process.on('exit', cleanup)
+
+  let controlServer
+  let code
+  try {
+    await new Promise((resolve, reject) => {
+      controlServer = http.createServer(async (req, res) => {
+        try {
+          const chunks = []
+          for await (const c of req) chunks.push(c)
+          const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf-8')) : {}
+          if (req.method === 'POST' && req.url === '/trace') {
+            console.error(`[trace] ${body.message}`)
+            return respond(res, 200, { ok: true })
+          }
+          if (req.method === 'POST' && req.url === '/new-instance') {
+            const started = Date.now()
+            const st = await createFreshInstance()
+            console.error(`[control] new-instance -> ${st.baseUrl} (${Date.now() - started}ms)`)
+            return respond(res, 200, st)
+          }
+          if (req.method === 'POST' && req.url === '/restart') {
+            const started = Date.now()
+            const st = await restartInstance()
+            console.error(`[control] restart -> ${st.baseUrl} (${Date.now() - started}ms)`)
+            return respond(res, 200, st)
+          }
+          if (req.method === 'POST' && req.url === '/run-cli') {
+            console.error(`[control] run-cli ${JSON.stringify(body.args)}`)
+            if (!current) return respond(res, 500, { error: '没有活动实例' })
+            const args = Array.isArray(body.args) ? body.args.map(String) : []
+            const env = baseEnv(current.home, current.homeBase)
+            const result = spawnSync(dshBin, ['plugin', '--profile', 'web', ...args], {
+              env, encoding: 'utf8', timeout: 240000, maxBuffer: 16 * 1024 * 1024,
+            })
+            return respond(res, 200, {
+              status: result.status,
+              signal: result.signal || null,
+              stdout: result.stdout || '',
+              stderr: result.stderr || '',
+              error: result.error ? String(result.error.message || result.error) : null,
+            })
+          }
+          respond(res, 404, { error: 'not found' })
+        } catch (error) {
+          try { respond(res, 500, { error: error && error.stack ? error.stack : String(error) }) } catch (_) {}
+        }
+      })
+      controlServer.on('error', reject)
+      controlServer.listen(0, '127.0.0.1', () => {
+        controlUrl = `http://127.0.0.1:${controlServer.address().port}`
+        resolve()
+      })
+    })
+
+    await createFreshInstance()
+    code = await spawnCypress(cypressArgs, { DSH_E2E_STATE: stateFile })
+  } finally {
+    cleanup()
+  }
+  process.exit(code)
+}
+
 async function main() {
   const dshBin = resolveDshBin();
   const cypressArgs = process.argv.slice(2);
   const specArg = readSpecArg(cypressArgs);
+
+  // plugin-sources-alignment spec 走控制面多实例/重启/CLI 模式（四条安装来源）
+  if (/plugin-sources-alignment\.cy\.js$/.test(specArg)) {
+    await runPluginSourcesAlignmentProfile(dshBin, cypressArgs);
+    return;
+  }
 
   // dist-web-layout spec 需要 3 个独立实例，走多实例模式
   if (/dist-web-layout\.cy\.js$/.test(specArg)) {
@@ -1248,6 +1554,12 @@ async function main() {
   // session-command-question spec 走 fake SSE（工具调用：execute_native / ask_user_question）+ 临时 DSH_HOME/工作区的单实例模式
   if (/session-command-question\.cy\.js$/.test(specArg)) {
     await runSessionCommandQuestionProfile(dshBin, cypressArgs)
+    return
+  }
+
+  // stop-archive-alignment spec 走 fake 慢流式 SSE + 临时 DSH_HOME/工作区的单实例模式（停止/归档对齐）
+  if (/stop-archive-alignment\.cy\.js$/.test(specArg)) {
+    await runStopArchiveAlignmentProfile(dshBin, cypressArgs)
     return
   }
 

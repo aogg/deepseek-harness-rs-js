@@ -148,7 +148,7 @@ window.__ModuleLoader__.load({
    installCss();
    if(!document.querySelector("style[data-dsh-context]")){const style=document.createElement("style");style.dataset.dshContext="";style.textContent=contextCss;document.head.appendChild(style)}
    ctx.slots.inject("conversation.view",()=>ctx.slots.register({name:"conversation.view",id:"code-graph",order:20,label:"代码图谱",inject:(sessionId)=>({sessionId})},CodeGraphView));
-   ctx.inject(["modelDirectories"],scope=>scope.slots.inject("conversation.view",()=>scope.slots.register({name:"conversation.view",id:"context",order:21,label:"上下文",children:{"conversation.context.experience":{kind:"single",scope:"session"}},inject:(sessionId)=>{const models=scope.modelDirectories.directoryFor(sessionId);return{sessionId,directory:models.store,loadModels:()=>models.load().catch(()=>{})}}},ContextView)));
+   
   }
   return {apply,inject:["slots","sessions"]}
  }

@@ -450,14 +450,23 @@ window.__ModuleLoader__.load({
 		//#region lib/types/client/PluginsSettingsSection.js
 		/** Plugins settings section: localized tabs around feature-owned pages. */
 		/** Render one Plugins page whose contents arrive from feature-owned tabs. */
-		const pluginCenterControlsCss="\n.dshPluginInstall{font:inherit;line-height:1.6;color:var(--dsw-alias-label-primary)}\n.dshPluginInstall{display:flex;flex-direction:column;gap:14px;padding:20px!important;box-sizing:border-box}\n.dshPluginInstall h3,.dshPluginInstall p{margin:0}.dshPluginInstall p{color:var(--dsw-alias-label-secondary)}\n.dshPluginInstall label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}\n.dshPluginInstall label{display:flex;flex-direction:column;align-items:stretch;gap:6px}\n.dshPluginInstall :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;max-width:100%;min-height:38px;padding:8px 10px;font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l2,#dedede);border-radius:8px}\n.dshPluginInstall button,.dshPluginCenter>button{min-height:36px;padding:7px 13px;font:inherit;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l2,#dedede);border-radius:8px;cursor:pointer;align-self:flex-start}\n.dshPluginCenter>button{margin:0 0 12px}.dshPluginCenter h1{font-size:24px;margin:0 0 20px}\n.dshPluginInstall button:disabled{opacity:.5;cursor:default}\n:is(.dshPluginInstall,.dshPluginCenter) :focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#5067ed);outline-offset:2px}\n\n@media(max-width:600px){.dshPluginCenter{padding:16px!important}.dshPluginInstall{padding:14px!important}}\n";
-        async function pluginOperationRequest(input,signal){
+		const pluginCenterControlsCss=".dshPluginCenter{box-sizing:border-box;width:100%;min-width:0;max-width:100%;flex:1 1 auto;height:100%;overflow-y:auto;overflow-x:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:32px clamp(20px,4vw,48px) 48px}.dshPluginCenter *,.dshPluginCenter *::before,.dshPluginCenter *::after{box-sizing:border-box}.dshPluginCenterInner{width:auto;max-width:960px;min-width:0;margin:0 auto;display:flex;flex-direction:column;gap:24px}.dshPluginCenterHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.dshPluginCenterHeader h1{margin:0;font-size:16px;font-weight:600;line-height:24px;color:var(--dsw-alias-label-primary)}.dshPluginCenterHeader p{margin:4px 0 0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}.dshPluginCenterActions{display:flex;align-items:center;gap:8px;flex:none}.dshPluginCenterInventory{width:100%;min-width:0;display:flex;flex-direction:column}.dshPluginBtn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap}.dshPluginBtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.dshPluginBtn:disabled{opacity:.45;cursor:default}.dshPluginBtnPrimary{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);border-color:transparent}.dshPluginBtnPrimary:hover:not(:disabled){background:var(--dsw-alias-label-primary);opacity:.88}.dshPluginCenter :focus-visible,.dshPluginMarket :focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}.dshPluginInstall{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;padding:16px 18px!important;margin:0!important;max-width:none!important;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);font:inherit;line-height:1.5}.dshPluginInstall h3{font-size:14px;font-weight:500;line-height:20px;margin:0}.dshPluginInstall p{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12.5px;line-height:18px}.dshPluginInstall label{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}.dshPluginInstall :is(input:not([type=checkbox]),select,textarea),.dshPluginMarket :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;max-width:100%;min-height:34px;padding:0 10px;font:inherit;font-size:13px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);border:.5px solid var(--dsw-alias-border-l2);border-radius:8px;outline:none}.dshPluginInstall textarea,.dshPluginMarket textarea{padding:8px 10px;line-height:1.5;resize:vertical}.dshPluginInstall :is(input,select,textarea):focus-visible,.dshPluginMarket :is(input,select,textarea):focus-visible{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-state-business-primary) 18%,transparent)}.dshPluginInstall [role=alert],.dshPluginMarket [role=alert]{color:var(--dsw-alias-state-error-primary)}.dshPluginInstall pre{margin:0;padding:10px 12px;border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code);font-size:12px;line-height:18px}.dshPluginMarket{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;max-width:960px;width:100%;padding:0;margin:0;color:var(--dsw-alias-label-primary)}.dshPluginMarket h3{font-size:16px;font-weight:500;line-height:24px;margin:0}.dshPluginMarket p{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12.5px;line-height:18px}.dshPluginMarketToolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.dshPluginMarketToolbar input{flex:1 1 220px;width:auto}.dshPluginMarketList{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:2px}.dshPluginMarketRow{display:flex;gap:14px;align-items:center;padding:10px;border-radius:14px;transition:background .14s}.dshPluginMarketRow:hover{background:var(--dsw-alias-interactive-bg-hover)}.dshPluginMarketIcon{width:42px;height:42px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;object-fit:cover;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary)}.dshPluginMarketMain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.dshPluginMarketMain strong{font-size:14px;font-weight:500;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshPluginMarketMeta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}.dshPluginMarketDesc{margin:4px 0 0!important;color:var(--dsw-alias-label-secondary)!important;font-size:13px!important;line-height:20px!important}.dshPluginMarketTags{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);margin-top:2px}.dshPluginMarketTags .warn{color:var(--dsw-alias-state-error-primary)}.dshPluginMarketActions{display:flex;gap:6px;flex:none;align-items:center}.dshPluginMarketDetail{margin-top:10px;padding:14px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-3)}.dshPluginMarketDetail pre{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;font:inherit;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}@media(max-width:640px){.dshPluginCenter{padding:20px 16px 32px}.dshPluginCenterInner{gap:18px}.dshPluginInstall{padding:14px!important}}";
+
+        if (typeof document !== "undefined") {
+            let tag = document.querySelector("style[data-plugin-center-controls]");
+            if (!tag) {
+                tag = document.createElement("style");
+                tag.dataset.pluginCenterControls = "1";
+                document.head.appendChild(tag);
+            }
+            tag.textContent = pluginCenterControlsCss;
+        }        async function pluginOperationRequest(input,signal){
             const response=await fetch("/__dsh-plugin-manager",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input),signal});
             const value=await response.json();if(!response.ok)throw new Error(value.error||"插件操作失败");return value;
         }
         function pluginOperationActive(operation){return operation&&["running","cancelling","awaiting-client","rolling-back","committing"].includes(operation.phase);}
         function PluginInstallControls(){
-            react.useEffect(()=>{const style=document.createElement("style");style.dataset.pluginCenterControls="1";style.textContent=pluginCenterControlsCss;document.head.appendChild(style);return()=>style.remove();},[]);
+            
             const [spec,setSpec]=react.useState(""),[registry,setRegistry]=react.useState(""),[action,setAction]=react.useState("add"),[sending,setSending]=react.useState(false),[confirm,setConfirm]=react.useState(false),[error,setError]=react.useState(""),[operation,setOperation]=react.useState(null),[configurationError,setConfigurationError]=react.useState(""),[clientFailures,setClientFailures]=react.useState([]);
             const alive=react.useRef(false),generation=react.useRef(0),inFlight=react.useRef(false);
             react.useEffect(()=>{
@@ -468,16 +477,16 @@ window.__ModuleLoader__.load({
             const mutate=async(input)=>{if(inFlight.current)return;inFlight.current=true;setSending(true);setError("");generation.current++;try{const value=await pluginOperationRequest(input);if(alive.current){setOperation(value.operation);setConfirm(false);}}catch(e){if(alive.current)setError(e.message);}finally{generation.current++;inFlight.current=false;if(alive.current)setSending(false);}};
             const busy=sending||pluginOperationActive(operation),h=react.createElement;
             const phase={running:"正在处理","awaiting-client":"等待界面切换","rolling-back":"正在恢复原状态",committing:"正在保存",cancelling:"正在取消并清理",succeeded:"已完成",failed:"操作失败",cancelled:"已取消",interrupted:"操作被中断","recovery-required":"需要恢复检查"}[operation?.phase]||"";
-            return h("section",{className:"dshSettingsDisclosure dshPluginInstall",style:{marginBottom:20,maxWidth:760}},
+            return h("section",{className:"dshSettingsDisclosure dshPluginInstall"},
                 h("h3",null,"安装与移除"),h("p",null,"支持本地目录绝对路径（/abs/path 或 file:/abs/path）、本地或 HTTP(S) tarball（.tgz/.tar.gz）、GitHub（github:owner/repo[#ref] 或 https://github.com/owner/repo）与 npm 包名（如 dsh-context 或 dsh-context@版本）。"),
                 clientFailures.map(failure=>h("p",{key:failure.id,role:"alert"},`插件 ${failure.id} 无法启动：${failure.message}。其他功能可继续使用，可在插件清单中停用或移除。`)),
-                configurationError&&h("div",{role:"alert"},h("p",null,configurationError),h("button",{disabled:busy,onClick:()=>mutate({action:"recover"})},"恢复上次有效配置")),
+                configurationError&&h("div",{role:"alert"},h("p",null,configurationError),h("button",{type:"button",className:"dshPluginBtn",disabled:busy,onClick:()=>mutate({action:"recover"})},"恢复上次有效配置")),
                 h("label",null,"操作",h("select",{value:action,disabled:busy,onChange:e=>{setAction(e.target.value);setConfirm(false)}},h("option",{value:"add"},"安装 / 更新"),h("option",{value:"remove"},"移除"))),
                 h("label",null,action==="add"?"插件来源":"已安装包名",h("input",{value:spec,disabled:busy,maxLength:400,placeholder:action==="add"?"/abs/path/to/plugin.tgz、github:owner/repo 或 dsh-context":"@scope/package",onChange:e=>{setSpec(e.target.value);setConfirm(false)},style:{width:"100%",boxSizing:"border-box"}})),
                 action==="add"&&h("label",null,"Registry（可选）",h("input",{value:registry,disabled:busy,maxLength:2048,placeholder:"https://registry.npmjs.org",onChange:e=>setRegistry(e.target.value),style:{width:"100%",boxSizing:"border-box"}})),
-                h("button",{type:"button",disabled:busy||!spec.trim(),onClick:()=>setConfirm(true)},busy?"正在处理…":"检查操作"),
-                confirm&&h("div",null,h("p",null,action==="add"?"插件将在浏览器中运行；确认信任此来源并安装？":"移除后重启应用生效；确认移除此插件？"),h("button",{disabled:busy,onClick:()=>mutate({action,spec:spec.trim(),...(action==="add"&&registry.trim()?{registry:registry.trim()}:{})})},"确认"),h("button",{disabled:busy,onClick:()=>setConfirm(false)},"取消")),
-                operation&&h("div",{"aria-live":"polite"},h("p",{role:"status"},phase),pluginOperationActive(operation)&&h("button",{type:"button",disabled:sending||operation.phase==="cancelling",onClick:()=>mutate({action:"cancel",operationId:operation.operationId})},"取消操作"),operation.pendingBuilds&&operation.pendingBuilds.length>0&&h("div",{role:"alert"},h("p",null,"以下依赖的构建脚本待批准："+operation.pendingBuilds.join("、")),h("button",{type:"button",disabled:busy,onClick:()=>mutate({action:"add",spec:operation.spec,registry:operation.registry||undefined,approvedBuilds:operation.pendingBuilds})},"允许这些脚本并重试")),operation.restartRequired&&h("p",null,"更新已提交，刷新页面后生效。"),operation.error&&h("p",{role:"alert"},operation.error),operation.log&&h("pre",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}},operation.log)),
+                h("button",{type:"button",className:"dshPluginBtn dshPluginBtnPrimary",disabled:busy||!spec.trim(),onClick:()=>setConfirm(true)},busy?"正在处理…":"检查操作"),
+                confirm&&h("div",null,h("p",null,action==="add"?"插件将在浏览器中运行；确认信任此来源并安装？":"移除后重启应用生效；确认移除此插件？"),h("button",{type:"button",className:"dshPluginBtn dshPluginBtnPrimary",disabled:busy,onClick:()=>mutate({action,spec:spec.trim(),...(action==="add"&&registry.trim()?{registry:registry.trim()}:{})})},"确认"),h("button",{type:"button",className:"dshPluginBtn",disabled:busy,onClick:()=>setConfirm(false)},"取消")),
+                operation&&h("div",{"aria-live":"polite"},h("p",{role:"status"},phase),pluginOperationActive(operation)&&h("button",{type:"button",className:"dshPluginBtn",disabled:sending||operation.phase==="cancelling",onClick:()=>mutate({action:"cancel",operationId:operation.operationId})},"取消操作"),operation.pendingBuilds&&operation.pendingBuilds.length>0&&h("div",{role:"alert"},h("p",null,"以下依赖的构建脚本待批准："+operation.pendingBuilds.join("、")),h("button",{type:"button",className:"dshPluginBtn dshPluginBtnPrimary",disabled:busy,onClick:()=>mutate({action:"add",spec:operation.spec,registry:operation.registry||undefined,approvedBuilds:operation.pendingBuilds})},"允许这些脚本并重试")),operation.restartRequired&&h("p",null,"更新已提交，刷新页面后生效。"),operation.error&&h("p",{role:"alert"},operation.error),operation.log&&h("pre",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}},operation.log)),
                 error&&h("p",{role:"alert"},error));
         }
 
@@ -489,10 +498,10 @@ window.__ModuleLoader__.load({
             const h=react.createElement;
             if(!detail)return null;
             const text=detail.markdown||detail.error||"暂无详情";
-            return h("div",{className:"dshPluginMarketDetail",style:{marginTop:10,padding:12,border:"1px solid var(--dsw-alias-border-l2,#dedede)",borderRadius:8,background:"var(--dsw-alias-bg-layer-1,#fff)"}},
-                h("div",{style:{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}},h("strong",null,"README"),h("button",{type:"button",onClick:()=>detail.onClose&&detail.onClose()},"关闭")),
+            return h("div",{className:"dshPluginMarketDetail"},
+                h("div",{style:{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}},h("strong",null,"README"),h("button",{type:"button",className:"dshPluginBtn",onClick:()=>detail.onClose&&detail.onClose()},"关闭")),
                 detail.origin&&h("p",{style:{fontSize:12,wordBreak:"break-all"}},detail.origin),
-                h("pre",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:360,overflow:"auto",font:"inherit"}},text));
+                h("pre",null,text));
         }
         function DiscoverTab(){
             const h=react.createElement;
@@ -507,38 +516,36 @@ window.__ModuleLoader__.load({
             const openDetail=async(entry)=>{setDetail(null);const value=await run("detail",{name:entry.name});if(value&&alive.current){setDetail({...value.detail,entry:value.entry,version:value.version,onClose:()=>setDetail(null)});}};
             const install=async(entry,version)=>{const install=version&&version.install?version.install:entry.install;if(!install)return;setNotice("");try{const result=await pluginOperationRequest({action:"add",spec:install.spec,...(install.registry?{registry:install.registry}:{})});if(alive.current)setNotice(`已提交安装 ${entry.name}：${result.operation?result.operation.phase||"running":"已提交"}，可在插件中心查看进度与构建脚本审批。`);}catch(e){if(alive.current)setError(e.message);}await loadState(false);await search(query);};
             const saveIndexes=async()=>{const indexes=indexesText.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);const value=await run("set-indexes",{indexes,refresh:true});if(value&&alive.current){setState(value);setIndexesText((value.indexes||[]).join("\n"));setShowConfig(false);setNotice("插件市场索引已更新。");await search(query);}};
-            const style={maxWidth:760,padding:20,boxSizing:"border-box",display:"flex",flexDirection:"column",gap:12};
-            return h("section",{className:"dshPluginInstall dshPluginMarket",style},
+            return h("section",{className:"dshPluginMarket"},
                 h("h3",null,"插件市场"),
                 h("p",null,"从配置的市场索引发现并安装插件；安装使用精确版本目标（npm 或固定提交的 Git 来源）。"),
-                h("div",{style:{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}},
-                    h("input",{value:query,placeholder:"搜索插件名称、描述或关键词",onChange:e=>setQuery(e.target.value),style:{flex:"1 1 220px"}}),
-                    h("button",{type:"button",disabled:busy,onClick:()=>search(query)},"搜索"),
-                    h("button",{type:"button",disabled:busy,onClick:()=>loadState(false)},"刷新"),
-                    h("button",{type:"button",disabled:busy,onClick:()=>setShowConfig(!showConfig)},"索引设置")),
+                h("div",{className:"dshPluginMarketToolbar"},
+                    h("input",{value:query,placeholder:"搜索插件名称、描述或关键词",onChange:e=>setQuery(e.target.value)}),
+                    h("button",{type:"button",className:"dshPluginBtn",disabled:busy,onClick:()=>search(query)},"搜索"),
+                    h("button",{type:"button",className:"dshPluginBtn",disabled:busy,onClick:()=>loadState(false)},"刷新"),
+                    h("button",{type:"button",className:"dshPluginBtn",disabled:busy,onClick:()=>setShowConfig(!showConfig)},"索引设置")),
                 showConfig&&h("div",{style:{display:"flex",flexDirection:"column",gap:8}},
-                    h("label",null,"索引地址（每行一个，支持 https://…/index.json 或 git+https://…?path=index.json&ref=main）",h("textarea",{rows:4,value:indexesText,onChange:e=>setIndexesText(e.target.value)})),
-                    h("button",{type:"button",disabled:busy,onClick:saveIndexes},"保存索引")),
+                    h("label",{style:{display:"flex",flexDirection:"column",gap:6,fontSize:12,color:"var(--dsw-alias-label-tertiary)"}},"索引地址（每行一个，支持 https://…/index.json 或 git+https://…?path=index.json&ref=main）",h("textarea",{rows:4,value:indexesText,onChange:e=>setIndexesText(e.target.value)})),
+                    h("button",{type:"button",className:"dshPluginBtn dshPluginBtnPrimary",style:{alignSelf:"flex-start"},disabled:busy,onClick:saveIndexes},"保存索引")),
                 state&&state.sources&&state.sources.filter(source=>!source.ok).map(source=>h("p",{key:source.url,role:"alert"},`索引读取失败 ${source.url}：${source.error||"未知错误"}`)),
                 state&&state.sources&&state.sources.length===0&&h("p",null,"尚未配置插件市场索引。点击“索引设置”添加索引地址。"),
                 error&&h("p",{role:"alert"},error),
                 notice&&h("p",{role:"status"},notice),
                 entries.length>0&&h("p",null,`共 ${total} 个插件`),
-                h("ul",{style:{listStyle:"none",padding:0,margin:0,display:"flex",flexDirection:"column",gap:10}},entries.map(entry=>h("li",{key:entry.name,style:{display:"flex",gap:10,padding:12,border:"1px solid var(--dsw-alias-border-l2,#dedede)",borderRadius:8,background:"var(--dsw-alias-bg-layer-1,#fff)"}},
-                    h("div",{style:{display:"flex",gap:10,alignItems:"flex-start"}},
-                        entry.icon&&h("img",{src:entry.icon,alt:"",width:36,height:36,style:{borderRadius:8,objectFit:"cover"}}),
-                        h("div",{style:{flex:1,minWidth:0}},
-                            h("strong",null,entry.title||entry.name),
-                            h("div",{style:{fontSize:12,opacity:.75,wordBreak:"break-all"}},entry.name," · ",entry.latestVersion||"",entry.indexTitle?` · ${entry.indexTitle}`:""),
-                            entry.description&&h("p",{style:{margin:"4px 0"}},entry.description),
-                            h("div",{style:{display:"flex",gap:6,flexWrap:"wrap",fontSize:12}},
-                                entry.installed&&h("span",null,`已安装 ${entry.installedVersion||""}`),
-                                !entry.compatible&&h("span",{role:"alert"},"当前 DSH 版本不兼容"),
-                                entry.author&&h("span",null,`作者 ${entry.author}`),
-                                entry.metadata&&Array.isArray(entry.metadata.labels)&&entry.metadata.labels.map(label=>h("span",{key:label},`#${label}`))))),
-                        h("div",{style:{display:"flex",flexDirection:"column",gap:6}},
-                            h("button",{type:"button",disabled:busy,onClick:()=>openDetail(entry)},"详情"),
-                            h("button",{type:"button",disabled:busy||entry.installed,onClick:()=>install(entry)},"安装"))))),
+                h("ul",{className:"dshPluginMarketList"},entries.map(entry=>h("li",{key:entry.name,className:"dshPluginMarketRow"},
+                    entry.icon?h("img",{src:entry.icon,alt:"",className:"dshPluginMarketIcon"}):h("span",{className:"dshPluginMarketIcon","aria-hidden":"true",children:h("svg",{width:20,height:20,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.4,strokeLinecap:"round",strokeLinejoin:"round"},h("path",{d:"M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"}),h("path",{d:"M12 12l8-4.5"}),h("path",{d:"M12 12L4 7.5"}),h("path",{d:"M12 12v9"}))}),
+                    h("div",{className:"dshPluginMarketMain"},
+                        h("strong",null,entry.title||entry.name),
+                        h("div",{className:"dshPluginMarketMeta"},entry.name," · ",entry.latestVersion||"",entry.indexTitle?` · ${entry.indexTitle}`:""),
+                        entry.description&&h("p",{className:"dshPluginMarketDesc"},entry.description),
+                        h("div",{className:"dshPluginMarketTags"},
+                            entry.installed&&h("span",null,`已安装 ${entry.installedVersion||""}`),
+                            !entry.compatible&&h("span",{className:"warn",role:"alert"},"当前 DSH 版本不兼容"),
+                            entry.author&&h("span",null,`作者 ${entry.author}`),
+                            entry.metadata&&Array.isArray(entry.metadata.labels)&&entry.metadata.labels.map(label=>h("span",{key:label},`#${label}`)))),
+                    h("div",{className:"dshPluginMarketActions"},
+                        h("button",{type:"button",className:"dshPluginBtn",disabled:busy,onClick:()=>openDetail(entry)},"详情"),
+                        h("button",{type:"button",className:"dshPluginBtn dshPluginBtnPrimary",disabled:busy||entry.installed,onClick:()=>install(entry)},"安装"))))),
                 detail&&h("div",null,
                     h("h4",null,detail.entry?.title||detail.entry?.name),
                     detail.version&&h("p",null,`版本 ${detail.version.version}`),
@@ -1505,7 +1512,18 @@ window.__ModuleLoader__.load({
 					};
 				}
 			} } });
-			ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"plugin-center",locale:NS,children:{"plugin-center.inventory":{kind:"single",scope:"root"}}},props=>react.createElement("section",{className:"dshPluginCenter",style:{height:"100%",overflow:"auto",padding:24,boxSizing:"border-box"}},react.createElement("h1",null,"插件中心"),react.createElement(PluginInstallControls),react.createElement("button",{type:"button",onClick:()=>window.dispatchEvent(new CustomEvent("dsh-open-settings",{detail:{section:"plugins"}}))},"插件配置"),props.renderSlot("plugin-center.inventory",{}))));
+			ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"plugin-center",locale:NS,children:{"plugin-center.inventory":{kind:"single",scope:"root"}}},props=>{
+                return react.createElement("section",{className:"dshPluginCenter"},
+                    react.createElement("div",{className:"dshPluginCenterInner"},
+                        react.createElement("header",{className:"dshPluginCenterHeader"},
+                            react.createElement("div",null,
+                                react.createElement("h1",null,"插件中心"),
+                                react.createElement("p",null,"管理已安装插件、配置与安装来源")),
+                            react.createElement("div",{className:"dshPluginCenterActions"},
+                                react.createElement("button",{type:"button",className:"dshPluginBtn",onClick:()=>window.dispatchEvent(new CustomEvent("dsh-open-settings",{detail:{section:"plugins"}}))},"插件配置"))),
+                        react.createElement(PluginInstallControls),
+                        react.createElement("div",{className:"dshPluginCenterInventory"},props.renderSlot("plugin-center.inventory",{}))));
+            }));
             const PluginCenterIcon=({size=16})=>react.createElement("svg",{width:size,height:size,viewBox:"0 0 16 16",fill:"none",stroke:"currentColor",strokeWidth:1,"aria-hidden":true},react.createElement("path",{key:0,d:"M7.84457 5.06199C11.6605 4.93876 14.7962 6.14848 14.8484 7.76397C14.8875 8.97461 13.1838 10.0696 10.7215 10.5942",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:1,d:"M5.12742 8.07731C5.00419 4.26138 6.21391 1.12568 7.8294 1.07351C9.04004 1.03441 10.135 2.73808 10.6596 5.20037",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:2,d:"M8.02457 10.6802C4.20865 10.8034 1.07294 9.5937 1.02077 7.97821C0.981678 6.76758 2.68535 5.67262 5.14763 5.14798",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:3,d:"M10.7476 7.89535C10.8708 11.7113 9.66109 14.847 8.0456 14.8991C6.83496 14.9382 5.74 13.2346 5.21536 10.7723",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}));
             ctx.slots.inject("sidebar.panellist",()=>ctx.slots.register({name:"sidebar.panellist",id:"plugin-center",order:30,label:()=>"插件"},props=>react.createElement(PluginCenterIcon,{size:props?.size})));
 			ctx.slots.inject("settings.section", () => ctx.slots.register({

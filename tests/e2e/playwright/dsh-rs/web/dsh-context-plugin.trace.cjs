@@ -230,6 +230,18 @@ function startFakeContextLlm() {
       server.pid = info.pid;
       server.baseUrl = info.baseUrl;
       server.logs = info.logs;
+      // Given(前提条件)：等待 Node 插件宿主就绪并把 dsh-context 写入首页 boot 清单（否则首屏拿不到外部插件）
+      await H.waitUntil(async () => {
+        try {
+          const html = await (await fetch(`${server.baseUrl}/`)).text();
+          const match = html.match(/window\.__DSH_BOOT__=(\{.*?\});<\/script>/s);
+          if (!match) return false;
+          const boot = JSON.parse(match[1]);
+          return (boot.entries || []).some((entry) => entry && entry.id === 'dsh-context');
+        } catch (_) {
+          return false;
+        }
+      }, 30000, '首页 boot 清单包含 dsh-context');
       // When(触发动作)：打开页面关闭引导并添加工作区
       await s.page.goto(server.baseUrl, { waitUntil: 'domcontentloaded' });
       await H.dismissOnboarding(s.page);

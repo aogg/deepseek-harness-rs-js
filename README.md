@@ -10,7 +10,7 @@
 |---|---|
 | [安装指南（本仓库）](docs/installation.md) | 获取本仓库、本地接入 dsh-rs、接入方式选择、前端与插件工程、构建与打包、测试、常见问题；主安装说明见 rs 仓库 [installation.md](https://github.com/aogg/deepseek-harness-rs/blob/main/docs/installation.md) |
 | [配置说明（本仓库）](docs/configuration.md) | JS 资产来源配置（`jsBundle` / `DSH_JS_*` / `--js-*`）、`JS_ROOT` 布局、bundle `manifest.json` 字段；宿主完整配置见 rs 仓库 [configuration.md](https://github.com/aogg/deepseek-harness-rs/blob/main/docs/configuration.md) |
-| [命令行说明（本仓库）](docs/cli.md) | `npm run build:runtime-plugins` / `npm run bundle` / `npm test`、Cypress 启动器与环境变量、宿主侧 JS 相关参数；宿主完整命令见 rs 仓库 [cli.md](https://github.com/aogg/deepseek-harness-rs/blob/main/docs/cli.md) |
+| [命令行说明（本仓库）](docs/cli.md) | `npm run build:runtime-plugins` / `npm run bundle` / `npm test`、Playwright Trace E2E 与环境变量、宿主侧 JS 相关参数；宿主完整命令见 rs 仓库 [cli.md](https://github.com/aogg/deepseek-harness-rs/blob/main/docs/cli.md) |
 | [JS 来源参数](docs/js-source.md) | JS 来源的解析优先级、归档包与远端清单两种形态的识别、校验与缓存规则 |
 
 ## 目录结构
@@ -26,7 +26,7 @@
 | `tests/harness/` | JS DOM / 契约 harness（从 dsh-rs `tools/tests` 迁入） |
 | `tests/compat-fixtures/` | 官方 npm 插件包的只读参考副本（兼容性比对输入数据） |
 | `tests/flutter/` | Flutter 桌面端启动握手测试的伪 dsh CLI fixture |
-| `tests/e2e/` | 启动 dsh-rs 的端到端流程测试（Playwright 无头浏览器 + Cypress 设置面板套件） |
+| `tests/e2e/` | 端到端流程测试：`playwright/dsh-rs/web/*.trace.cjs`（Playwright 无头 Chromium + 真实 dsh web + Trace 录制）与 `specs/dsh-rs/web/js-root-flow.spec.cjs`（JS 来源加载回归） |
 | `archive/` | 只存档不运行：examples 示例插件、count-loc、旧 CDP spike、zsui 对比 demo |
 | `tools/` | JS 资产构建 / 修补 / 打包脚本：`build_sidebar_assets.py`（侧栏 vendor 资源，`npm run build` 自动执行）、`patch_optional_plugin_boot.py`（壳 bundle 的可选插件启动补丁，`npm run build` 自动执行）、`stage_js_bundle.py`（产出 bundle） |
 

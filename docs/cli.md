@@ -26,28 +26,28 @@
 | `npm run watch --prefix web` | `vite build --watch` |
 | `npm run build:runtime-plugins --prefix web` | 同步运行时插件并重算 `dist/web/plugins/manifest.json`（根目录同名脚本即为其转发） |
 
-### Cypress 设置面板套件
+### Playwright Trace 界面 E2E 套件
 
-Cypress 不能直接由自身拉起的 `dsh` 被渲染器访问，需通过外部启动器先行拉起真实 `dsh web`：
+界面 E2E 全部位于 `tests/e2e/playwright/dsh-rs/web/<feature>.trace.cjs`，使用 Playwright（预装或本地 `node_modules`）+ 无头 Chromium + 真实 `dsh web`（脚本内自动创建临时 `DSH_HOME` 与动态空闲端口），并录制 `trace.zip` 供 trace.playwright.dev 回放：
 
 ```bash
 DSH_BIN=/absolute/path/to/dsh \
-node tests/e2e/cypress/launch-dsh.cjs --browser electron --config retries=0 \
-  --spec "tests/e2e/cypress/e2e/dsh-rs/web/settings-panel.cy.js"
+PLAYWRIGHT_BROWSERS_PATH=/opt/vm/preinstall/ms-playwright \
+NO_PROXY=127.0.0.1,localhost \
+node tests/e2e/playwright/dsh-rs/web/settings-panel.trace.cjs
 ```
 
-`launch-dsh.cjs` 先选空闲端口、创建临时 `DSH_HOME`、启动 `dsh web --host 127.0.0.1 --port <port> --ready-file <tmp> --js-dir <本仓库>`，就绪后写状态文件并调用 `npx cypress run`，退出时按 pid 回收 `dsh` 并清理临时目录；Cypress 退出码原样透传。
+公共 harness 在 `tests/e2e/playwright/dsh-rs/lib/harness.cjs`：负责启动/清理真实 `dsh web`、fake LLM/MCP/市场等测试服务、开启 `context.tracing.start({ snapshots: true, screenshots: true, sources: true })` 并在结束时写出 `trace.zip` 与 `run-log.json`。每个脚本独立 `DSH_HOME`，退出时回收自己启动的 `dsh` 与临时目录。
 
 ## 2. 命令使用的环境变量
 
 | 变量 | 使用方 | 说明 |
 |---|---|---|
-| `DSH_BIN` | `npm test`、`launch-dsh.cjs` | `dsh` 可执行文件路径；`launch-dsh.cjs` 缺省依次尝试 `DSH_RS_REPO/target/debug/dsh`、`DSH_RS_REPO/target/release/dsh` |
-| `DSH_JS_REPO` | `launch-dsh.cjs` | 本仓库根目录，默认由 `launch-dsh.cjs` 位置向上两级推导 |
-| `DSH_RS_REPO` | `launch-dsh.cjs` | dsh-rs 仓库根目录，默认 `/home/user/Doubao/chats/38461371115827970`（可按本机实际路径覆盖） |
-| `NODE_PATH` / `PLAYWRIGHT_BROWSERS_PATH` | `npm test` | 查找 Playwright 模块与浏览器内核（使用预装环境时需要） |
+| `DSH_BIN` | `npm test`、Playwright Trace E2E | `dsh` 可执行文件路径；Trace 套件默认 `/home/user/deepseek-harness-rs/target/debug/dsh` |
+| `DSH_JS_REPO` | `npm test`、Playwright Trace E2E | 本仓库根目录 |
+| `PLAYWRIGHT_BROWSERS_PATH` / `NODE_PATH` | `npm test`、Playwright Trace E2E | 查找 Playwright 模块与浏览器内核（使用预装环境时需要） |
 
-`launch-dsh.cjs` 内部会为被测实例设置临时 `DSH_HOME`，不会读写你的真实数据目录。
+Playwright Trace E2E 脚本各自为被测实例创建临时 `DSH_HOME`，不会读写你的真实数据目录。
 
 ## 3. 宿主侧与 JS 资产相关的参数
 

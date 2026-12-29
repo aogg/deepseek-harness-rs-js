@@ -43,7 +43,7 @@ function ensureSidebarDependencies() {
   console.log('安装侧栏资源构建依赖（dist/build/sidebar 按 vendor-src 锁文件 npm ci）');
   execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['ci', '--no-audit', '--no-fund', '--ignore-scripts'], {
     cwd: sidebarBuild,
-    env: { ...process.env, CYPRESS_INSTALL_BINARY: '0' },
+    env: { ...process.env },
     shell: process.platform === 'win32',
     stdio: 'inherit',
   });

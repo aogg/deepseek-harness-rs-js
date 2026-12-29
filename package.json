@@ -13,9 +13,5 @@
     "build:runtime-plugins": "npm run build:runtime-plugins --workspace web",
     "test": "node tests/e2e/specs/dsh-rs/web/js-root-flow.spec.cjs",
     "bundle": "python3 tools/stage_js_bundle.py"
-  },
-  "devDependencies": {
-    "@testing-library/cypress": "^10.1.3",
-    "cypress": "^16.7.0"
   }
 }

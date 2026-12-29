@@ -20,7 +20,7 @@
 |---|---|
 | 宿主 | `deepseek-harness-rs`（版本需满足 bundle 的 `hostRange`，当前为 `>=0.1.3-alpha.38`） |
 | 运行时 | Node.js 与 npm（构建前端、同步运行时插件、打包与运行测试均需要；dsh-rs 官方包自带代码模式用 Node，但**构建本仓库**需系统 Node）与 Python 3（`npm run build` / `npm run bundle` 均需要：侧栏资源构建、可选插件启动补丁与打包脚本都是标准库 Python） |
-| 测试（可选） | `npm ci` 安装的 Cypress 16；`npm test` 的 js-root-flow 规格还需可用的 Playwright 与 `DSH_BIN`（见[命令行说明](cli.md)） |
+| 测试（可选） | `npm test`（js-root-flow 规格）与 `tests/e2e/playwright/dsh-rs/web/*.trace.cjs`（Playwright Trace 界面 E2E）需要可用的 Playwright、Chromium 与 `DSH_BIN`（见[命令行说明](cli.md)） |
 | 获取 dsh-rs | 使用官方包，或按 rs 安装指南从源码构建 `dsh` /`deepseek-harness-rs` |
 
 ## 3. 获取与本地接入
@@ -130,13 +130,14 @@ dsh web --port 58080 \
 # 前端/宿主加载端到端（Playwright 无头浏览器）
 DSH_BIN=/absolute/path/to/dsh npm test
 
-# Cypress 设置面板套件（由外部启动器拉起真实 dsh web 再调用 Cypress）
+# Playwright Trace 界面 E2E（脚本内启动真实 dsh web、隔离 DSH_HOME 并录制 trace.zip）
 DSH_BIN=/absolute/path/to/dsh \
-  node tests/e2e/cypress/launch-dsh.cjs --browser electron --config retries=0 \
-  --spec "tests/e2e/cypress/e2e/dsh-rs/web/settings-panel.cy.js"
+PLAYWRIGHT_BROWSERS_PATH=/opt/vm/preinstall/ms-playwright \
+NO_PROXY=127.0.0.1,localhost \
+node tests/e2e/playwright/dsh-rs/web/settings-panel.trace.cjs
 ```
 
-细节与可用环境变量（`DSH_BIN`、`DSH_JS_REPO`、`DSH_RS_REPO`）见[命令行说明](cli.md)。
+细节与可用环境变量（`DSH_BIN`、`DSH_JS_REPO`、`PLAYWRIGHT_BROWSERS_PATH`）见[命令行说明](cli.md)。
 
 ## 7. 插件与迁移约定
 

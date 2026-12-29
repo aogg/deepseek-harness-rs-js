@@ -10,6 +10,15 @@
  *   DSH_JS_ROOT  JS asset root (informational)
  *
  * stdout is reserved for NDJSON IPC frames; diagnostics go to stderr.
+ *
+ * The host owns every plugin type of the active profile:
+ *   - Node host halves (`dsh.bundle.patch`) load through Cordis and register
+ *     tools, events and `/api/<plugin>/*` routes;
+ *   - Web client halves (`dsh.client.platform === 'web'` +
+ *     `exports["./client"]`) are composed by `ClientModuleRegistry` into the
+ *     official `WebBootGraph` and served under `/plugins` (combo scripts,
+ *     lazy chunks, source maps, `exports["./assets/*"]` assets);
+ *   - hybrid packages do both.
  */
 
 const crypto = require('node:crypto')
@@ -21,6 +30,7 @@ const { PROTOCOL_VERSION, ErrorCodes, ProtocolError, IpcChannel } = require('./p
 const { VENDOR, readJson, discoverPluginRows, rowDisabled, importPluginModule, log } = require('./loader.cjs')
 const { HttpRouteServer } = require('./http-server.cjs')
 const { installCoreServices } = require('./core-services.cjs')
+const { ClientModuleRegistry } = require('./client-modules.cjs')
 
 const VENDOR_FILES = {
   '@deepseek-ai/cordis': path.join(VENDOR, '@deepseek-ai/cordis/lib/index.js'),
@@ -37,6 +47,21 @@ const vendorHook = registerHooks({
     return nextResolve(specifier, context)
   },
 })
+
+function hostRelease(jsRoot) {
+  const candidates = [
+    jsRoot ? path.join(jsRoot, 'package.json') : null,
+    jsRoot ? path.join(jsRoot, 'web', 'package.json') : null,
+  ].filter(Boolean)
+  for (const candidate of candidates) {
+    const manifest = readJson(candidate)
+    if (manifest && typeof manifest.version === 'string') {
+      const commit = process.env.DSH_CLIENT_COMMIT_HASH
+      return commit ? { version: manifest.version, commit } : { version: manifest.version }
+    }
+  }
+  return undefined
+}
 
 async function main() {
   const home = process.env.DSH_HOME
@@ -61,6 +86,87 @@ async function main() {
   let fibers = []
   let shuttingDown = false
 
+  function readProfileEntries() {
+    try {
+      const entries = JSON.parse(fs.readFileSync(path.join(profileDir, 'plugins.json'), 'utf8'))
+      return Array.isArray(entries) ? entries : []
+    } catch {
+      return []
+    }
+  }
+
+  const registry = new ClientModuleRegistry({
+    profileDir,
+    entries: readProfileEntries(),
+    release: hostRelease(jsRoot),
+    log,
+  })
+  const unregisterPluginRoute = httpServer.registerPrefix('/plugins', (request) => registry.handleRequest(request))
+
+  function publishGraph() {
+    const graph = registry.graph()
+    ipc.notify('plugins.graph', { graph, errors: registry.errorsList() })
+    return graph
+  }
+
+  function refreshClientGraph(entries, notify = true) {
+    const result = registry.refresh(entries)
+    if (notify && result.changed) {
+      ipc.notify('plugins.graph', { graph: result.graph, errors: result.errors })
+    }
+    return result
+  }
+
+  /** Inventory rows covering bundle host rows, pure Web packages and hybrid packages. */
+  function unifiedInventory() {
+    const clientItems = registry.inventory()
+    const byId = new Map(clientItems.map((item) => [item.id, item]))
+    const seen = new Set()
+    const list = inventory.list.map((row) => {
+      const client = byId.get(row.pluginPackage) || byId.get(row.id) || null
+      if (client) seen.add(client.id)
+      return { ...row, type: client ? 'hybrid' : 'node', ...(client ? { client } : {}) }
+    })
+    const entries = readProfileEntries()
+    const disabledIds = new Set()
+    for (const entry of entries) {
+      if (entry && entry.disabled === true) {
+        for (const key of [entry.id, entry.name, entry.package]) {
+          if (typeof key === 'string') disabledIds.add(key)
+        }
+      }
+    }
+    for (const item of clientItems) {
+      if (seen.has(item.id)) continue
+      list.push({
+        id: item.id,
+        name: item.id,
+        bundle: null,
+        pluginPackage: item.id,
+        entry: item.clientPath,
+        disabled: disabledIds.has(item.id),
+        status: 'client',
+        type: 'web',
+        client: item,
+      })
+    }
+    for (const issue of registry.errorsList()) {
+      if (list.some((row) => row.id === issue.id)) continue
+      list.push({
+        id: issue.id,
+        name: issue.id,
+        bundle: null,
+        pluginPackage: issue.id,
+        entry: null,
+        disabled: disabledIds.has(issue.id),
+        status: 'failed',
+        type: 'web',
+        error: issue.error,
+      })
+    }
+    return list
+  }
+
   async function flushMicrotasks() {
     await Promise.resolve()
     await new Promise((resolve) => setImmediate(resolve))
@@ -83,16 +189,10 @@ async function main() {
   async function loadPlugins() {
     await disposePlugins()
     inventory.list = []
-    const entriesFile = path.join(profileDir, 'plugins.json')
-    let entries = []
-    try {
-      entries = JSON.parse(fs.readFileSync(entriesFile, 'utf8'))
-    } catch {
-      entries = []
-    }
+    const entries = readProfileEntries()
     const discovered = discoverPluginRows({ profileDir, profileName: profile, entries })
     const disabledIds = new Set(discovered.disabledIds)
-    for (const entry of Array.isArray(entries) ? entries : []) {
+    for (const entry of entries) {
       if (entry && entry.disabled === true) {
         if (typeof entry.id === 'string') disabledIds.add(entry.id)
         if (typeof entry.name === 'string') disabledIds.add(entry.name)
@@ -153,9 +253,19 @@ async function main() {
   })
   ipc.on('plugins.reload', async () => {
     const list = await loadPlugins()
-    return { inventory: list }
+    refreshClientGraph(readProfileEntries(), false)
+    publishGraph()
+    return { inventory: unifiedInventory(), graph: registry.graph() }
   })
-  ipc.on('plugins.inventory', () => ({ inventory: inventory.list }))
+  // Re-scan only the Web client half; Cordis fibers and their tools/routes stay untouched.
+  ipc.on('plugins.refreshClient', () => {
+    const result = refreshClientGraph(readProfileEntries(), false)
+    if (result.changed) publishGraph()
+    return { graph: registry.graph(), errors: registry.errorsList(), changed: result.changed }
+  })
+  ipc.on('plugins.graph', () => ({ graph: registry.graph(), errors: registry.errorsList() }))
+  ipc.on('plugins.inventory', () => ({ inventory: unifiedInventory() }))
+  ipc.on('plugins.errors', () => ({ errors: registry.errorsList() }))
   ipc.on('shutdown', async () => {
     setImmediate(() => shutdown(0))
     return { ok: true }
@@ -166,6 +276,7 @@ async function main() {
   })
 
   await loadPlugins()
+  refreshClientGraph(readProfileEntries(), false)
 
   ipc.send({
     type: 'ready',
@@ -183,9 +294,13 @@ async function main() {
       'settings',
       'workspace',
       'http.routes',
+      'plugins.graph',
+      'plugins.client-modules',
     ],
-    inventory: inventory.list,
+    inventory: unifiedInventory(),
     tools: services.dsh.tools.list(),
+    graph: registry.graph(),
+    errors: registry.errorsList(),
   })
 
   async function shutdown(code) {
@@ -193,6 +308,7 @@ async function main() {
     shuttingDown = true
     try {
       await disposePlugins()
+      unregisterPluginRoute()
       await httpServer.close()
       ipc.close()
     } finally {

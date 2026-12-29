@@ -42,6 +42,7 @@ REQUIRED_RUNTIME_JS = (
     "runtime-js/ACORN-LICENSE",
     "runtime-js/browser-video.js",
     "runtime-js/plugin-host/index.cjs",
+    "runtime-js/plugin-host/client-modules.cjs",
     "installer/native-install-upgrade.cjs",
 )
 

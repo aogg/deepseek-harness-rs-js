@@ -72,3 +72,71 @@
 - 扫描 profile `package.json` 的 `dependencies` 与 `dsh.profile.bundles` 中被安装且声明 `dsh.bundle.patch` 的包，解析 `cordis.patch.yml` 的 `insert` 行；开发模式可设置 `DSH_PLUGIN_DEV_PATHS`（平台路径分隔符分隔的目录列表），把源码目录中的 bundle 插件一并加载并允许其 `/api/<plugin>/*` 路由；`disabled: true` 的行与 `plugins.json` 中停用的包/行（含 `package` 标记）都跳过。
 - 行引用的插件包从 profile `node_modules`（或 bundle 包内 `node_modules`）解析，按 `exports["."]` / `main` 加载 ESM/CJS 模块，交给 Cordis 挂载。
 - profile 变更（HMR）或宿主进程异常退出时，Rust Host 丢弃旧宿主、撤销其注册的工具，下一次请求或下次启动重新拉起；恢复之间不阻塞 Web 前端。
+
+## 插件类型与发现（全类型统一）
+
+Node 插件宿主负责 active profile 内**所有**插件类型：
+
+| 类型 | 判定 | 宿主职责 |
+| --- | --- | --- |
+| 纯 Web | `dsh.client.platform === "web"` + `exports["./client"]` | 客户端模块注册表（`ClientModuleRegistry`）输出 `WebBootGraph`，提供 `/plugins` 资源 |
+| 纯 Node | `dsh.bundle.patch`（无客户端半部） | Cordis 装载宿主半部，注册工具/事件/`/api/<plugin>/*` |
+| 混合 | 两者都有 | 同时执行上面两行 |
+| 复合 bundle | patch `insert` 行引用带 `dsh.client` 的子包 | 子包作为独立 Web 模块进入图，宿主行照常挂载 |
+
+- 候选取自 profile `package.json.dependencies`、`dsh.profile.bundles`、`plugins.json` 行（含 `package`）、bundle patch 的 `insert` 行子包，以及 `DSH_PLUGIN_DEV_PATHS` 开发目录（bundle 或纯 Web 均可）。
+- 单个包清单/产物/元数据错误只记录到 `errors` 并隔离该包，不影响其余包；缺构建产物时报错并提示执行包构建（`pnpm run build`）。
+- `dsh.client` 字段：`platform`、`inject`（依赖的模块 id，按依赖先行拓扑排序）、`external`（引用的动态模块，自引用与环会被拒绝）、`immediately`。`plugins.json` 行的隔离标记 `__unstable_enable_client_isolation` / `isolation`（`script`/`style`/`scriptandstyle`）原样进入图。
+
+## `ready` 帧与图更新
+
+`ready` 额外包含：
+
+- `graph`：当前 `WebBootGraph`（见下节）。
+- `errors`：客户端模块扫描错误列表 `[{id, error}]`。
+- `capabilities`：新增 `plugins.graph`、`plugins.client-modules`。
+- `inventory`：统一清单，每行带 `type`（`web`/`node`/`hybrid`）与可选 `client` 元数据。
+
+JS → Rust 新增通知：
+
+- `plugins.graph`：`{graph, errors}`；宿主在 bundle 重载或纯 Web 清单重扫发生变更时推送。Rust 侧把图写入内存快照（并落盘 `$DSH_HOME/cache/plugin-graph-<profile>.json` 供诊断），页面注入时使用最近一次快照；宿主进程退出后快照清除，不再注入任何外部 Web 插件（核心预置 UI 保持可用）。
+
+Rust → JS 新增方法：
+
+| 方法 | 参数 | 结果 |
+| --- | --- | --- |
+| `plugins.graph` | `{}` | `{graph, errors}` |
+| `plugins.refreshClient` | `{}` | `{graph, errors, changed}`（只重扫纯 Web 清单与模块表，不 dispose 任何 Cordis fiber） |
+| `plugins.errors` | `{}` | `{errors}` |
+
+`plugins.reload` 结果为 `{inventory, graph}`：重读 profile 重建 bundle 插件并重扫客户端模块，随后推送 `plugins.graph`。
+
+## `/plugins` 资源路由（官方客户端模块契约）
+
+`/plugins` 由 Rust Web 服务器以**前缀路由**交给宿主 `ClientModuleRegistry`（仅 GET/HEAD，其它方法 405 + `Allow: GET, HEAD`），响应流式回传、不缓冲请求体：
+
+| 请求 | 含义 |
+| --- | --- |
+| `/plugins/??<pkgA>/client.js,<pkgB>/client.js&rev=<rev>` | combo 脚本（单文件多模块拼接，末尾 `//# sourceMappingURL=??…client.js.map&rev=…`） |
+| `/plugins/??<pkgA>/client.js.map,…&rev=<rev>` | Indexed Source Map v3（偏移按行累加；有独立 map 时重定位 `sources`，否则按行生成 identity 映射） |
+| `/plugins/<pkg>/client.<chunk>.js?rev=<rev>` | 包内懒加载分块（拒绝 `client.node*.js` 与不合规文件名） |
+| `/plugins/<pkg>/client.<chunk>.js.map?rev=<rev>` | 分块 source map |
+| `/plugins/<pkg>/assets/<path>` | 通过 `exports["./assets/*"]` 解析的包资源，仅 9 种扩展名（svg/png/webp/jpg/jpeg/woff2/woff/ttf/otf），`Cache-Control: public, max-age=31536000, immutable`、`ETag: "<path>"`（`If-None-Match` 命中返回 304）、`X-Content-Type-Options: nosniff`，SVG 追加 `Content-Security-Policy: script-src 'none'` |
+
+`WebBootGraph` 形状：
+
+```json
+{
+  "rev": "12 位十六进制",
+  "release": {"version": "x.y.z", "commit": "可选"},
+  "entries": [{"id": "pkg", "url": "plugins/??pkg/client.js&rev=…", "rev": "…", "inject": ["…"], "immediately": true, "external": ["…"], "isolation": "script"}],
+  "batches": [{"phase": "bootstrap | application", "url": "plugins/??…&rev=…", "rev": "…", "entries": ["pkg"]}]
+}
+```
+
+- 条目 `rev` 由客户端入口文件的 `(mtimeMs, ctimeMs, size)` 派生（不读内容取哈希，不对未请求的 bundle 取内容）。
+- `immediately: true` 且 id 为 `@deepseek-ai/dsh-client-modules` 的条目单独进入 `bootstrap` 批次；脚本隔离条目不进 combo；其余按图顺序打包为 `application` 批次，单个 combo URL 超过 3 KiB 时拆分为多个批次。
+- combo/分块脚本与 source map 首次 GET 时拼接生成并缓存；bundle 文件内容在首次请求前不读入内存。
+- 未知资源返回 404 JSON；core 预置插件（`dist/web/plugins/<file>`）由 Rust 侧先按同名文件服务，未命中再交给宿主，外部资源与核心插件互不影响。
+- 停用（`plugins.json` 行级/包级 `disabled`）或 `inject` 级联失效的包由 Rust 侧按禁用图过滤：地址被禁用的 `/plugins/<pkg>/…` 或 combo 请求直接 404，不转发宿主；`availableEntries` 仍保留完整目录供插件管理页重新启用。
+- 旧 `/plugins/external/...` 路由已删除（返回 404）。

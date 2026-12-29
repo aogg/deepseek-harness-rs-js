@@ -148,7 +148,10 @@ function discoverPluginRows({ profileDir, profileName, entries }) {
   const devDirs = new Map()
   for (const directory of String(process.env.DSH_PLUGIN_DEV_PATHS || '').split(path.delimiter).filter(Boolean)) {
     const manifest = readJson(path.join(directory, 'package.json'))
-    if (!manifest || typeof manifest.name !== 'string' || !manifest?.dsh?.bundle?.patch) continue
+    if (!manifest || typeof manifest.name !== 'string') continue
+    // Development directories may carry a Node host half (`dsh.bundle.patch`),
+    // a pure Web client half (`dsh.client.platform === 'web'`) or both.
+    if (!manifest?.dsh?.bundle?.patch && manifest?.dsh?.client?.platform !== 'web') continue
     devDirs.set(manifest.name, directory)
     candidates.add(manifest.name)
   }

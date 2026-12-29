@@ -7,8 +7,31 @@ class HttpRouteServer {
   constructor({ token }) {
     this.token = token
     this.routes = new Map()
+    this.prefixRoutes = new Map()
     this.server = null
     this.port = 0
+  }
+
+  /** Register a longest-prefix route (e.g. `/plugins`); the handler decides methods and responses. */
+  registerPrefix(prefix, fetch) {
+    if (typeof prefix !== 'string' || !prefix.startsWith('/') || typeof fetch !== 'function') {
+      throw new Error('http prefix route requires { prefix, fetch }')
+    }
+    const normalized = prefix.length > 1 && prefix.endsWith('/') ? prefix.slice(0, -1) : prefix
+    const entry = { prefix: normalized, fetch }
+    this.prefixRoutes.set(normalized, entry)
+    return () => {
+      if (this.prefixRoutes.get(normalized) === entry) this.prefixRoutes.delete(normalized)
+    }
+  }
+
+  matchPrefix(pathname) {
+    let best = null
+    for (const entry of this.prefixRoutes.values()) {
+      const matches = entry.prefix === '/' || pathname === entry.prefix || pathname.startsWith(entry.prefix + '/')
+      if (matches && (best === null || entry.prefix.length > best.prefix.length)) best = entry
+    }
+    return best
   }
 
   register(route) {
@@ -54,30 +77,35 @@ class HttpRouteServer {
       res.end(JSON.stringify({ ok: false, error: { code: 'forbidden', message: 'invalid plugin host token' } }))
       return
     }
-    const route = this.routes.get(url.pathname)
+    const prefixRoute = this.matchPrefix(url.pathname)
+    const route = prefixRoute ?? this.routes.get(url.pathname)
     if (!route) {
       res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' })
       res.end(JSON.stringify({ ok: false, error: { code: 'not_found', message: `no plugin route for ${url.pathname}` } }))
       return
     }
     const method = (req.method || 'GET').toUpperCase()
-    if (!route.methods.includes(method)) {
+    if (!prefixRoute && !route.methods.includes(method)) {
       res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', allow: route.methods.join(', ') })
       res.end(JSON.stringify({ ok: false, error: { code: 'method_not_allowed', message: `${method} not allowed` } }))
       return
     }
-    const chunks = []
-    let size = 0
-    for await (const chunk of req) {
-      size += chunk.length
-      if (size > 32 * 1024 * 1024) {
-        res.writeHead(413, { 'content-type': 'application/json; charset=utf-8' })
-        res.end(JSON.stringify({ ok: false, error: { code: 'payload_too_large', message: 'request body too large' } }))
-        return
+    let body
+    // Static resources (GET/HEAD) never buffer a request body.
+    if (method !== 'GET' && method !== 'HEAD') {
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        size += chunk.length
+        if (size > 32 * 1024 * 1024) {
+          res.writeHead(413, { 'content-type': 'application/json; charset=utf-8' })
+          res.end(JSON.stringify({ ok: false, error: { code: 'payload_too_large', message: 'request body too large' } }))
+          return
+        }
+        chunks.push(chunk)
       }
-      chunks.push(chunk)
+      body = chunks.length > 0 ? Buffer.concat(chunks) : undefined
     }
-    const body = chunks.length > 0 ? Buffer.concat(chunks) : undefined
     const headers = new Headers()
     for (const [key, value] of Object.entries(req.headers)) {
       if (value === undefined) continue

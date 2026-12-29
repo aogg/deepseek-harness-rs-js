@@ -9,7 +9,8 @@
  * trace.zip 输出：run/tests/e2e/playwright/dsh-rs/web/alpha2-ui-alignment/trace.zip
  *
  * BDD 场景：
- *   S1 团队默认协作方式热更新与新会话继承：设置「协作」分区开启协作、默认方式选自动协作并保存；
+ *   S1 团队默认协作方式热更新与新会话继承：先在插件页「协作」配置卡片开启协作并保存，设置面板出现「协作」分区；
+ *      在分区选择默认方式自动协作并保存；
  *      刷新后配置保留；新建会话继承自动协作；默认改为单人后旧会话仍保留自动协作、再新建会话为单人。
  *   S2 图片请求尺寸/token 对齐：vision 模型下选择 256×256 / 5000×5000 / 8192×100 纯色 PNG
  *      与小字节预算模型下的 512×512 噪点 PNG，发送后从 fake LLM 捕获请求解码校验宽/高/字节数。
@@ -137,6 +138,22 @@ async function decodeCaptureImages(captureFile, minImages = 0, timeoutMs = 10000
       await sendBtn.click();
     }
 
+    async function enableCollaborationViaPluginCard() {
+      // Given(前提条件)：协作插件默认关闭，设置面板不显示「协作」分区
+      // When(触发动作)：打开侧栏「插件」面板 → 内置「协作」→ 打开启用协作开关并保存
+      const nav = s.page.locator('nav[aria-label="全局面板"], nav[aria-label="Global panels"]').first();
+      await nav.getByRole('button', { name: /^\s*(插件|Plugins)\s*$/ }).first().evaluate((el) => el.click());
+      await s.page.getByRole('button', { name: /^\s*(协作|Collaboration)\s*$/ }).first().waitFor({ state: 'visible', timeout: 15000 });
+      await s.page.getByRole('button', { name: /^\s*(协作|Collaboration)\s*$/ }).first().click();
+      const teamSwitch = s.page.locator('#plugin-config-team-enabled');
+      await teamSwitch.waitFor({ state: 'visible', timeout: 15000 });
+      if ((await teamSwitch.getAttribute('aria-checked')) !== 'true') await teamSwitch.click();
+      await H.waitUntil(async () => (await teamSwitch.getAttribute('aria-checked')) === 'true', 10000, '协作开关置为开启');
+      await s.page.getByRole('button', { name: /^(保存|Save)$/ }).first().click();
+      // Then(预期结果)：agent-teams.enabled=true 落盘，侧栏/设置入口按开关出现
+      await H.waitForSettings(state.home, { 'agent-teams.enabled': true }, 15000);
+    }
+
     async function openTeamDialog() {
       const trigger = s.page.locator('button[aria-label="协作"][aria-haspopup="dialog"]').first();
       for (let i = 0; i < 3; i++) {
@@ -207,9 +224,10 @@ async function decodeCaptureImages(captureFile, minImages = 0, timeoutMs = 10000
 
     // ===== S1 =====
     await s.step('S1 团队默认协作方式热更新：新会话继承默认，旧会话保留已持久化配置', async () => {
-      // Given(前提条件)：全新临时 DSH_HOME，工作区已接入，设置面板「协作」分节可写
+      // Given(前提条件)：全新临时 DSH_HOME，工作区已接入，协作插件默认关闭
       await visitHome();
-      // When(触发动作)：打开设置面板，进入「协作」分节
+      // When(触发动作)：通过插件页「协作」配置卡片开启协作，再打开设置进入「协作」分节
+      await enableCollaborationViaPluginCard();
       await openSettings();
       await openSettingsSection(/^(协作|Collaboration)$/);
       // Then(预期结果)：协作设置渲染

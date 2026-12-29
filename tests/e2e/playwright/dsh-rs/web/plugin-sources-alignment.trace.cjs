@@ -70,10 +70,16 @@ const PLUGIN_NODE_DIR = 'profiles/web/node_modules/dsh-context';
       assert.equal(st.exists, false, '卸载后 node_modules/dsh-context 应不存在');
     }
 
-    function uninstallViaCliAndAssertClean() {
+    function removeMissingViaCliAndAssertClean() {
+      // 对齐官方 pnpm：全新 profile 无 dependencies 时 remove 退出 1 并报缺失依赖错误
       const result = cli(['remove', 'dsh-context']);
       assert.equal(result.error, null, 'remove CLI 执行错误');
-      assert.equal(result.status, 0, `remove CLI 退出码（stdout=${result.stdout} stderr=${result.stderr}）`);
+      assert.equal(result.status, 1, `全新 profile remove CLI 退出码应为 1（stdout=${result.stdout} stderr=${result.stderr}）`);
+      assert.match(
+        `${result.stdout}\n${result.stderr}`,
+        /\[ERR_PNPM_CANNOT_REMOVE_MISSING_DEPS\] Cannot remove 'dsh-context': project has no dependencies of any kind/,
+        `remove CLI 应输出与官方一致的缺失依赖错误（stdout=${result.stdout} stderr=${result.stderr}）`,
+      );
       assertCleanProfile();
     }
 
@@ -300,10 +306,10 @@ const PLUGIN_NODE_DIR = 'profiles/web/node_modules/dsh-context';
     for (const sc of scenarios) {
       if (onlyScenarios && !onlyScenarios.includes(sc.key)) continue;
       await s.step(`${sc.key} ${sc.cli ? 'CLI 安装 dsh-context' : `安装来源 ${sc.source}`}：卸载干净 → 安装 → 重启验证 Web 对话与上下文插件`, async () => {
-        // Given(前提条件)：全新实例打开插件中心，先用 CLI 卸载干净
+        // Given(前提条件)：全新实例打开插件中心，先断言全新 profile 卸载对齐官方缺失依赖错误且无残留
         await startFreshInstance(sc.label);
         await openPluginCenter();
-        uninstallViaCliAndAssertClean();
+        removeMissingViaCliAndAssertClean();
         // When(触发动作)：通过 Web 插件中心安装（或 CLI 安装）
         if (sc.cli) {
           const result = cli(['add', 'dsh-context']);

@@ -171,7 +171,7 @@ function startFakeContextLlm() {
       };
     });
 
-    await s.step('S1 先卸载 dsh-context：CLI remove 且 profile 干净', async () => {
+    await s.step('S1 全新 profile 直接卸载 dsh-context：对齐官方 pnpm 退出 1 且 profile 无残留', async () => {
       // Given(前提条件)：全新临时 DSH_HOME / HOME（尚无任何 dsh-context 残留）
       const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-pw-context-home-'));
       const homeBase = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-pw-context-base-'));
@@ -187,19 +187,34 @@ function startFakeContextLlm() {
         DSH_JS_DIR: H.JS_REPO,
       };
       server = { home, homeBase, workspaceName, port, baseUrl: `http://127.0.0.1:${port}`, pid: 0 };
-      // When(触发动作)：先执行卸载命令
+      // When(触发动作)：在全新 profile 执行卸载命令
+      const removed = H.runCli(['plugin', '--profile', 'web', 'remove', 'dsh-context'], env);
+      console.log('REMOVE_MISSING_OUT', JSON.stringify({ status: removed.status, stdout: removed.stdout.trim(), stderr: removed.stderr.trim() }));
+      assert.equal(removed.error, null, `remove CLI 执行错误: ${removed.error}`);
+      // Then(预期结果)：与官方 pnpm 一致，缺少依赖时退出 1 并报 ERR_PNPM_CANNOT_REMOVE_MISSING_DEPS；profile 无残留
+      assert.equal(removed.status, 1, `全新 profile remove CLI 退出码应为 1（stdout=${removed.stdout} stderr=${removed.stderr}）`);
+      assert.match(
+        `${removed.stdout}\n${removed.stderr}`,
+        /\[ERR_PNPM_CANNOT_REMOVE_MISSING_DEPS\] Cannot remove 'dsh-context': project has no dependencies of any kind/,
+        '全新 profile remove CLI 应输出与官方一致的缺失依赖错误',
+      );
+      assertProfileClean();
+    });
+
+    await s.step('S2 先预装后卸载再安装本地 dsh-context：remove 退出 0、profile 干净，随后 add 落盘正确', async () => {
+      // Given(前提条件)：上一步全新 profile 无残留；先预装一次以建立可卸载状态
+      const preinstalled = H.runCli(['plugin', '--profile', 'web', 'add', LOCAL_PLUGIN_DIR], env);
+      console.log('PREINSTALL_OUT', JSON.stringify({ status: preinstalled.status, stdout: preinstalled.stdout.trim(), stderr: preinstalled.stderr.trim() }));
+      assert.equal(preinstalled.error, null, `预装 CLI 执行错误: ${preinstalled.error}`);
+      assert.equal(preinstalled.status, 0, `预装 CLI 退出码应为 0（stdout=${preinstalled.stdout} stderr=${preinstalled.stderr}）`);
+      assertInstalledProfile();
+      // When(触发动作)：卸载已安装的 dsh-context，验证成功后再次安装本地源码目录
       const removed = H.runCli(['plugin', '--profile', 'web', 'remove', 'dsh-context'], env);
       console.log('REMOVE_OUT', JSON.stringify({ status: removed.status, stdout: removed.stdout.trim(), stderr: removed.stderr.trim() }));
       assert.equal(removed.error, null, `remove CLI 执行错误: ${removed.error}`);
       assert.equal(removed.status, 0, `remove CLI 退出码应为 0（stdout=${removed.stdout} stderr=${removed.stderr}）`);
-      assert.match(`${removed.stdout}\n${removed.stderr}`, /removed dsh-context|已卸载|dsh-context/, 'remove CLI 应输出卸载 dsh-context 结果');
-      // Then(预期结果)：profile 中没有任何 dsh-context 依赖、bundle、plugins.json 行或 node_modules 目录
+      assert.match(`${removed.stdout}\n${removed.stderr}`, /removed dsh-context/, 'remove CLI 应输出卸载 dsh-context 结果');
       assertProfileClean();
-    });
-
-    await s.step('S2 再安装本地 dsh-context：CLI add 且 profile 落盘正确', async () => {
-      // Given(前提条件)：上一步已卸载干净，准备安装本地源码目录
-      // When(触发动作)：执行添加本地插件目录命令
       const added = H.runCli(['plugin', '--profile', 'web', 'add', LOCAL_PLUGIN_DIR], env);
       console.log('ADD_OUT', JSON.stringify({ status: added.status, stdout: added.stdout.trim(), stderr: added.stderr.trim() }));
       assert.equal(added.error, null, `add CLI 执行错误: ${added.error}`);

@@ -453,6 +453,18 @@ window.__ModuleLoader__.load({
 			const rect = e.currentTarget.getBoundingClientRect();
 			return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
 		}
+		let openInAppCapabilityPromise;
+		/** Whether this Host can launch desktop applications (false on headless Linux). */
+		function openInAppSupported() {
+			if (openInAppCapabilityPromise === void 0) {
+				openInAppCapabilityPromise = fetch("/__dsh-open-in-app/capability", { method: "GET" }).then(async response => {
+					const value = await response.json();
+					if (!response.ok) throw new Error(value.message ?? value.error?.message ?? value.error ?? "");
+					return value.supported === true;
+				}).catch(() => false);
+			}
+			return openInAppCapabilityPromise;
+		}
 		/**
 		* Project (workspace) header row: folder + title;
 		* hover reveals the chevron and create button, and dwelling on a real
@@ -473,10 +485,17 @@ window.__ModuleLoader__.load({
 			const [apps, setApps] = (0, react.useState)(null);
 			const [appError, setAppError] = (0, react.useState)("");
 			const [openingApp, setOpeningApp] = (0, react.useState)(null);
+			const [openAppSupported, setOpenAppSupported] = (0, react.useState)(false);
 			const openingRef = (0, react.useRef)(false);
 			const localHost = /^(localhost|127(?:\.\d+){3}|\[::1\])$/.test(globalThis.location?.hostname ?? "localhost");
 			(0, react.useEffect)(() => {
-				if (!menuOpen || row.workspaceId === undefined) return;
+				if (actions === void 0) return;
+				let active = true;
+				openInAppSupported().then(supported => { if (active) setOpenAppSupported(supported); });
+				return () => { active = false; };
+			}, [actions === void 0]);
+			(0, react.useEffect)(() => {
+				if (!menuOpen || !openAppSupported || row.workspaceId === undefined) return;
 				const controller = new AbortController();
 				setApps(null);
 				const timer = setTimeout(() => { controller.abort(); setApps([]); setAppError(t("openApp.failed")); }, 10000);
@@ -486,7 +505,7 @@ window.__ModuleLoader__.load({
 					if (!controller.signal.aborted) setApps(value.apps ?? []);
 				}).catch(error => { if (!controller.signal.aborted) { setAppError(error.message); setApps([]); } }).finally(() => clearTimeout(timer));
 				return () => { clearTimeout(timer); controller.abort(); };
-			}, [menuOpen, row.workspaceId]);
+			}, [menuOpen, openAppSupported, row.workspaceId]);
 			const openApp = async appId => {
 				if (openingRef.current) return;
 				openingRef.current = true; setOpeningApp(appId); setAppError("");
@@ -502,7 +521,12 @@ window.__ModuleLoader__.load({
 			const appItems = apps === null ? [{ id: "apps-loading", label: t("openApp.loading"), disabled: true }] : apps.map(app => ({ id: `app:${app.id}`, label: openingApp === app.id ? t("openApp.opening") : t(localHost ? "openApp.name" : "openApp.remoteName", { name: app.name }), disabled: openingApp !== null, icon: (0, react_jsx_runtime.jsx)(appIcon(app.id), {}) }));
 			if (apps?.length === 0) appItems.push({ id: "apps-empty", label: t("openApp.empty"), disabled: true });
 			if (appError) appItems.push({ id: "apps-error", label: appError, disabled: true });
-			const workspaceMenuItems = [{ id: "open-app", label: t("openApp.title"), icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconFolderOpen16, {}), submenu: appItems }, {
+			const workspaceMenuItems = [...openAppSupported ? [{
+				id: "open-app",
+				label: t("openApp.title"),
+				icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconFolderOpen16, {}),
+				submenu: appItems
+			}] : [], {
 				id: "edit",
 				label: t("project.edit"),
 				icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconEditOutline16, {})

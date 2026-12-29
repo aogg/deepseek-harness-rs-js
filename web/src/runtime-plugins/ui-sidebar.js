@@ -264,12 +264,14 @@ window.__ModuleLoader__.load({
 			isBehindModal,
 			useModalLayer
 		});
-		const rcPrimitives = new Proxy(basePrimitives, {
-			get(target, prop) {
-				if (Object.prototype.hasOwnProperty.call(overrides, prop)) return overrides[prop];
-				return target[prop];
-			}
-		});
+		// basePrimitives may be a frozen/module-namespace object with non-configurable,
+		// non-writable data properties: a Proxy returning overrides would violate the
+		// Proxy get invariant. Copy own properties into a plain mutable object first.
+		const rcPrimitives = {};
+		for (const key of Reflect.ownKeys(basePrimitives)) {
+			try { rcPrimitives[key] = basePrimitives[key]; } catch (_) { /* ignore unreadable */ }
+		}
+		Object.assign(rcPrimitives, overrides);
 		const rcStore = { createSnapshotStore: runtime.createSnapshotStore, shallowEqual: runtime.shallowEqual };
 		const rcSlots = { resolveSlotLabel: baseSlots.resolveSlotLabel };
 		const rcRequire = (id) => {

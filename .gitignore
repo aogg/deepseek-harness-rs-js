@@ -21,3 +21,6 @@ __pycache__/
 
 # Local agent rules (auto-loaded by dsh agent-instructions, never commit)
 AGENTS.local.md
+
+# Embedded runtime dependencies for the standalone Node plugin host
+!runtime-js/plugin-host/vendor/node_modules/

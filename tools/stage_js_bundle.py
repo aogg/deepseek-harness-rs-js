@@ -9,7 +9,7 @@ Bundle layout:
     manifest.json        # schemaVersion/name/version/hostRange/files{sha256}
     dist/web/**          # 前端成品（vite build + 预编译基线插件 + runtime-plugins 覆盖）
     plugins/**
-    runtime-js/**        # runner.cjs / computer-js.cjs / acorn.cjs(+LICENSE) / browser-video.js
+    runtime-js/**        # runner.cjs / computer-js.cjs / acorn.cjs(+LICENSE) / browser-video.js / plugin-host
     installer/**         # native-install-upgrade.cjs
 """
 from __future__ import annotations
@@ -41,6 +41,7 @@ REQUIRED_RUNTIME_JS = (
     "runtime-js/acorn.cjs",
     "runtime-js/ACORN-LICENSE",
     "runtime-js/browser-video.js",
+    "runtime-js/plugin-host/index.cjs",
     "installer/native-install-upgrade.cjs",
 )
 

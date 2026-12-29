@@ -3,7 +3,7 @@
  *
  * 提供的功能：
  * - runFeature: 启动无头 Chromium(1440x900) + tracing(snapshots/screenshots/sources) + 步骤记录 + trace.zip/run-log.json 落盘
- * - startDsh: 启动真实 dsh web（独立临时 DSH_HOME / HOME、动态端口），返回 baseUrl 与 stop()
+ * - startDsh: 启动真实 dsh web（独立临时 DSH_HOME / HOME、动态端口，默认带 --skip-onboarding 跳过首次引导），返回 baseUrl 与 stop()
  * - dismissOnboarding: 循环关闭首次引导直到主界面就绪（无固定等待）
  * - waitUntil / waitFor / waitForSettings / readHomeFile: 条件等待与落盘断言
  * - 各类回环 fake 服务：流式 SSE、echo SSE、会话命令/提问工具调用 SSE、慢流 SSE、alpha2 捕获 SSE、MCP fixture、市场索引
@@ -155,7 +155,8 @@ async function startDsh(opts = {}) {
   const homeBase = opts.homeBase || fs.mkdtempSync(path.join(os.tmpdir(), `dsh-pw-${label}-base-`));
   if (opts.settings) fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(opts.settings, null, 2));
   const port = opts.port || await findFreePort();
-  const args = opts.args || ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open'];
+  const skipOnboarding = opts.skipOnboarding !== false;
+  const args = opts.args || ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open', ...(skipOnboarding ? ['--skip-onboarding'] : [])];
   const env = {
     ...process.env,
     DSH_HOME: home,

@@ -29,3 +29,4 @@
 
 - 源码改动后：先在 `web/src/runtime-plugins/*.js` 改完跑 `npm run build:runtime-plugins`，需要完整前端产物时跑 `npm run build`（产物在 `dist/`，构建产物不入库）。
 - 前端 E2E 用例在 `tests/e2e/`；涉及界面改动按仓库的 `dsh-rs--e2e` 技能流程执行（包含截图记录与复测），并在提交前确认 `git status` 只包含应提交的源码/文档。
+- **自动化测试启动 `dsh web` 必须带 `--skip-onboarding`**：跳过首次打开页面的内测/预览声明和 API Key 引导弹窗（Rust 宿主把该标记写入 `window.__DSH_BOOT__.skipOnboarding`，前端 onboarding 协调器不再渲染引导步骤）。Playwright harness 的 `startDsh` 默认已带该参数，`tests/e2e/specs/` 里自行 spawn 的脚本也要加；只有专门测试首次引导弹窗的用例可以显式省略（`startDsh({ skipOnboarding: false })`），并保留兜底关闭逻辑用于官方 dsh 二进制。

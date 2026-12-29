@@ -123,7 +123,7 @@ async function waitUntil(check, timeoutMs, label) {
 }
 
 function startDsh(port, home, extraArgs = [], extraEnv = {}) {
-  const child = spawn(DSH_BIN, ['web', '--port', String(port), ...extraArgs], {
+  const child = spawn(DSH_BIN, ['web', '--port', String(port), '--skip-onboarding', ...extraArgs], {
     env: { ...process.env, DSH_HOME: home, ...extraEnv },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -150,8 +150,12 @@ async function stopDsh(child) {
 }
 
 async function dismissOnboarding(page) {
-  // When：关闭首次启动的测试提示与 API Key 引导弹窗
+  // When：启动默认带 --skip-onboarding，首次引导弹窗不出现；这里仅兜底等待主界面就绪
   await page.locator('#root').waitFor({ state: 'visible' });
+  if (await page.evaluate(() => window.__DSH_BOOT__?.skipOnboarding === true).catch(() => false)) {
+    await waitUntil(async () => (await page.locator('#root').innerText()).includes('New Session'), 20000, '首页 New Session 入口');
+    return;
+  }
   const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
   try {
     await continueButton.first().waitFor({ state: 'visible', timeout: 8000 });

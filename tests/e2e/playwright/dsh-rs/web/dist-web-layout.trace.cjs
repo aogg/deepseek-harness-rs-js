@@ -91,7 +91,7 @@ async function openHomeAndDismiss(s, baseUrl) {
       const bundleUrl = `http://127.0.0.1:${staticInfo.port}/${bundle.name}`;
       const mk = async (key, extra) => {
         const port = await H.findFreePort();
-        const args = ['web', '--port', String(port), '--no-open', ...extra];
+        const args = ['web', '--port', String(port), '--no-open', '--skip-onboarding', ...extra];
         return s.dsh({ label: `dist-web-${key}`, port, args, workspaceName: `ws-${key}` });
       };
       s1 = await mk('s1', ['--js-dir', H.JS_REPO]);

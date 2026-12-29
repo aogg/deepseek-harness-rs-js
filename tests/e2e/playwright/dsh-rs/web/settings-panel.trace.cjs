@@ -158,7 +158,7 @@ async function main() {
 
   const port = await findFreePort();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), `dsh-pw-${FEATURE}-`));
-  const child = spawn(DSH_BIN, ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open'], {
+  const child = spawn(DSH_BIN, ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open', '--skip-onboarding'], {
     env: { ...process.env, DSH_HOME: home, NO_PROXY: '127.0.0.1,localhost' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

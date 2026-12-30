@@ -1,0 +1,551 @@
+name: 手动构建并发布 latest Release（rs 三端 / rs-js 编译 / rs-js 桌面端三端）
+
+# ============================================================
+# 唯一入口：workflow_dispatch（手动触发，不依赖 push / tag）。
+#
+# 勾选项（默认只勾 desktop_windows）：
+#   - rs_windows / rs_linux / rs_macos：构建 deepseek-harness-rs 主仓三个平台
+#     （macOS 为 x86_64 + aarch64 双架构）的 core 便携包。
+#   - js_build：构建 deepseek-harness-rs-js 的 JS 资产包 dsh-js-bundle.tar.gz。
+#   - desktop_windows / desktop_macos / desktop_linux：构建 Tauri 桌面端便携包，
+#     内含对应平台的 rs core（Host + Node + ripgrep + 运行时）与 js/ 资产。
+#     只要勾了任一桌面端，js 与对应平台 rs 会自动构建并喂给桌面组装，但不单独上传
+#     （除非同时勾了 js_build / 对应 rs_*）。
+#
+# 产物统一上传到本仓库固定的 `latest` Release（非 draft、非 prerelease），
+# 文件名固定不带版本号（版本见包内 PACKAGE.json / DESKTOP.json 与本页说明），
+# 同名资产用 `gh release upload --clobber` 覆盖；未勾选的目标资产保持不动。
+# 只发布便携包：rs core portable.zip / portable.tar.gz、dsh-js-bundle.tar.gz、
+# 桌面端 portable.zip / portable.tar.gz；不构建安装器。
+# ============================================================
+on:
+  workflow_dispatch:
+    inputs:
+      rs_windows:
+        description: '构建 rs 三端：Windows x86_64 core 便携包'
+        type: boolean
+        default: false
+      rs_linux:
+        description: '构建 rs 三端：Linux x86_64 core 便携包'
+        type: boolean
+        default: false
+      rs_macos:
+        description: '构建 rs 三端：macOS x86_64 + aarch64 core 便携包'
+        type: boolean
+        default: false
+      js_build:
+        description: '构建 rs-js：JS 资产包 dsh-js-bundle.tar.gz'
+        type: boolean
+        default: false
+      desktop_windows:
+        description: '构建 rs-js 桌面端：Windows x86_64 便携包'
+        type: boolean
+        default: true
+      desktop_macos:
+        description: '构建 rs-js 桌面端：macOS x86_64 + aarch64 便携包'
+        type: boolean
+        default: false
+      desktop_linux:
+        description: '构建 rs-js 桌面端：Linux x86_64 便携包'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# 手动连点时串行执行，避免两个 run 同时覆盖 latest Release 的同名资产
+concurrency:
+  group: build-release-latest
+  cancel-in-progress: false
+
+env:
+  RS_REPO: aogg/deepseek-harness-rs
+  RS_REF: main
+  NODE_VERSION: '22'
+
+jobs:
+
+  # 计算本次实际需要跑哪些平台矩阵，未勾选的平台不占用 runner
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      host_needed: ${{ steps.plan.outputs.host_needed }}
+      host_matrix: ${{ steps.plan.outputs.host_matrix }}
+      desktop_needed: ${{ steps.plan.outputs.desktop_needed }}
+      desktop_matrix: ${{ steps.plan.outputs.desktop_matrix }}
+      js_needed: ${{ steps.plan.outputs.js_needed }}
+    steps:
+      - name: 计算勾选矩阵
+        id: plan
+        env:
+          RS_WINDOWS: ${{ inputs.rs_windows }}
+          RS_LINUX: ${{ inputs.rs_linux }}
+          RS_MACOS: ${{ inputs.rs_macos }}
+          JS_BUILD: ${{ inputs.js_build }}
+          DESKTOP_WINDOWS: ${{ inputs.desktop_windows }}
+          DESKTOP_MACOS: ${{ inputs.desktop_macos }}
+          DESKTOP_LINUX: ${{ inputs.desktop_linux }}
+        run: |
+          python - <<'PY'
+          import json, os
+          truthy = lambda key: os.environ.get(key, '').lower() == 'true'
+          rs = {'windows': truthy('RS_WINDOWS'), 'linux': truthy('RS_LINUX'), 'macos': truthy('RS_MACOS')}
+          dk = {'windows': truthy('DESKTOP_WINDOWS'), 'linux': truthy('DESKTOP_LINUX'), 'macos': truthy('DESKTOP_MACOS')}
+          js_build = truthy('JS_BUILD')
+
+          def entry(os_name, platform, arch):
+              return {'os': os_name, 'platform': platform, 'arch': arch, 'target': f'{platform}-{arch}'}
+
+          host_all = [
+              entry('windows-2022', 'windows', 'x86_64'),
+              entry('ubuntu-24.04', 'linux', 'x86_64'),
+              entry('macos-15-intel', 'macos', 'x86_64'),
+              entry('macos-14', 'macos', 'aarch64'),
+          ]
+          desktop_all = list(host_all)
+
+          host_matrix = [e for e in host_all if rs[e['platform']] or dk[e['platform']]]
+          desktop_matrix = [e for e in desktop_all if dk[e['platform']]]
+          js_needed = js_build or any(dk.values())
+
+          out = {
+              'host_needed': 'true' if host_matrix else 'false',
+              'host_matrix': json.dumps(host_matrix or [{'os': 'ubuntu-latest', 'platform': 'none', 'arch': 'none', 'target': 'none'}]),
+              'desktop_needed': 'true' if desktop_matrix else 'false',
+              'desktop_matrix': json.dumps(desktop_matrix or [{'os': 'ubuntu-latest', 'platform': 'none', 'arch': 'none', 'target': 'none'}]),
+              'js_needed': 'true' if js_needed else 'false',
+          }
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
+              for key, value in out.items():
+                  stream.write(f'{key}={value}\n')
+          print(json.dumps({'rs': rs, 'desktop': dk, 'js_build': js_build}, ensure_ascii=False))
+          PY
+
+  # rs-js 编译：npm ci + npm run build + npm run bundle
+  # 被 js_build 或任一桌面端勾选触发；JS 资产同时作为 host 组装 core 包与桌面 js/ 的输入
+  js:
+    needs: plan
+    if: ${{ needs.plan.outputs.js_needed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 更新 rs-js 代码
+        uses: actions/checkout@v4
+
+      - name: 版本一致性门禁（rs-js 内）
+        run: |
+          node -e "
+          const fs = require('fs');
+          const read = (p) => JSON.parse(fs.readFileSync(p, 'utf8')).version;
+          const versions = {
+            'package.json': read('package.json'),
+            'web/package.json': read('web/package.json'),
+            'desktop_tauri/package.json': read('desktop_tauri/package.json'),
+            'desktop_tauri/tauri.conf.json': read('desktop_tauri/tauri.conf.json'),
+          };
+          if (new Set(Object.values(versions)).size !== 1) {
+            console.error('rs-js 仓库内版本不一致：', versions);
+            process.exit(1);
+          }
+          console.log('rs-js 版本一致：', Object.values(versions)[0]);
+          "
+
+      - name: 设置 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: 构建 JS 资产（npm ci + npm run build + npm run bundle）
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run build
+          npm run bundle
+
+      - name: 整理下游用 js/ 目录与固定名 bundle
+        run: |
+          set -euo pipefail
+          rm -rf out
+          mkdir -p out/js-assets/js/dist out/js-bundle
+          cp -r dist/web out/js-assets/js/dist/web
+          cp -r plugins runtime-js installer out/js-assets/js/
+          test -f out/js-assets/js/dist/web/index.html
+          test -f out/js-assets/js/dist/web/plugins/manifest.json
+          BUNDLE="$(ls dist/bundle/dsh-js-bundle-v*.tar.gz | head -1)"
+          test -n "$BUNDLE"
+          cp "$BUNDLE" out/js-bundle/dsh-js-bundle.tar.gz
+          (cd out/js-bundle && sha256sum dsh-js-bundle.tar.gz > SHA256SUMS-js.txt && cat SHA256SUMS-js.txt)
+
+      - name: 上传下游用 JS 资产
+        uses: actions/upload-artifact@v4
+        with:
+          name: js-assets
+          path: out/js-assets
+          if-no-files-found: error
+
+      - name: 上传 JS 资产包（仅勾选 js_build 时）
+        if: ${{ inputs.js_build }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: js-bundle
+          path: out/js-bundle
+          if-no-files-found: error
+
+  # rs 主仓：编译 Host 与辅助二进制，组装 core 便携包；同时产出桌面端所需的 host-stage
+  host:
+    needs: [plan, js]
+    if: ${{ needs.plan.outputs.host_needed == 'true' }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.host_matrix) }}
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - name: 下载 js 资产（package_release 的 --js-dir 输入）
+        uses: actions/download-artifact@v4
+        with:
+          name: js-assets
+          path: js-src
+
+      - name: 检出 Rust 主仓
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.RS_REPO }}
+          ref: ${{ env.RS_REF }}
+          path: rs
+
+      - name: 设置 Rust 1.97.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.97.1
+
+      - name: Rust 缓存
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rs -> target
+
+      - name: Linux 系统依赖
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap ripgrep pkg-config libglib2.0-dev libcairo2-dev libpango1.0-dev libfontconfig1-dev libgdk-pixbuf-2.0-dev libxkbcommon-dev libwayland-dev clang cmake ninja-build libgtk-3-dev liblzma-dev
+
+      - name: 构建 Host、启动器与远程辅助
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rs
+          cargo build --locked --release -p dsh-host-cli --bin dsh -p dsh-launcher --bin dsh-launcher -p dsh-remote-execution --bin dsh-remote-helper
+
+      - name: Windows 原生沙箱与控制器
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          cd rs
+          python tools/build_native_sandbox.py --target-dir native/windows-sandbox/target
+          if ($LASTEXITCODE -ne 0) { throw 'Native sandbox build failed' }
+          cargo build --locked --release -p dsh-desktop-controller -p dsh-uu-controller
+          if ($LASTEXITCODE -ne 0) { throw 'Controller build failed' }
+
+      - name: 组装 core 便携包并准备固定名产物
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          cd rs
+          VERSION="$(python tools/verify_release_version.py --print-version)"
+          NATIVE_ARGS=()
+          if [[ "$PLATFORM" == 'windows' ]]; then NATIVE_ARGS=(--native-dir native/windows-sandbox/target/release); fi
+          python tools/package_release.py --platform "$PLATFORM" --arch "$ARCH" --variant core --version "$VERSION" "${NATIVE_ARGS[@]}" --js-dir "$GITHUB_WORKSPACE/js-src/js"
+          STAGE="dist/deepseek-harness-rs-v${VERSION}-${PLATFORM}-${ARCH}-core"
+          test -d "$STAGE"
+          rm -rf "$GITHUB_WORKSPACE/host-stage"
+          cp -R "$STAGE" "$GITHUB_WORKSPACE/host-stage"
+          # 固定无版本文件名（B 方案）：rs core 便携包 + 每目标校验和
+          mkdir -p "$GITHUB_WORKSPACE/out/rs-pkg"
+          if [[ "$PLATFORM" == 'windows' ]]; then
+            SRC="${STAGE}-portable.zip"
+            OUT_NAME="deepseek-harness-rs-windows-x86_64-core-portable.zip"
+          else
+            SRC="${STAGE}-portable.tar.gz"
+            OUT_NAME="deepseek-harness-rs-${PLATFORM}-${ARCH}-core-portable.tar.gz"
+          fi
+          cp "$SRC" "$GITHUB_WORKSPACE/out/rs-pkg/$OUT_NAME"
+          python - "$GITHUB_WORKSPACE/out/rs-pkg/$OUT_NAME" "$GITHUB_WORKSPACE/out/rs-pkg/SHA256SUMS-rs-${PLATFORM}-${ARCH}.txt" <<'PY'
+          import hashlib, os, sys
+          src, checksum_path = sys.argv[1], sys.argv[2]
+          digest = hashlib.sha256(open(src, 'rb').read()).hexdigest()
+          with open(checksum_path, 'w', encoding='utf-8') as stream:
+              stream.write(f"{digest}  {os.path.basename(src)}\n")
+          print(digest, os.path.basename(src))
+          PY
+
+      - name: 上传桌面端组装用 host-stage
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-stage-${{ matrix.platform }}-${{ matrix.arch }}
+          path: host-stage
+          if-no-files-found: error
+
+      - name: 上传 rs core 便携包（仅勾选对应 rs_* 时）
+        if: ${{ (matrix.platform == 'windows' && inputs.rs_windows) || (matrix.platform == 'linux' && inputs.rs_linux) || (matrix.platform == 'macos' && inputs.rs_macos) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rs-pkg-${{ matrix.platform }}-${{ matrix.arch }}
+          path: out/rs-pkg
+          if-no-files-found: error
+
+  # rs-js 桌面端（Tauri 壳）：桌面壳 + 对应平台 rs core + js/ → 便携包
+  desktop:
+    needs: [plan, js, host]
+    if: ${{ needs.plan.outputs.desktop_needed == 'true' }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.desktop_matrix) }}
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - name: 更新 rs-js 代码（desktop_tauri）
+        uses: actions/checkout@v4
+
+      - name: 设置 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: desktop_tauri/package-lock.json
+
+      - name: 设置 Rust 1.97.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.97.1
+
+      - name: Rust 缓存
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            desktop_tauri/src-tauri -> target
+
+      - name: 下载 js 资产
+        uses: actions/download-artifact@v4
+        with:
+          name: js-assets
+          path: js-src
+
+      - name: 下载对应平台 host-stage
+        uses: actions/download-artifact@v4
+        with:
+          name: host-stage-${{ matrix.platform }}-${{ matrix.arch }}
+          path: host-stage
+
+      - name: 版本一致性门禁（rs 与桌面壳）
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, sys
+          host_version = json.load(open('host-stage/PACKAGE.json', encoding='utf-8'))['version']
+          tauri_version = json.load(open('desktop_tauri/src-tauri/tauri.conf.json', encoding='utf-8'))['version']
+          if host_version != tauri_version:
+              print(f'版本不一致：rs={host_version} 桌面壳={tauri_version}')
+              sys.exit(1)
+          print('rs 与桌面壳版本一致：', host_version)
+          PY
+
+      - name: Linux Tauri 构建依赖（WebKitGTK）
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev libsoup-3.0-dev
+
+      - name: 构建桌面壳
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          cd desktop_tauri
+          npm ci --no-audit --no-fund
+          if [[ "$PLATFORM" == 'macos' ]]; then
+            npm run build -- --bundles app
+          else
+            npm run build -- --no-bundle
+          fi
+
+      - name: 组装桌面便携包（固定无版本文件名）
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          rm -rf pkg out
+          PKG="pkg/DeepSeek-Harness-Desktop"
+          mkdir -p "$PKG/js/dist" out/desktop-pkg
+          cp -R host-stage/. "$PKG"/
+          cp -R js-src/js/dist/web "$PKG/js/dist/web"
+          cp -R js-src/js/plugins js-src/js/runtime-js js-src/js/installer "$PKG/js/"
+          python - "$PKG" "$PLATFORM" "$ARCH" <<'PY'
+          import json, os, sys
+          pkg, platform, arch = sys.argv[1], sys.argv[2], sys.argv[3]
+          meta = {
+              'product': 'DeepSeek Harness Desktop (Tauri)',
+              'platform': platform,
+              'arch': arch,
+              'entry': {'windows': 'DeepSeek Harness.exe', 'macos': 'DeepSeek Harness.app', 'linux': 'deepseek-harness-desktop'}[platform],
+              'hostDir': 'host（与桌面壳同目录）',
+              'jsDir': 'js（含 dist/web/index.html）',
+              'source': {'rsJsCommit': os.environ.get('GITHUB_SHA', '')},
+          }
+          with open(os.path.join(pkg, 'DESKTOP.json'), 'w', encoding='utf-8') as stream:
+              json.dump(meta, stream, ensure_ascii=False, indent=2)
+          PY
+
+          if [[ "$PLATFORM" == 'macos' ]]; then
+            APP="desktop_tauri/src-tauri/target/release/bundle/macos/DeepSeek Harness.app"
+            test -d "$APP"
+            cp -R "$APP" "pkg/DeepSeek Harness.app"
+            # 壳按 exe 同级（Contents/MacOS）查找 host 与 js
+            cp -R "$PKG"/. "pkg/DeepSeek Harness.app/Contents/MacOS/"
+            chmod +x "pkg/DeepSeek Harness.app/Contents/MacOS/deepseek-harness-rs"
+            tar -czf "out/desktop-pkg/deepseek-harness-desktop-macos-${ARCH}-portable.tar.gz" -C pkg "DeepSeek Harness.app"
+            ASSET="out/desktop-pkg/deepseek-harness-desktop-macos-${ARCH}-portable.tar.gz"
+          elif [[ "$PLATFORM" == 'windows' ]]; then
+            DESKTOP_BIN=""
+            for candidate in \
+              "desktop_tauri/src-tauri/target/release/dsh-desktop-tauri.exe" \
+              "desktop_tauri/src-tauri/target/release/DeepSeek Harness.exe"; do
+              if [[ -f "$candidate" ]]; then DESKTOP_BIN="$candidate"; break; fi
+            done
+            if [[ -z "$DESKTOP_BIN" ]]; then
+              echo "::error::未找到 Tauri 桌面壳可执行文件"
+              ls -la desktop_tauri/src-tauri/target/release || true
+              exit 1
+            fi
+            cp "$DESKTOP_BIN" "$PKG/DeepSeek Harness.exe"
+            python - "out/desktop-pkg/deepseek-harness-desktop-windows-x86_64-portable.zip" <<'PY'
+          import os, shutil, sys
+          shutil.make_archive(os.path.splitext(sys.argv[1])[0], 'zip', root_dir='pkg')
+          PY
+            ASSET="out/desktop-pkg/deepseek-harness-desktop-windows-x86_64-portable.zip"
+          else
+            DESKTOP_BIN=""
+            for candidate in \
+              "desktop_tauri/src-tauri/target/release/dsh-desktop-tauri" \
+              "desktop_tauri/src-tauri/target/release/deepseek-harness-desktop"; do
+              if [[ -f "$candidate" ]]; then DESKTOP_BIN="$candidate"; break; fi
+            done
+            if [[ -z "$DESKTOP_BIN" ]]; then
+              echo "::error::未找到 Tauri 桌面壳可执行文件"
+              ls -la desktop_tauri/src-tauri/target/release || true
+              exit 1
+            fi
+            cp "$DESKTOP_BIN" "$PKG/deepseek-harness-desktop"
+            chmod +x "$PKG/deepseek-harness-desktop" "$PKG/deepseek-harness-rs"
+            tar -czf "out/desktop-pkg/deepseek-harness-desktop-linux-x86_64-portable.tar.gz" -C pkg "DeepSeek-Harness-Desktop"
+            ASSET="out/desktop-pkg/deepseek-harness-desktop-linux-x86_64-portable.tar.gz"
+          fi
+
+          test -f "$ASSET"
+          python - "$ASSET" "out/desktop-pkg/SHA256SUMS-desktop-${PLATFORM}-${ARCH}.txt" <<'PY'
+          import hashlib, os, sys
+          src, checksum_path = sys.argv[1], sys.argv[2]
+          digest = hashlib.sha256(open(src, 'rb').read()).hexdigest()
+          with open(checksum_path, 'w', encoding='utf-8') as stream:
+              stream.write(f"{digest}  {os.path.basename(src)}\n")
+          print(digest, os.path.basename(src))
+          PY
+          ls -la out/desktop-pkg
+
+      - name: 上传桌面便携包
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-pkg-${{ matrix.platform }}-${{ matrix.arch }}
+          path: out/desktop-pkg
+          if-no-files-found: error
+
+  # 汇总本次产物，统一上传到固定 latest Release（同名覆盖，其他资产不动）
+  publish:
+    needs: [plan, js, host, desktop]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.js.result == 'success' || needs.js.result == 'skipped') && (needs.host.result == 'success' || needs.host.result == 'skipped') && (needs.desktop.result == 'success' || needs.desktop.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: 下载本次 rs 产物
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: rs-pkg-*
+          path: dl
+          merge-multiple: true
+
+      - name: 下载本次桌面端产物
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: desktop-pkg-*
+          path: dl
+          merge-multiple: true
+
+      - name: 下载本次 JS 资产包
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: js-bundle
+          path: dl
+          merge-multiple: true
+
+      - name: 确保 latest Release 存在
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest --target "$GITHUB_SHA" --title "latest" --notes "手动触发的滚动最新构建；各目标产物见 Assets，版本见包内 PACKAGE.json / DESKTOP.json。"
+          fi
+          gh release view latest --json tagName,isDraft,isPrerelease --jq '"latest release: tag=\(.tagName) draft=\(.isDraft) prerelease=\(.isPrerelease)"'
+
+      - name: 上传本次产物（固定文件名，clobber 覆盖）
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dl/*)
+          if (( ${#files[@]} == 0 )); then
+            echo "本次没有可上传的产物（所有勾选项均未产出）"
+            exit 0
+          fi
+          printf '%s\n' "${files[@]}"
+          gh release upload latest "${files[@]}" --clobber
+
+      - name: 更新 latest Release 说明
+        run: |
+          set -euo pipefail
+          RS_SHA="$(git ls-remote "https://github.com/${RS_REPO}.git" "refs/heads/${RS_REF}" | cut -f1)"
+          {
+            echo "手动触发（workflow_dispatch）的滚动最新构建；所有资产文件名固定不带版本号，版本见包内 PACKAGE.json / DESKTOP.json。"
+            echo
+            echo "- 运行：[${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+            echo "- rs-js 提交：\`${GITHUB_SHA}\`"
+            echo "- rs 主仓提交：\`${RS_SHA:-unknown}\`"
+            echo "- 时间（UTC）：$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "本次更新的资产："
+            echo
+            shopt -s nullglob
+            for file in dl/*; do
+              echo "- \`$(basename "$file")\`"
+            done
+          } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          gh release edit latest --notes-file notes.md

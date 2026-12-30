@@ -29,3 +29,36 @@
 
 - 源码改动后：先在 `web/src/runtime-plugins/*.js` 改完跑 `npm run build:runtime-plugins`，需要完整前端产物时跑 `npm run build`（产物在 `dist/`，构建产物不入库）。
 - 前端 E2E 用例在 `tests/e2e/`；涉及界面改动按仓库的 `dsh-rs--e2e` 技能流程执行（包含截图记录与复测），并在提交前确认 `git status` 只包含应提交的源码/文档。
+- P0 目录模型校验：`npm run check:p0`（= `python3 tools/p0/verify_packages_model.py`）；模型数据刷新：`python3 tools/p0/build_p0_model.py`。
+
+## 官方基线目录模型（P0 起，基准 = 官方 deepseek-harness 0.4.0-rc.2）
+
+| 目录 | 角色 | 约束 |
+|---|---|---|
+| `dsh/` | 官方 0.4.0-rc.2 基线（只读）：官方 `packages/`、`vendor/`、`scripts/`、`patches/`、`apps/` 与根构建配置（`package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig*.json`、`tsdown.config.ts`、`LICENSE`） | **不得修改**；树哈希记录在 `docs/p0/dsh-baseline.json`，升级对比的旧基线 |
+| `dsh-rs/` | 从 `dsh/` 完整复制的 **rs 兼容工作副本**：rs 对官方包的兼容改动都在这里改 | 相对 `dsh/` 的每处改动必须登记到 `docs/p0/dsh-rs-diff.json` 的 `allowedDiffs`，否则 `check:p0` 失败 |
+| `packages_rs/` | rs 差异覆盖层：镜像路径只放差异文件，构建解析优先 `packages_rs/` → `dsh-rs/` | 整文件覆盖；改名/新增必须带上游版本＋sha256 旁路台账 |
+| `packages_origin/` | 非官方自带增强插件唯一归属（`plugins/` 8 个、rs 私有 runtime 插件） | id 不占官方 id；保持 dsh/cordis 格式 |
+
+- 构建只消费 `dsh-rs/`、`packages_rs/`、`packages_origin/`；**不得引用官方只读基线 `dsh/`**，也不得引用已废弃的 `packages_ds`（构建侧 grep 门禁）。
+- `dsh-rs/` 初始必须与 `dsh/` 逐字节相等（`check:p0` 校验未登记差异）；改动前先登记再落改动。
+
+### 升级流程（固定顺序，先 diff 旧基线再替换）
+
+1. `npm run check:p0` 通过（确认 `dsh-rs/` 差异全部登记）。
+2. 先 diff 旧基线 `dsh/` vs 新官方 rc（**不要先覆盖**，否则 diff 无对象）。
+3. 用新官方 rc 更新 `dsh/`（packages/vendor/scripts/patches/apps/根配置）。
+4. 以新 `dsh/` 重建 `dsh-rs/`，逐文件重套旧 `dsh-rs/` 已登记差异并复核（上游 hash 变化的差异强制复核）。
+5. 重跑 `python3 tools/p0/build_p0_model.py` 刷新 `docs/p0/`（npm 114 包清单＋38 文件映射＋壳层 8 包来源＋基线哈希）。
+6. 回归 `packages_origin/`；`npm run check:p0` → `npm run build` → Playwright Trace E2E。
+7. 在 `UPGRADE_LOG.md` 记一笔（含改名/删除包清单）。
+
+### P0-A 交付物（`docs/p0/`）
+
+- `npm-client-manifest.json`：npm 0.4.0-rc.2 含 `lib/client.js` 的 114 包权威清单＋sha256（多文件分包包 / 带 `lib/assets` 包单列）；
+- `runtime-plugins-mapping.{json,md}`：38 个 runtime-plugin 逐文件映射（文件→处置→依据→inject 核验→对应官方包）；
+- `shell-8-packages.md`：壳层 8 包 rc.2 来源（npm 产物 vs 官方 monorepo 源码）；
+- `dsh-baseline.json` / `dsh-rs-diff.json`：官方基线树哈希 / `dsh-rs/` 允许差异清单（初始为空）。
+- 回退：`git checkout <基线 tag>`（本轮 `p0-baseline-2026-12-30`）。
+
+> AI生成

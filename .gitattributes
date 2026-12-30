@@ -1,0 +1,6 @@
+# 官方基线目录：MIT 许可的官方 deepseek-harness 0.4.0-rc.2 源码副本，只读。
+# 体积较大（dsh/ 约 135MB，dsh-rs/ 为其副本），不进 GitHub 语言统计、不做文本 diff，
+# 并保持字节原样（避免 Windows CRLF 改写导致树哈希漂移）。
+dsh/** linguist-vendored=true linguist-generated=true -diff -text
+dsh-rs/** linguist-vendored=true linguist-generated=true -diff -text
+packages/** linguist-vendored=true linguist-generated=true -diff -text

@@ -1,0 +1,16 @@
+{
+ "schema": "dsh-rs-p0-dsh-baseline@1",
+ "officialVersion": "0.4.0-rc.2",
+ "dirs": {
+  "dsh": {
+   "files": 17612,
+   "bytes": 141358111,
+   "treeSha256": "c62a18786e96e520f58ce2ad43a428fb1fa86ae63873ea2cc61e04a9fe9f5e1f"
+  },
+  "dsh-rs": {
+   "files": 17612,
+   "bytes": 141358111,
+   "treeSha256": "c62a18786e96e520f58ce2ad43a428fb1fa86ae63873ea2cc61e04a9fe9f5e1f"
+  }
+ }
+}

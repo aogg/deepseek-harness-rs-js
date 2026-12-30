@@ -1,0 +1,105 @@
+{
+ "schema": "dsh-rs-p0-shell-8-packages@1",
+ "officialVersion": "0.4.0-rc.2",
+ "rows": [
+  {
+   "shellPackage": "@deepseek-ai/dsh-client-modules",
+   "vendorDir": "vendor/deepseek-harness/packages/client/modules",
+   "vendorVersion": "0.1.0-rc.6",
+   "npmArtifact": true,
+   "npmVersion": "0.4.0-rc.2",
+   "monorepoSource": "packages/client/modules",
+   "decision": "npm 0.4.0-rc.2 产物（lib/client.js）",
+   "kind": "npm",
+   "inShell8": true
+  },
+  {
+   "shellPackage": "@deepseek-ai/dsh-client-schema-form",
+   "vendorDir": "vendor/deepseek-harness/packages/client/schema-form",
+   "vendorVersion": "0.1.0-rc.6",
+   "npmArtifact": false,
+   "npmVersion": null,
+   "monorepoSource": null,
+   "decision": "rc.2 无同名包（npm 与官方源码均无）；表单能力由 ui-settings* + ui-primitives 承担",
+   "kind": "missing",
+   "inShell8": true
+  },
+  {
+   "shellPackage": "@deepseek-ai/dsh-client-ui-attachment",
+   "vendorDir": "vendor/deepseek-harness/packages/client/ui-attachment",
+   "vendorVersion": "0.1.0-rc.6",
+   "npmArtifact": true,
+   "npmVersion": "0.4.0-rc.2",
+   "monorepoSource": "packages/client/ui-attachment",
+   "decision": "npm 0.4.0-rc.2 产物（lib/client.js）",
+   "kind": "npm",
+   "inShell8": true
+  },
+  {
+   "shellPackage": "@deepseek-ai/dsh-client-ui-primitives",
+   "vendorDir": "vendor/deepseek-harness/packages/client/ui-primitives",
+   "vendorVersion": "0.1.0-rc.6",
+   "npmArtifact": true,
+   "npmVersion": "0.4.0-rc.2",
+   "monorepoSource": "packages/client/ui-primitives",
+   "decision": "npm 0.4.0-rc.2 产物（lib/client.js）",
+   "kind": "npm",
+   "inShell8": true
+  },
+  {
+   "shellPackage": "@deepseek-ai/dsh-client-ui-slots",
+   "vendorDir": "vendor/deepseek-harness/packages/client/ui-slots",
+   "vendorVersion": "0.1.0-rc.6",
+   "npmArtifact": true,
+   "npmVersion": "0.4.0-rc.2",
+   "monorepoSource": "packages/client/ui-slots",
+   "decision": "npm 0.4.0-rc.2 产物（lib/client.js）",
+   "kind": "npm",
+   "inShell8": true
+  },
+  {
+   "shellPackage": "@deepseek-ai/dsh-client-ui-theme",
+   "vendorDir": "vendor/deepseek-harness/packages/client/ui-theme",
+   "vendorVersion": "0.1.0-rc.6",
+   "npmArtifact": true,
+   "npmVersion": "0.4.0-rc.2",
+   "monorepoSource": "packages/client/ui-theme",
+   "decision": "npm 0.4.0-rc.2 产物（lib/client.js）",
+   "kind": "npm",
+   "inShell8": true
+  },
+  {
+   "shellPackage": "@deepseek-ai/dsh-client-web",
+   "vendorDir": "vendor/deepseek-harness/packages/client/web",
+   "vendorVersion": "0.1.0-rc.6",
+   "npmArtifact": false,
+   "npmVersion": null,
+   "monorepoSource": "packages/client/web",
+   "decision": "官方 monorepo 源码（packages/client/web，npm 无产物，需 scripts/vendor/tsconfig/pnpm catalog 构建支撑）",
+   "kind": "monorepo-src",
+   "inShell8": true
+  },
+  {
+   "shellPackage": "@deepseek-ai/dsh-client-web-react",
+   "vendorDir": "vendor/deepseek-harness/packages/client/web-react",
+   "vendorVersion": "0.1.0-rc.6",
+   "npmArtifact": false,
+   "npmVersion": null,
+   "monorepoSource": null,
+   "decision": "rc.2 已由 @deepseek-ai/dsh-client-ui-react（npm 产物，含 lib/client.js）取代",
+   "kind": "missing",
+   "inShell8": true
+  },
+  {
+   "shellPackage": "@deepseek-ai/dsh-client-store",
+   "vendorDir": "vendor/deepseek-harness/packages/client/store",
+   "vendorVersion": null,
+   "npmArtifact": false,
+   "npmVersion": null,
+   "monorepoSource": "packages/client/store",
+   "decision": "官方 monorepo 源码（packages/client/store，npm 无产物，需 scripts/vendor/tsconfig/pnpm catalog 构建支撑）",
+   "kind": "monorepo-src",
+   "inShell8": false
+  }
+ ]
+}

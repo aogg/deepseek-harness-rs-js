@@ -1,0 +1,5 @@
+{
+ "schema": "dsh-rs-p0-dsh-rs-diff@1",
+ "note": "dsh-rs/ 相对官方只读基线 dsh/ 的已登记差异文件（相对路径，/ 分隔）。新增/修改 dsh-rs/ 里的文件前先登记到这里，check:p0 会校验未登记差异。",
+ "allowedDiffs": []
+}

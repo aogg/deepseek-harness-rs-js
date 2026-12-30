@@ -155,7 +155,8 @@ async function startDsh(opts = {}) {
   const homeBase = opts.homeBase || fs.mkdtempSync(path.join(os.tmpdir(), `dsh-pw-${label}-base-`));
   if (opts.settings) fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(opts.settings, null, 2));
   const port = opts.port || await findFreePort();
-  const args = opts.args || ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open'];
+  const baseArgs = ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open'];
+  const args = opts.args ? [...baseArgs, ...opts.args] : baseArgs;
   const env = {
     ...process.env,
     DSH_HOME: home,

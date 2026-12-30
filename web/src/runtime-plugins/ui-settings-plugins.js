@@ -1566,8 +1566,8 @@ window.__ModuleLoader__.load({
 			agentLoopDescription: "Agent 如何派发工具调用。",
 			agentLoopMaxParallel: "并行工具调用数",
 			agentLoopMaxParallelHint: "同一步内最多同时运行多少个可并行的调用。",
-			webSearchTitle: "网页搜索",
-			webSearchDescription: "搜索服务及请求设置。", webSearchMode: "搜索服务", webSearchHosted: "托管搜索 · 已有模型连接", webSearchAccess: "联网方式", webSearchLive: "实时联网", webSearchCached: "缓存搜索", webSearchHostedHint: "沿用当前对话的连接和模型；可选的搜索任务分工会覆盖默认选择，服务端需支持 Responses 原生搜索。",
+			webSearchTitle: "网页搜索与获取",
+			webSearchDescription: "搜索、获取服务及请求设置。", webSearchMode: "搜索服务", webSearchHosted: "托管搜索 · 已有模型连接", webSearchAccess: "联网方式", webSearchLive: "实时联网", webSearchCached: "缓存搜索", webSearchHostedHint: "沿用当前对话的连接和模型；可选的搜索任务分工会覆盖默认选择，服务端需支持 Responses 原生搜索。",
 			webSearchApiKey: "API Key",
 			webSearchApiKeyHint: "不写入设置文件。留空表示保持当前密钥。",
 			webSearchApiKeySet: "已配置密钥。",
@@ -1714,10 +1714,12 @@ window.__ModuleLoader__.load({
 			const PM_BUILTIN_META = {
 				"bash": { label: "终端", desc: "限制 agent 运行的每一条命令。", Art: PmArtTerminal },
 				"agent-loop": { label: "Agent 循环", desc: "Agent 如何派发工具调用。", Art: PmArtLoop },
-				"web-search": { label: "网页搜索", desc: "搜索服务及请求设置。", Art: PmArtSearch },
+				"web-search": { label: "网页搜索与获取", desc: "搜索、获取服务及请求设置。", Art: PmArtSearch },
 				"knowledge": { label: "知识库", desc: "智能体可检索并引用的文档知识库。", Art: PmArtDefault },
 				"memory": { label: "记忆与上下文", desc: "跨会话记忆、学习与上下文自动压缩。", Art: PmArtDefault },
-				"feedback-delivery": { label: "反馈投递", desc: "把会话中的反馈发送到配置的收集端。", Art: PmArtDefault },
+				"feedback-delivery": { label: "反馈投递", desc: "把会话反馈整理为可审阅的提交包，并投递到配置的接收端。", Art: PmArtDefault },
+				"schedule": { label: "自动化任务", desc: "按计划自动运行任务或发送提醒。", Art: PmArtDefault },
+				"team": { label: "协作", desc: "共享任务板与同伴信箱的命名队友。", Art: PmArtDefault },
 				"dsh-better-sidebar": { label: "侧边栏增强", desc: "扩展侧边栏的布局与快捷操作。", Art: PmArtDefault },
 				"computer-use": { label: "Computer Use", desc: "让智能体查看并操作远程设备桌面。", Art: PmArtDefault }
 			};
@@ -1731,6 +1733,7 @@ window.__ModuleLoader__.load({
 				"dsh-time-context": { label: "时间上下文", desc: "向会话注入当前时间信息。" },
 				"dsh-artifacts": { label: "产物", desc: "生成、保存并展示文件产物。" }
 			};
+			const PM_HIDDEN_THIRD_PARTY = new Set(["dsh-better-sidebar", "dsh-sidebar-workbench-suite"]);
 			const pmShortName = (name) => String(name || "").replace(/^@deepseek-ai\//, "").replace(/^dsh-/, "");
 			const pmHostMeta = (entry) => {
 				const direct = PM_HOST_META[entry.moduleName] || PM_HOST_META[pmShortName(entry.moduleName)];
@@ -1740,7 +1743,7 @@ window.__ModuleLoader__.load({
 				let entries = [];
 				try { entries = ctx.slots.entries("settings.plugin.item") || []; } catch { entries = []; }
 				const seen = new Set(), ordered = [];
-				const rows = entries.map((entry) => ({ id: entry.options && entry.options.id, order: entry.options && entry.options.order || 0 })).filter((row) => Boolean(row.id)).sort((a, b) => a.order - b.order);
+				const rows = entries.map((entry) => ({ id: entry.options && entry.options.id, order: entry.options && entry.options.order || 0 })).filter((row) => Boolean(row.id) && !PM_HIDDEN_THIRD_PARTY.has(row.id)).sort((a, b) => a.order - b.order);
 				for (const row of rows) if (!seen.has(row.id)) { seen.add(row.id); ordered.push(row.id); }
 				return ordered.map((id) => {
 					const meta = PM_BUILTIN_META[id] || { label: id, desc: "配置该插件的运行参数。", Art: PmArtDefault };
@@ -1777,6 +1780,7 @@ window.__ModuleLoader__.load({
 			function PluginCenterWorkspace(props) {
 				const h = react.createElement;
 				const [query, setQuery] = react.useState("");
+				const [view, setView] = react.useState("installed");
 				const [selected, setSelected] = react.useState(null);
 				const [hostEntries, setHostEntries] = react.useState([]);
 				const [hostStatus, setHostStatus] = react.useState("loading");
@@ -1822,7 +1826,7 @@ window.__ModuleLoader__.load({
 					return () => document.removeEventListener("keydown", onKey, true);
 				}, [dialog]);
 				const builtin = pmBuiltinCatalog();
-				const hosts = hostEntries.map((entry) => {
+				const hosts = hostEntries.filter((entry) => !PM_HIDDEN_THIRD_PARTY.has(entry.moduleName) && !PM_HIDDEN_THIRD_PARTY.has(pmShortName(entry.moduleName))).map((entry) => {
 					const meta = pmHostMeta(entry);
 					return { kind: "host", key: "host:" + entry.entryId, id: entry.entryId, entryId: entry.entryId, moduleName: entry.moduleName, enabled: entry.enabled === true, label: meta.label, desc: meta.desc, Art: PmArtDefault };
 				});
@@ -1900,6 +1904,8 @@ window.__ModuleLoader__.load({
 					h("header", { className: "dshPmBar" },
 						h("h1", { className: "dshPmTitle" }, "插件"),
 						h("div", { className: "dshPmToolbar" },
+							h("div", { role: "tablist", "aria-label": "插件视图", style: { display: "inline-flex", gap: 2, padding: 2, borderRadius: 9, border: "0.5px solid var(--dsw-alias-border-l3)", marginRight: 6 } },
+								[["installed", "已安装"], ["discover", "发现"]].map(([id, label]) => h("button", { key: id, type: "button", role: "tab", "aria-selected": view === id, className: "dshPmBtn", style: { height: 28, boxShadow: "none", background: view === id ? "var(--dsw-alias-interactive-bg-hover)" : "transparent" }, onClick: () => setView(id) }, label))),
 							h("button", { type: "button", className: "dshPmBtn", disabled: refreshing, "aria-label": "刷新", "aria-busy": refreshing || undefined, onClick: refresh },
 								h("span", { className: refreshing ? "dshPmIcon dshPmIconSpin" : "dshPmIcon" }, h(PmIcon, { name: "refresh" })), "刷新"),
 							h("div", { className: "dshPmAddGroup", ref: addGroupRef },
@@ -1908,8 +1914,11 @@ window.__ModuleLoader__.load({
 								h("button", { type: "button", className: "dshPmBtn dshPmBtnPrimary dshPmAddMore", "aria-label": "更多添加方式", "aria-haspopup": "menu", "aria-expanded": menuOpen, onClick: () => setMenuOpen((value) => !value) },
 									h("span", { className: "dshPmIcon" }, h(PmIcon, { name: "chevron", size: 12 }))),
 								menuOpen && h("div", { className: "dshPmMenu", role: "menu" }, menuItems.map((item) => h("button", { key: item.id, type: "button", role: "menuitem", className: "dshPmMenuItem", onClick: item.onSelect }, item.label)))))),
-					h("div", { className: "dshPmBody" },
-						h("aside", { className: "dshPmNav" },
+					h("div", { className: "dshPmBody", style: view === "discover" ? { gridTemplateColumns: "minmax(0,1fr)" } : undefined },
+						view === "discover" ? h("div", { style: { minWidth: 0, overflowY: "auto", padding: "24px 40px 40px" } },
+							h("div", { style: { maxWidth: 960, margin: "0 auto" } }, h(DiscoverTab)))
+						: [
+							h("aside", { key: "nav", className: "dshPmNav" },
 							h("div", { className: "dshPmSearchHeader" },
 								h("div", { className: "dshPmSearchField" },
 									h("span", { className: "dshPmSearchLeading", "aria-hidden": true }, h(PmIcon, { name: "search", size: 11 })),
@@ -1921,7 +1930,8 @@ window.__ModuleLoader__.load({
 								searching && visibleGroups.length === 0 && h("p", { className: "dshPmSearchEmpty", role: "status" }, "未找到匹配的插件"),
 								hostStatus === "error" && hostEntries.length === 0 && h("p", { className: "dshPmSearchEmpty", role: "alert" }, "读取插件列表失败，请点击刷新重试。"))
 						),
-						h("div", { className: "dshPmDetail", "data-empty": !selected ? "true" : undefined }, detail)),
+							h("div", { key: "detail", className: "dshPmDetail", "data-empty": !selected ? "true" : undefined }, detail)
+						]),
 					dialogNode);
 			}
 			//#endregion

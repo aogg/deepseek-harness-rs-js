@@ -367,15 +367,25 @@ window.__ModuleLoader__.load({
 		* shared feedback hook.
 		* @returns the rating buttons, plus the note editor while it is open.
 		*/
+		const deliveryPluginState = {
+			enabled: false,
+			listeners: /* @__PURE__ */ new Set(),
+			subscribe(listener) { deliveryPluginState.listeners.add(listener); return () => deliveryPluginState.listeners.delete(listener); },
+			get() { return deliveryPluginState.enabled; },
+			set(value) { const next = value === true; if (deliveryPluginState.enabled === next) return; deliveryPluginState.enabled = next; for (const listener of deliveryPluginState.listeners) { try { listener(); } catch (failure) { console.error("[ui-message-feedback] delivery switch listener threw:", failure); } } }
+		};
 		function FeedbackDeliverySettings({ scope, controls, t }) {
 			const snapshot=(0,react.useSyncExternalStore)(listener=>scope.subscribe(listener),()=>scope.getSnapshot(),()=>scope.getSnapshot());
 			const [endpoint,setEndpoint]=(0,react.useState)(""),[busy,setBusy]=(0,react.useState)(false),[error,setError]=(0,react.useState)("");
 			const configured=snapshot.secrets?.some(secret=>secret.path.length===1&&secret.path[0]==="endpoint"&&secret.set)===true;
-			const disabled=busy||snapshot.status!=="ready"||!snapshot.writable;
-			const save=async(key,value)=>{if(disabled)return;setBusy(true);setError("");try{await scope.setChecked(key,value);if(key==="endpoint")setEndpoint("")}catch(failure){setError(failure.message||String(failure))}finally{setBusy(false)}};
+			const pluginEnabled=snapshot.value?.enabled===true;
+			const editable=!busy&&snapshot.status==="ready"&&snapshot.writable;
+			const disabled=!editable||!pluginEnabled;
+			const save=async(key,value)=>{if(!editable||(key==="endpoint"&&!pluginEnabled))return;setBusy(true);setError("");try{await scope.setChecked(key,value);if(key==="endpoint")setEndpoint("")}catch(failure){setError(failure.message||String(failure))}finally{setBusy(false)}};
 			return (0,react_jsx_runtime.jsxs)("section",{className:"dswSuiteSettings",children:[
 				(0,react_jsx_runtime.jsx)("p",{children:t("delivery.description")}),
-				(0,react_jsx_runtime.jsxs)("div",{className:"dswSuiteSetting",children:[(0,react_jsx_runtime.jsx)("span",{children:t("delivery.enabled")}), (0,react_jsx_runtime.jsx)(controls.Switch,{checked:snapshot.value?.enabled===true,disabled,label:t("delivery.enabled"),onChange:value=>save("enabled",value)})]}),
+				(0,react_jsx_runtime.jsxs)("div",{className:"dswSuiteSetting",children:[(0,react_jsx_runtime.jsx)("span",{children:t("delivery.enabled")}), (0,react_jsx_runtime.jsx)(controls.Switch,{checked:pluginEnabled,disabled:!editable,label:t("delivery.enabled"),onChange:value=>save("enabled",value)})]}),
+				!pluginEnabled&&snapshot.status==="ready"&&(0,react_jsx_runtime.jsx)("p",{role:"status",children:t("delivery.disabledHint")}),
 				(0,react_jsx_runtime.jsx)(controls.SecretField,{id:"feedback-recipient",label:t("delivery.endpoint"),configured,stateLabel:t(configured?"delivery.configured":"delivery.unconfigured"),text:endpoint,disabled,onEdit:setEndpoint,hint:t("delivery.endpointHint")}),
 				(0,react_jsx_runtime.jsxs)("div",{className:"dswSuiteToolbar",children:[(0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button,{variant:"outline",size:"sm",disabled:disabled||!endpoint.trim(),onClick:()=>save("endpoint",endpoint.trim()),children:t("note.save")}), (0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button,{variant:"ghost",size:"sm",disabled:disabled||!configured,onClick:()=>save("endpoint",""),children:t("delivery.clear")})]}),
 				(snapshot.status!=="ready"||error)&&(0,react_jsx_runtime.jsx)("p",{role:"status",children:error||snapshot.error||t(snapshot.status==="unavailable"?"delivery.readonly":"delivery.loading")})
@@ -505,7 +515,8 @@ window.__ModuleLoader__.load({
         function MessageFeedbackActions({ sessionId, messageId, ensure, readItem, confirmRating, retract, useFeedback, t }) {
             const h = react.createElement;
             const item = useFeedback(view => view.items.get(messageId));
-            const loadFailed = useFeedback(view => view.status === "error");
+			const loadFailed = useFeedback(view => view.status === "error");
+			const deliveryEnabled = (0, react.useSyncExternalStore)(deliveryPluginState.subscribe, deliveryPluginState.get, deliveryPluginState.get);
             const [dialog, setDialog] = react.useState(null), [submissionOpen, setSubmissionOpen] = react.useState(false);
             const [pending, setPending] = react.useState(false), [failure, setFailure] = react.useState(null), [notice, setNotice] = react.useState(null);
             const operation = react.useRef(null), nextId = react.useRef(0), alive = react.useRef(true);
@@ -547,7 +558,7 @@ window.__ModuleLoader__.load({
                     submit: (rating, note, category) => confirmRating(messageId, rating, note, category),
                     onClose: saved => { setDialog(current => current?.id === dialog.id ? null : current); if (saved && currentKey.current === key) setNotice(t("confirm.saved")); } }),
                 item && h("button", { type: "button", className: MessageFeedbackActions_module_css_default.noteOpen, disabled: pending, onClick: () => choose(item.rating, true) }, item.note ?? t("note.open")),
-                item && h(_deepseek_ai_dsh_client_ui_primitives.Button, { variant: "ghost", size: "sm", onClick: () => setSubmissionOpen(true) }, t("submission.title")),
+				deliveryEnabled && item && h(_deepseek_ai_dsh_client_ui_primitives.Button, { variant: "ghost", size: "sm", onClick: () => setSubmissionOpen(true) }, t("submission.title")),
                 submissionOpen && h(FeedbackSubmissionDialog, { key, sessionId, messageId, open: true, onClose: () => setSubmissionOpen(false), t }),
                 (failure || loadFailed) && h("span", { role: "alert", className: MessageFeedbackActions_module_css_default.failure }, failure ?? t("error.load")),
                 notice && h("span", { role: "status", style: { fontSize: 12, color: "var(--dsw-alias-label-tertiary)" } }, notice));
@@ -568,9 +579,10 @@ window.__ModuleLoader__.load({
 
 			"session.title":"会话反馈","session.recorded":"反馈已记录","session.saving":"正在保存…","session.description":"记录对整个会话的意见，不会启动模型请求；会话共享仍由当前共享设置控制。","session.category":"反馈分类","session.choose":"选择分类（可选）","session.placeholder":"描述具体问题或建议（可选）",
 			"session.category.task-result":"任务结果","session.category.instruction-following":"指令遵循","session.category.product-interaction":"交互体验","session.category.service-stability":"服务稳定性","session.category.resource-cost":"资源与费用","session.category.security-privacy-permission":"安全、隐私与权限","session.category.other":"其他",
-			"delivery.title": "反馈交付",
-			"delivery.description": "反馈默认保存在本地。启用接收端后，仍需在提交包中查看内容并点击发送。",
-			"delivery.enabled": "允许提交到接收端",
+			"delivery.title": "反馈投递",
+			"delivery.description": "开启后可在回答的反馈菜单中生成、下载并发送反馈提交包；关闭后仅保留本地反馈记录。",
+			"delivery.enabled": "启用反馈投递插件",
+			"delivery.disabledHint": "反馈投递已停用：无法生成或发送提交包，本地反馈记录不受影响。",
 			"delivery.endpoint": "接收地址",
 			"delivery.configured": "已配置",
 			"delivery.unconfigured": "未配置",
@@ -621,8 +633,9 @@ window.__ModuleLoader__.load({
 			"session.title":"Session feedback","session.recorded":"Feedback recorded","session.saving":"Saving…","session.description":"Record a remark about this session without starting a model request. Session sharing follows the current sharing settings.","session.category":"Category","session.choose":"Choose a category (optional)","session.placeholder":"Describe an issue or suggestion (optional)",
 			"session.category.task-result":"Task result","session.category.instruction-following":"Instruction following","session.category.product-interaction":"Product interaction","session.category.service-stability":"Service stability","session.category.resource-cost":"Resources and cost","session.category.security-privacy-permission":"Security, privacy and permissions","session.category.other":"Other",
 			"delivery.title": "Feedback delivery",
-			"delivery.description": "Feedback is stored locally by default. Enabling a recipient still requires reviewing the package and choosing Send.",
-			"delivery.enabled": "Allow delivery to recipient",
+			"delivery.description": "When enabled, answer feedback can prepare, download and send a submission package. When disabled, feedback stays local.",
+			"delivery.enabled": "Enable feedback delivery plugin",
+			"delivery.disabledHint": "Feedback delivery is off: no submission package can be prepared or sent. Local feedback records still work.",
 			"delivery.endpoint": "Recipient URL",
 			"delivery.configured": "Configured",
 			"delivery.unconfigured": "Not configured",
@@ -691,8 +704,11 @@ window.__ModuleLoader__.load({
 			}), "ui-message-feedback: dictionaries");
 			ctx.inject(["settingsScope"],scope=>{
 				const settings=scope.settingsScope.bind({namespace:"feedback-delivery",decode:value=>({enabled:value?.enabled===true})});
+				const syncDeliverySwitch=()=>{const snapshot=settings.getSnapshot();deliveryPluginState.set(snapshot&&snapshot.status==="ready"&&snapshot.value?.enabled===true);};
+				syncDeliverySwitch();
+				ctx.effect(()=>settings.subscribe(syncDeliverySwitch),"ui-message-feedback: plugin switch");
 				scope.slots.inject("settings.plugin.item",()=>scope.slots.register({name:"settings.plugin.item",id:"feedback-delivery",order:45,locale:NS},(props)=> (0,react_jsx_runtime.jsxs)("details",{className:"dshSettingsDisclosure",open:props&&props.initialOpen||void 0,children:[(0,react_jsx_runtime.jsx)("summary",{children:scope.locale.bind(NS)("delivery.title")}), (0,react_jsx_runtime.jsx)(FeedbackDeliverySettings,{scope:settings,controls:scope.settingsScope.controls,t:scope.locale.bind(NS)})]})));
-				scope.slots.inject("plugin-center.setting",()=>scope.slots.register({name:"plugin-center.setting",id:"feedback-delivery",order:45,locale:NS},(props)=> props && props.selectedId === "feedback-delivery" ? (0,react_jsx_runtime.jsxs)("details",{className:"dshSettingsDisclosure",open:props&&props.initialOpen||void 0,children:[(0,react_jsx_runtime.jsx)("summary",{children:scope.locale.bind(NS)("delivery.title")}), (0,react_jsx_runtime.jsx)(FeedbackDeliverySettings,{scope:settings,controls:scope.settingsScope.controls,t:scope.locale.bind(NS)})]}) : null));
+				scope.slots.inject("plugin-center.setting",()=>scope.slots.register({name:"plugin-center.setting",id:"feedback-delivery",order:45,locale:NS},(props)=> props && props.selectedId === "feedback-delivery" ? (0,react_jsx_runtime.jsx)(FeedbackDeliverySettings,{scope:settings,controls:scope.settingsScope.controls,t:scope.locale.bind(NS)}) : null));
 			});
 			const controllers = /* @__PURE__ */ new Map();
 			const call = async (method, payload) => {

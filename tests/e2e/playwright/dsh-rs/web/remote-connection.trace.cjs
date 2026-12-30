@@ -79,7 +79,7 @@ async function openRcSection(s, server) {
       assert.ok(publicIp, '未找到非 internal 的 IPv4 地址，无法构造 available 态实例');
       const mk = async (key, publicHost) => {
         const port = await H.findFreePort();
-        const args = ['web', '--port', String(port), '--js-dir', H.JS_REPO, '--no-open', '--skip-onboarding'];
+        const args = ['web', '--port', String(port), '--js-dir', H.JS_REPO, '--no-open'];
         let publicUrl = null;
         if (publicHost) {
           publicUrl = `http://${publicHost}:${port}/`;

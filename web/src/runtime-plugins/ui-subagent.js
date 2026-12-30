@@ -1216,6 +1216,7 @@ window.__ModuleLoader__.load({
             const rpc=async(method,payload)=>{const result=await ctx.get("connection").rpc.call("/api",method,payload);if(!result.ok)throw new Error(result.error?.message??"Request failed");return result.value;};
             const loadModels=teamModelDirectory;
             const saveSettings=async(value,expectedRevision)=>{await rpc("settings.mutate",{ns:"agent-teams",ops:[{op:"set",path:[],value}],expectedRevision});await teamSettings.load();};
+            ctx.slots.inject("settings.section",()=>ctx.slots.register({name:"settings.section",id:"agent-teams",order:23,locale:NS,label:()=>ctx.locale.bind(NS)("team.title"),inject:()=>({scope:teamSettings,saveSettings,loadModels,renderDefaults})},TeamSettings));
 			const sessions = ctx.sessions;
 			const childLabels = (session, query) => {
 				const { byId } = sessions.list.getSnapshot();
@@ -1288,22 +1289,8 @@ window.__ModuleLoader__.load({
 			});
 
             ctx.slots.inject("conversation.session.header.actions", () => ctx.slots.register({ name: "conversation.session.header.actions", id: "subagent-catalog", order: 11, locale: NS, inject: id=>({...catalogActions(id),sessionId:id}) }, SubagentCatalogAction));
-            let offTeamSection=null,offTeamPanel=null,offTeamTrigger=null;
-            const registerTeamEntries=()=>{
-                if(offTeamTrigger)return;
-                offTeamSection=ctx.slots.inject("settings.section",()=>ctx.slots.register({name:"settings.section",id:"agent-teams",order:23,locale:NS,label:()=>ctx.locale.bind(NS)("team.title"),inject:()=>({scope:teamSettings,saveSettings,loadModels,renderDefaults})},TeamSettings));
-                offTeamPanel=ctx.slots.inject("conversation.collaboration.panel",()=>ctx.slots.register({name:"conversation.collaboration.panel",locale:NS,inject:id=>({...catalogActions(id),panelOnly:true})},TeamBoardAction));
-                offTeamTrigger=ctx.slots.inject("conversation.session.header.utilities",()=>ctx.slots.register({name:"conversation.session.header.utilities",id:"collaboration",order:670,locale:NS,inject:catalogActions},TeamSidebarTrigger));
-            };
-            const unregisterTeamEntries=()=>{const section=offTeamSection,panel=offTeamPanel,trigger=offTeamTrigger;offTeamSection=null;offTeamPanel=null;offTeamTrigger=null;if(typeof section==="function")section();if(typeof panel==="function")panel();if(typeof trigger==="function")trigger();};
-            ctx.effect(()=>{
-                const sync=()=>{const snapshot=teamSettings.getSnapshot();if(snapshot?.value?.enabled===true)registerTeamEntries();else unregisterTeamEntries();};
-                sync();
-                const off=teamSettings.subscribe(sync);
-                const onSaved=()=>{if(typeof teamSettings.load==="function")teamSettings.load();};
-                window.addEventListener("dsh:plugin-settings-saved",onSaved);
-                return ()=>{off();window.removeEventListener("dsh:plugin-settings-saved",onSaved);unregisterTeamEntries();};
-            },"ui-subagent: team switch");
+            ctx.slots.inject("conversation.collaboration.panel",()=>ctx.slots.register({name:"conversation.collaboration.panel",locale:NS,inject:id=>({...catalogActions(id),panelOnly:true})},TeamBoardAction));
+            ctx.slots.inject("conversation.session.header.utilities",()=>ctx.slots.register({name:"conversation.session.header.utilities",id:"collaboration",order:670,locale:NS,inject:catalogActions},TeamSidebarTrigger));
 			ctx.slots.inject("conversation.composer", () => ctx.slots.register({
 				name: "conversation.composer",
 				priority: -10,

@@ -1063,7 +1063,6 @@ window.__ModuleLoader__.load({
 				if (landed) this.staged.clear();
 				this.saving = false;
 				this.failed = !landed;
-				if (landed && typeof window !== "undefined") window.dispatchEvent(new Event("dsh:plugin-settings-saved"));
 				this.publish();
 			}
 			/**
@@ -1718,8 +1717,6 @@ window.__ModuleLoader__.load({
 				"web-search": { label: "网页搜索", desc: "搜索服务及请求设置。", Art: PmArtSearch },
 				"knowledge": { label: "知识库", desc: "智能体可检索并引用的文档知识库。", Art: PmArtDefault },
 				"memory": { label: "记忆与上下文", desc: "跨会话记忆、学习与上下文自动压缩。", Art: PmArtDefault },
-				"schedule": { label: "提醒", desc: "到点后回送到本会话执行的定时任务。", Art: PmArtDefault },
-				"team": { label: "协作", desc: "共享任务板与同伴信箱的命名队友。", Art: PmArtDefault },
 				"feedback-delivery": { label: "反馈投递", desc: "把会话中的反馈发送到配置的收集端。", Art: PmArtDefault },
 				"dsh-better-sidebar": { label: "侧边栏增强", desc: "扩展侧边栏的布局与快捷操作。", Art: PmArtDefault },
 				"computer-use": { label: "Computer Use", desc: "让智能体查看并操作远程设备桌面。", Art: PmArtDefault }

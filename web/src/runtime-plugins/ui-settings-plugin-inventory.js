@@ -902,7 +902,7 @@ window.__ModuleLoader__.load({
                 const row=(window.__DSH_BOOT__?.availableEntries||window.__DSH_BOOT__?.entries||[]).find(row=>row.id==="dsh-schedule");
                 if(!row)throw new Error("Reminder management is unavailable.");
                 const url=new URL(row.url,window.location.href);
-                if(url.origin!==window.location.origin||!url.pathname.startsWith("/plugins/"))throw new Error("Invalid reminder module address.");
+                if(url.origin!==window.location.origin||!url.pathname.startsWith("/plugins/external/"))throw new Error("Invalid reminder module address.");
                 // Loading a display module never creates or enables a Host or client Loader entry.
                 await ctx.modules.arrive({...row,url:url.href});aborted();
                 const module=await ctx.modules.import(row.id);aborted();
@@ -931,7 +931,12 @@ window.__ModuleLoader__.load({
 			const t = ctx.locale.bind(NS);
 			const controller = createPluginController(ctx);
 			const loadScheduleManager = createScheduleManagerLoader(ctx,controller);
-			ctx.effect(()=>ctx.on("schedule/open-manager",()=>ctx.layout?.selectPanel("schedule")),"reminders: navigation");
+			const scheduleLabel = () => (document.documentElement.lang||navigator.language||"zh").startsWith("zh")?"提醒":"Reminders";
+			ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"reminders"},()=>react.createElement(LazyScheduleManager,{loadScheduleManager})));
+			const RemindersIcon=({size=16})=>react.createElement("svg",{width:size,height:size,viewBox:"0 0 16 16",fill:"none",stroke:"currentColor",strokeWidth:1,"aria-hidden":true},react.createElement("path",{key:0,d:"M4.09372 11.9895L3.11865 14.0387",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:1,d:"M12.1392 11.9895L13.1143 14.0387",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:2,d:"M8.11646 4.78442V8.03442L10.6165 9.53442",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:3,d:"M8.11646 13.4094C11.154 13.4094 13.6165 10.947 13.6165 7.90942C13.6165 4.87186 11.154 2.40942 8.11646 2.40942C5.07889 2.40942 2.61646 4.87186 2.61646 7.90942C2.61646 10.947 5.07889 13.4094 8.11646 13.4094Z",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:4,d:"M1.75952 4.74323C2.30657 3.65639 3.12646 2.73047 4.12926 2.05542",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}),react.createElement("path",{key:5,d:"M14.3345 4.74323C13.7874 3.65639 12.9675 2.73047 11.9647 2.05542",stroke:"currentColor",vectorEffect:"non-scaling-stroke"}));
+			ctx.slots.inject("sidebar.panellist",()=>ctx.slots.register({name:"sidebar.panellist",id:"reminders",order:12,label:scheduleLabel},props=>react.createElement(RemindersIcon,{size:props?.size})));
+			ctx.slots.inject("settings.section",()=>ctx.slots.register({name:"settings.section",id:"reminders",order:66,label:scheduleLabel},()=>react.createElement(LazyScheduleManager,{loadScheduleManager})));
+			ctx.effect(()=>ctx.on("schedule/open-manager",()=>ctx.layout?.selectPanel("reminders")),"reminders: navigation");
 			const agentPresetCopy = ctx.locale.bind("settings.agentPreset");
 			const presetName = (preset) => presetDisplayText(preset, agentPresetCopy).name;
 			const injected = () => ({

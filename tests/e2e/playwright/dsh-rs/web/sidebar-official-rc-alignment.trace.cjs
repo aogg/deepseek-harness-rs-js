@@ -5,7 +5,7 @@
  * - 录制结束：harness 无论成功失败都调用 context.tracing.stop({ path: .../trace.zip }) 写出 trace.zip
  *
  * BDD 场景：
- *   S1 官方 RC 侧边栏结构渲染：新建会话按钮、全局面板（默认仅「插件」；提醒/协作默认关闭故 Tasks 不显示）、Workspaces 区域控件、Settings、折叠按钮
+ *   S1 官方 RC 侧边栏结构渲染：新建会话按钮、全局面板（提醒/Tasks/插件）、Workspaces 区域控件、Settings、折叠按钮
  *   S2 面板导航：点击「插件」进入插件面板（aria-current=page + 官方插件页内容），点击「New Session」返回会话
  *   S3 折叠/展开：折叠后宽度收窄、按钮变为「Open sidebar」、文字标签隐藏；展开后恢复
  *   S4 设置入口：底部 Settings 按钮打开设置弹窗，导航可用并关闭
@@ -61,12 +61,11 @@ async function sidebarWidth(page) {
       assert.match((await mainNewSession.innerText()).trim(), /New Session|新会话/, '新建会话按钮文字');
       const nav = s.page.locator(PANEL_NAV).first();
       await nav.waitFor({ state: 'visible', timeout: 15000 });
-      const pluginsPanel = nav.getByRole('button', { name: /^\s*(插件|Plugins)\s*$/ }).first();
-      await pluginsPanel.waitFor({ state: 'visible', timeout: 10000 });
-      assert.ok((await pluginsPanel.innerText()).trim().length > 0, '面板按钮 插件 应有可见标签');
-      // 提醒与协作插件默认关闭：旧「提醒」桥接入口与「任务/Tasks」入口都不应出现在全局面板
-      const navLabels = (await nav.getByRole('button').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
-      assert.ok(!navLabels.some((x) => /^(提醒|Reminders|Tasks|任务)$/.test(x)), `默认关闭时不应出现提醒/任务面板按钮，实际: ${navLabels.join(' | ')}`);
+      for (const label of [/^\s*(提醒|Reminders)\s*$/, /^\s*(Tasks|任务)\s*$/, /^\s*(插件|Plugins)\s*$/]) {
+        const btn = nav.getByRole('button', { name: label }).first();
+        await btn.waitFor({ state: 'visible', timeout: 10000 });
+        assert.ok((await btn.innerText()).trim().length > 0, `面板按钮 ${label} 应有可见标签`);
+      }
       for (const label of [/^(Search sessions|搜索会话)$/, /^(View options|查看选项)$/, /^(Add workspace|添加工作区)$/]) {
         await s.page.getByRole('button', { name: label }).first().waitFor({ state: 'visible', timeout: 10000 });
       }

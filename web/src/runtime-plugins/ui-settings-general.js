@@ -3,7 +3,6 @@ window.__ModuleLoader__.load({
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;
-		const EMPTY_ONBOARDING_STEPS = Object.freeze([]);
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 		let _deepseek_ai_dsh_client_ui_slots = require("@deepseek-ai/dsh-client-ui-slots");
 		let _deepseek_ai_dsh_client_web_react = require("@deepseek-ai/dsh-client-web-react");
@@ -269,10 +268,8 @@ window.__ModuleLoader__.load({
             (0,react.useEffect)(()=>{const open=event=>{if(rows.some(row=>row.id===event.detail?.section))openSection(event.detail.section)};window.addEventListener("dsh-open-settings",open);return()=>window.removeEventListener("dsh-open-settings",open)},[rows,openSection]);
 			const connectionState = useConnectionState((state) => state);
 			const previousConnectionState = (0, react.useRef)(connectionState);
-			const skipOnboarding = window.__DSH_BOOT__?.skipOnboarding === true;
 			const onboardingSteps = useOnboardingSteps((s) => s);
-			const onboardingSessionsReady = useSessions((state) => state.phase === "ready" && (state.current === void 0 || state.byId[state.current]?.blank === true));
-			const onboardingActive = !skipOnboarding && onboardingSessionsReady;
+			const onboardingActive = useSessions((state) => state.phase === "ready" && (state.current === void 0 || state.byId[state.current]?.blank === true));
 			const onboardingStep = onboardingActive ? onboardingSteps.find((step) => !completedOnboarding.has(step.id)) : void 0;
 			(0, react.useEffect)(() => {
 				if (onboardingActive) return;
@@ -1082,7 +1079,6 @@ window.__ModuleLoader__.load({
 					},
 					onboardingSteps: {
 						getSnapshot: () => {
-							if (typeof window !== "undefined" && window.__DSH_BOOT__?.skipOnboarding === true) return EMPTY_ONBOARDING_STEPS;
 							const version = ctx.slots.getVersion("settings.onboarding");
 							if (version !== onboardingVersion) {
 								onboardingVersion = version;

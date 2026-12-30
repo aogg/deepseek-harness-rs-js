@@ -249,27 +249,9 @@ window.__ModuleLoader__.load({id:"@deepseek-ai/dsh-client-ui-schedule",factory:r
     const t=ctx.locale.bind("schedule");
     const style=document.createElement("style");style.dataset.dshSchedule="";style.textContent=css;document.head.appendChild(style);
     ctx.effect(()=>()=>style.remove(),"schedule style");
-    let offMain=null,offHeader=null,offNav=null;
-    const registerEntries=()=>{
-      if(offNav)return;
-      offMain=ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"schedule"},()=>h(TaskManager,{t,sessions:ctx.sessions,layout:ctx.layout,connection:ctx.connection})));
-      offHeader=ctx.slots.inject("conversation.session.header.actions",()=>ctx.slots.register({name:"conversation.session.header.actions",id:"schedule-tasks",order:10,inject:sessionId=>({sessionId})},props=>h(ScheduleHeaderAction,{...props,t,layout:ctx.layout,connection:ctx.connection})));
-      offNav=ctx.slots.inject("sidebar.panellist",()=>ctx.slots.register({name:"sidebar.panellist",id:"schedule",order:20,label:()=>t("nav")},props=>h(ClockIcon,{size:props?.size})));
-    };
-    const unregisterEntries=()=>{const main=offMain,header=offHeader,nav=offNav;offMain=null;offHeader=null;offNav=null;if(typeof main==="function")main();if(typeof header==="function")header();if(typeof nav==="function")nav();};
-    const get=service=>{try{return typeof ctx.get==="function"?ctx.get(service):ctx[service]}catch{return undefined}};
-    const scopeService=get("settingsScope");
-    if(scopeService&&typeof scopeService.bind==="function"&&get("connection")&&get("remote")){
-      const scope=scopeService.bind({namespace:"schedule"});
-      ctx.effect(()=>{
-        const sync=()=>{const snapshot=scope.getSnapshot();if(snapshot?.value?.enabled===true)registerEntries();else unregisterEntries();};
-        sync();
-        const off=scope.subscribe(sync);
-        const onSaved=()=>{if(typeof scope.load==="function")scope.load();};
-        window.addEventListener("dsh:plugin-settings-saved",onSaved);
-        return ()=>{off();window.removeEventListener("dsh:plugin-settings-saved",onSaved);unregisterEntries();};
-      },"schedule: settings switch");
-    }else registerEntries();
+    ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"schedule"},()=>h(TaskManager,{t,sessions:ctx.sessions,layout:ctx.layout,connection:ctx.connection})));
+    ctx.slots.inject("conversation.session.header.actions",()=>ctx.slots.register({name:"conversation.session.header.actions",id:"schedule-tasks",order:10,inject:sessionId=>({sessionId})},props=>h(ScheduleHeaderAction,{...props,t,layout:ctx.layout,connection:ctx.connection})));
+    ctx.slots.inject("sidebar.panellist",()=>ctx.slots.register({name:"sidebar.panellist",id:"schedule",order:20,label:()=>t("nav")},props=>h(ClockIcon,{size:props?.size})));
   }
-  return {apply,inject:["slots","locale","sessions","layout","connection","settingsScope","remote"],test:{watchCatalog,TaskManager,ScheduleHeaderAction,Detail,CreateDialog,RuleEditor,ruleLabel,ruleFromDraft,draftFromRule,zh,en,css}};
+  return {apply,inject:["slots","locale","sessions","layout","connection"],test:{watchCatalog,TaskManager,ScheduleHeaderAction,Detail,CreateDialog,RuleEditor,ruleLabel,ruleFromDraft,draftFromRule,zh,en,css}};
 }});

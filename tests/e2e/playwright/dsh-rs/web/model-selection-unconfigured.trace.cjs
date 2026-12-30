@@ -34,8 +34,12 @@ const EMPTY_MODELS_RE = /暂无可用模型|No models available\./;
 const SEARCH_EMPTY_RE = /没有匹配的模型。|No matching models\./;
 
 async function dismissLateKeyGuide(page) {
-  // 启动参数默认带 --skip-onboarding，正常不会出现 API Key 引导；仅兜底处理未跳过场景。
-  if (await page.evaluate(() => window.__DSH_BOOT__?.skipOnboarding === true).catch(() => false)) return;
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const dialogs = page.locator('[role="dialog"], [role="alertdialog"]');
+    if ((await dialogs.count()) > 0) break;
+    await H.sleep(200);
+  }
   const later = page.getByRole('button', { name: /^(Configure later|稍后配置)$/ });
   if ((await later.count()) > 0 && await later.first().isVisible().catch(() => false)) {
     await later.first().click();

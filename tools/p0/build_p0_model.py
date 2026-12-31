@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """P0-A 模型数据生成器（deepseek-harness-rs-js）。
 
-生成最终方案 v2 的 P0-A 三件前置交付物（可重复运行，升级时重跑）：
+生成目录模型的 P0-A 前置交付物（可重复运行，升级时重跑）：
   1. docs/p0/npm-client-manifest.json  —— 官方 npm 0.4.0-rc.2 的 114 个含 lib/client.js 包权威清单＋sha256
   2. docs/p0/runtime-plugins-mapping.{json,md} —— 38 个 runtime-plugins 文件逐文件映射表
   3. docs/p0/shell-8-packages.md —— 壳层 8 包 rc.2 来源落地表
@@ -202,11 +202,11 @@ def build_runtime_plugin_mapping(repo, npm_by_id, official_clients):
 
         if official is not None:
             equal = official["clientSha256"] == file_sha
-            disposition = "回官方" if equal else "packages_rs"
+            disposition = "回官方" if equal else "dsh-rs"
             basis = (
                 "npm %s 有同名 ./client 出口（%s，sha256 相同 → rs 未改，回官方）" % (official["version"], official["clientFile"])
                 if equal else
-                "npm %s 有同名 ./client 出口（%s，sha256 不同 → rs 覆盖版差异入 packages_rs，官方原文留 dsh/）"
+                "npm %s 有同名 ./client 出口（%s，sha256 不同 → rs 兼容改动落在 dsh-rs/，差异登记 docs/p0/dsh-rs-diff.json，官方原文留 dsh/）"
                 % (official["version"], official["clientFile"])
             )
             official_pkg = entry_id
@@ -215,8 +215,8 @@ def build_runtime_plugin_mapping(repo, npm_by_id, official_clients):
             basis = RETIRED_IDS[entry_id]
             official_pkg = "-"
         else:
-            disposition = "packages_origin"
-            basis = "npm %s 的 390 个 @deepseek-ai 包中无同名 ./client（rs 私有功能）→ 入 packages_origin" % OFFICIAL_VERSION
+            disposition = "dsh-rs-origin"
+            basis = "npm %s 的 390 个 @deepseek-ai 包中无同名 ./client（rs 私有功能）→ 入 dsh-rs-origin" % OFFICIAL_VERSION
             official_pkg = "-"
 
         declared = list(entries.get(entry_id, {}).get("inject") or [])
@@ -325,11 +325,11 @@ def main():
     write_json(os.path.join(out_dir, "runtime-plugins-mapping.json"), {
         "schema": "dsh-rs-p0-runtime-plugins-mapping@1",
         "officialVersion": OFFICIAL_VERSION,
-        "dispositions": ["回官方", "packages_rs", "packages_origin", "退役"],
+        "dispositions": ["回官方", "dsh-rs", "dsh-rs-origin", "退役"],
         "total": len(mapping),
         "summary": {
             d: sum(1 for r in mapping if r["disposition"] == d)
-            for d in ["回官方", "packages_rs", "packages_origin", "退役"]
+            for d in ["回官方", "dsh-rs", "dsh-rs-origin", "退役"]
         },
         "rows": mapping,
     })
@@ -338,10 +338,10 @@ def main():
     lines.append("# P0-A ① runtime-plugins 38 文件逐文件映射表\n")
     lines.append("- 官方基准：deepseek-harness **%s**（`npm @deepseek-ai/*` 390 包，其中含 `lib/client.js` 的 114 包）\n" % OFFICIAL_VERSION)
     lines.append("- 生成方式：`python3 tools/p0/build_p0_model.py`（可重复运行，结果幂等）\n")
-    lines.append("- 处置口径（最终方案 v2）：官方存在且未改 → **回官方**；官方存在但 rs 改过 → **packages_rs**（差异层）；官方没有 → **packages_origin**；rc.2 已改名/移除 → **退役**\n")
-    counts = {d: sum(1 for r in mapping if r["disposition"] == d) for d in ["回官方", "packages_rs", "packages_origin", "退役"]}
-    lines.append("- 统计：共 %d 个文件 ｜ 回官方 %d ｜ packages_rs %d ｜ packages_origin %d ｜ 退役 %d\n" % (
-        len(mapping), counts["回官方"], counts["packages_rs"], counts["packages_origin"], counts["退役"]))
+    lines.append("- 处置口径（目录模型）：官方存在且未改 → **回官方**；官方存在但 rs 改过 → **dsh-rs**（改动落在 `dsh-rs/`，差异登记 `docs/p0/dsh-rs-diff.json`）；官方没有 → **dsh-rs-origin**；rc.2 已改名/移除 → **退役**\n")
+    counts = {d: sum(1 for r in mapping if r["disposition"] == d) for d in ["回官方", "dsh-rs", "dsh-rs-origin", "退役"]}
+    lines.append("- 统计：共 %d 个文件 ｜ 回官方 %d ｜ dsh-rs %d ｜ dsh-rs-origin %d ｜ 退役 %d\n" % (
+        len(mapping), counts["回官方"], counts["dsh-rs"], counts["dsh-rs-origin"], counts["退役"]))
     lines.append("\n| # | 文件 | 模块 id | 处置 | 依据 | inject 依赖核验 | 对应官方包 |")
     lines.append("|---|---|---|---|---|---|---|")
     for i, r in enumerate(mapping, 1):

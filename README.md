@@ -17,6 +17,9 @@
 
 | 路径 | 内容 |
 |---|---|
+| `dsh/` | 官方 deepseek-harness 0.4.0-rc.2 只读基线（`packages/`、`vendor/`、`scripts/`、`patches/`、`apps/` 与根构建配置；不得修改，树哈希见 `docs/p0/dsh-baseline.json`） |
+| `dsh-rs/` | 从 `dsh/` 复制的 rs 兼容工作副本：rs 对官方包的兼容改动都在这里改，相对 `dsh/` 的差异须登记 `docs/p0/dsh-rs-diff.json` |
+| `dsh-rs-origin/` | 非官方增强插件唯一归属（`plugins/` 8 个内置插件与 rs 私有 runtime 插件；P0-A 阶段仅规则说明） |
 | `web/` | Vite 前端工程：`src/`（入口与 runtime-plugins 源码）、`scripts/`（`build.mjs` 完整构建、`build-runtime-plugins.mjs`）、`public/`、`lib/`、`stress-tests/`；编译产物统一写到仓库根 `dist/web/`（不入库） |
 | `vendor/deepseek-harness/` | 官方 deepseek-harness 前端依赖包源码快照（来源与清单见 `SNAPSHOT.md`）：8 个客户端包（`packages/client/*`）+ 内核包（`vendor/*`）+ 预编译基线插件（`prebuilt/plugins/`）。`web/vite.config.ts` 的别名全部指向这里，构建不再依赖仓库外的官方检出 |
 | `dist/` | 所有编译产物，每个一个目录（不入库）：`dist/web/`（前端成品：`index.html`、`assets/`、`plugins/`）、`dist/bundle/`（`dsh-js-bundle-v<version>.tar.gz` 与 `SHA256SUMS.txt`） |

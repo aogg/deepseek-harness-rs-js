@@ -36,11 +36,10 @@
 | 目录 | 角色 | 约束 |
 |---|---|---|
 | `dsh/` | 官方 0.4.0-rc.2 基线（只读）：官方 `packages/`、`vendor/`、`scripts/`、`patches/`、`apps/` 与根构建配置（`package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`tsconfig*.json`、`tsdown.config.ts`、`LICENSE`） | **不得修改**；树哈希记录在 `docs/p0/dsh-baseline.json`，升级对比的旧基线 |
-| `dsh-rs/` | 从 `dsh/` 完整复制的 **rs 兼容工作副本**：rs 对官方包的兼容改动都在这里改 | 相对 `dsh/` 的每处改动必须登记到 `docs/p0/dsh-rs-diff.json` 的 `allowedDiffs`，否则 `check:p0` 失败 |
-| `packages_rs/` | rs 差异覆盖层：镜像路径只放差异文件，构建解析优先 `packages_rs/` → `dsh-rs/` | 整文件覆盖；改名/新增必须带上游版本＋sha256 旁路台账 |
-| `packages_origin/` | 非官方自带增强插件唯一归属（`plugins/` 8 个、rs 私有 runtime 插件） | id 不占官方 id；保持 dsh/cordis 格式 |
+| `dsh-rs/` | 从 `dsh/` 完整复制的 **rs 兼容工作副本**：rs 对官方包的兼容改动都在这里改（不再设单独的差异覆盖层） | 相对 `dsh/` 的每处改动必须登记到 `docs/p0/dsh-rs-diff.json` 的 `allowedDiffs`，否则 `check:p0` 失败 |
+| `dsh-rs-origin/` | 非官方自带增强插件唯一归属（`plugins/` 8 个、rs 私有 runtime 插件） | id 不占官方 id；保持 dsh/cordis 格式 |
 
-- 构建只消费 `dsh-rs/`、`packages_rs/`、`packages_origin/`；**不得引用官方只读基线 `dsh/`**，也不得引用已废弃的 `packages_ds`（构建侧 grep 门禁）。
+- 构建只消费 `dsh-rs/`、`dsh-rs-origin/`；**不得引用官方只读基线 `dsh/`**，也不得引用已废弃的 `packages_ds`、`packages_rs`、`packages_origin`（构建侧 grep 门禁）。
 - `dsh-rs/` 初始必须与 `dsh/` 逐字节相等（`check:p0` 校验未登记差异）；改动前先登记再落改动。
 
 ### 升级流程（固定顺序，先 diff 旧基线再替换）
@@ -50,7 +49,7 @@
 3. 用新官方 rc 更新 `dsh/`（packages/vendor/scripts/patches/apps/根配置）。
 4. 以新 `dsh/` 重建 `dsh-rs/`，逐文件重套旧 `dsh-rs/` 已登记差异并复核（上游 hash 变化的差异强制复核）。
 5. 重跑 `python3 tools/p0/build_p0_model.py` 刷新 `docs/p0/`（npm 114 包清单＋38 文件映射＋壳层 8 包来源＋基线哈希）。
-6. 回归 `packages_origin/`；`npm run check:p0` → `npm run build` → Playwright Trace E2E。
+6. 回归 `dsh-rs-origin/`；`npm run check:p0` → `npm run build` → Playwright Trace E2E。
 7. 在 `UPGRADE_LOG.md` 记一笔（含改名/删除包清单）。
 
 ### P0-A 交付物（`docs/p0/`）

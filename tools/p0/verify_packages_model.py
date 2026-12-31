@@ -2,13 +2,15 @@
 # -*- coding: utf-8 -*-
 """P0-A 模型校验（deepseek-harness-rs-js）。
 
-校验最终方案 v2 的目录模型与三件前置交付物，任一不满足直接非零退出：
+校验目录模型与 P0-A 前置交付物，任一不满足直接非零退出：
   1. dsh/（官方 0.4.0-rc.2 基线，只读）与 docs/p0/dsh-baseline.json 记录的树哈希一致；
   2. dsh-rs/（从 dsh/ 复制而来的 rs 兼容工作副本）== dsh/ 逐字节一致（rs 兼容改动必须登记在
      docs/p0/dsh-rs-diff.json 的 allowedDiffs 里，未登记的差异视为失败）；
   3. docs/p0/npm-client-manifest.json 权威清单 total==114 且每包 sha256 与 npm 产物一致；
   4. docs/p0/runtime-plugins-mapping.json 恰好覆盖 web/src/runtime-plugins/ 下全部 .js 文件；
-  5. 构建侧 grep 门禁：构建脚本不得引用 packages_ds / 官方基线 dsh/（只能消费 dsh-rs/、packages_rs/、packages_origin/）。
+  5. 构建侧 grep 门禁：构建脚本不得引用 packages_ds / packages_rs / packages_origin / 官方基线 dsh/
+     （只能消费 dsh-rs/、dsh-rs-origin/）；
+  6. 目录模型门禁：dsh-rs-origin/ 必须存在，已废弃的 packages_rs/、packages_origin/ 不得残留。
 
 用法：python3 tools/p0/verify_packages_model.py [--npm-dir <官方 npm @deepseek-ai 目录>]
 """
@@ -33,7 +35,7 @@ BUILD_SCAN_TARGETS = [
     "package.json",
     "web/package.json",
 ]
-FORBIDDEN_BUILD_TOKENS = ["packages_ds"]
+FORBIDDEN_BUILD_TOKENS = ["packages_ds", "packages_rs", "packages_origin"]
 IGNORED_DIRS = {".git", "node_modules", "__pycache__"}
 
 
@@ -164,7 +166,7 @@ def main():
         if extra:
             failures.append("runtime-plugins 映射表有多余行（文件已不存在）：%s" % ", ".join(extra))
         for r in rows:
-            if r.get("disposition") not in ("回官方", "packages_rs", "packages_origin", "退役"):
+            if r.get("disposition") not in ("回官方", "dsh-rs", "dsh-rs-origin", "退役"):
                 failures.append("非法处置：%s %s" % (r.get("file"), r.get("disposition")))
 
     # 5) 构建侧 grep 门禁
@@ -188,6 +190,14 @@ def main():
                             hits.append("%s 含 %s" % (relp, token))
     if hits:
         failures.append("构建侧 grep 门禁命中：%s" % "; ".join(hits[:10]))
+
+    # 6) 目录模型门禁：dsh-rs-origin/ 必须存在，废弃目录不得残留
+    deprecated_dirs = [d for d in ("packages_rs", "packages_origin") if os.path.isdir(os.path.join(REPO, d))]
+    if deprecated_dirs:
+        failures.append(
+            "存在已废弃目录：%s（packages_rs 已取消；packages_origin 已改名 dsh-rs-origin）" % ", ".join(deprecated_dirs))
+    if not os.path.isdir(os.path.join(REPO, "dsh-rs-origin")):
+        failures.append("缺少 dsh-rs-origin/ 非官方增强插件目录")
 
     summary = {
         "ok": not failures,

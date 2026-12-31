@@ -111,6 +111,9 @@ dsh web --port 58080 \
 
 | 路径 | 说明 |
 |---|---|
+| `dsh/` | 官方 deepseek-harness 0.4.0-rc.2 只读基线（升级对比用旧基线，不得修改；树哈希见 `docs/p0/dsh-baseline.json`） |
+| `dsh-rs/` | 从 `dsh/` 复制的 rs 兼容工作副本：rs 对官方包的兼容改动都在这里改，相对 `dsh/` 的差异须登记 `docs/p0/dsh-rs-diff.json` |
+| `dsh-rs-origin/` | 非官方增强插件唯一归属（`plugins/` 8 个内置插件与 rs 私有 runtime 插件；P0-A 阶段仅规则说明） |
 | `web/` | Vite 前端工程（`vite.config.ts`）。根目录 `npm run build`（=`npm run build --workspace web`：`vite build` 输出到 `dist/web/`，再铺预编译基线插件、叠加 runtime-plugins 覆盖、构建侧栏 vendor 资源、打可选插件启动补丁并自检插件声明资源）、`npm run dev --prefix web`、`npm run watch --prefix web`；构建产物在 `dist/web/`，不入库（`.gitignore` 忽略） |
 | `vendor/deepseek-harness/` | 官方 deepseek-harness 前端依赖包源码快照（`packages/client/*` 8 个包 + `vendor/*` 内核包 + `prebuilt/plugins/` 预编译基线插件），来源见 `SNAPSHOT.md`；`web/vite.config.ts` 别名直接指向这里的源码 |
 | `dist/` | 所有编译产物统一目录（不入库）：`dist/web/`（前端成品）、`dist/bundle/`（JS 归档包与 `SHA256SUMS.txt`）、`dist/build/sidebar/`（侧栏资源构建用的隔离依赖树，首次 `npm run build` 自动按 `vendor-src` 锁文件 `npm ci`） |

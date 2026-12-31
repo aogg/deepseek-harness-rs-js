@@ -12,9 +12,6 @@
       "path": "../../util/brand"
     },
     {
-      "path": "../../../native/system/packages/entry"
-    },
-    {
       "path": "../../../vendor/cosmokit"
     },
     {

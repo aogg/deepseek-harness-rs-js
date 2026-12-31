@@ -88,26 +88,48 @@ function verifyBundledPluginAssets() {
   }
 }
 
-console.log('[1/6] vite build (官方包源码：vendor/deepseek-harness) -> dist/web');
+function filterOfficialConflicts() {
+  const officialPath = path.join(repoRoot, 'plugins/official-plugins.json');
+  if (!fs.existsSync(officialPath)) return;
+  const official = new Set(JSON.parse(fs.readFileSync(officialPath, 'utf8')).entries.map((e) => e.name));
+  const manifestPath = path.join(distWeb, 'plugins', 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const removed = [];
+  manifest.entries = manifest.entries.filter((entry) => {
+    if (!official.has(entry.id)) return true;
+    removed.push(entry.id);
+    return false;
+  });
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + String.fromCharCode(10));
+  console.log(`  官方优先：${removed.length} 条同 id 静态条目改由官方包动态提供（${removed.join(', ') || '无'}）`);
+}
+
+console.log('[1/8] vite build (官方包源码：vendor/deepseek-harness) -> dist/web');
 await build({ root: webRoot, configFile: path.join(webRoot, 'vite.config.ts'), logLevel: 'info' });
 
-console.log('[2/6] stage 预编译基线插件 -> dist/web/plugins');
+console.log('[2/8] stage 预编译基线插件 -> dist/web/plugins');
 fs.mkdirSync(path.join(distWeb, 'plugins'), { recursive: true });
 for (const name of fs.readdirSync(prebuilt)) {
   fs.copyFileSync(path.join(prebuilt, name), path.join(distWeb, 'plugins', name));
 }
 
-console.log('[3/6] 叠加 runtime-plugins 覆盖并重写 manifest');
+console.log('[3/8] 叠加 runtime-plugins 覆盖并重写 manifest');
 execFileSync(process.execPath, [path.join(webRoot, 'scripts/build-runtime-plugins.mjs')], { stdio: 'inherit' });
 
-console.log('[4/6] 构建侧栏 vendor 资源（tools/build_sidebar_assets.py）-> plugins/dsh-sidebar-workbench-suite/lib + dist/web/plugins/docx-preview-runtime.js');
+console.log('[4/8] 构建侧栏 vendor 资源（tools/build_sidebar_assets.py）-> plugins/dsh-sidebar-workbench-suite/lib + dist/web/plugins/docx-preview-runtime.js');
 ensureSidebarDependencies();
 execFileSync('python3', [path.join(repoRoot, 'tools/build_sidebar_assets.py'), '--node-modules', sidebarModules], { stdio: 'inherit' });
 
-console.log('[5/6] 给壳 bundle 打可选插件启动补丁（tools/patch_optional_plugin_boot.py）');
+console.log('[5/8] 给壳 bundle 打可选插件启动补丁（tools/patch_optional_plugin_boot.py）');
 execFileSync('python3', [path.join(repoRoot, 'tools/patch_optional_plugin_boot.py')], { stdio: 'inherit' });
 
-console.log('[6/6] 自检内置插件声明的客户端资源');
+console.log('[6/8] 重建官方插件包（dsh-rs 源码重建产物）-> plugins/@deepseek-ai__* + plugins/official-plugins.json');
+execFileSync('python3', [path.join(repoRoot, 'tools/stage_official_plugins.py')], { stdio: 'inherit' });
+
+console.log('[7/8] 官方优先：移除与官方包同 id 的静态 manifest 条目');
+filterOfficialConflicts();
+
+console.log('[8/8] 自检内置插件声明的客户端资源');
 verifyBundledPluginAssets();
 
 console.log(`构建完成：${path.relative(repoRoot, distWeb)}/`);

@@ -692,7 +692,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @esbuild/win32-x64 0.25.10
+## @esbuild/linux-x64 0.25.10
 
 License: MIT
 
@@ -1146,7 +1146,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @napi-rs/canvas-win32-x64-msvc 1.0.9
+## @napi-rs/canvas-linux-x64-gnu 1.0.9
+
+License: MIT
+
+## @napi-rs/canvas-linux-x64-musl 1.0.9
 
 License: MIT
 

@@ -24,3 +24,10 @@ AGENTS.local.md
 
 # Embedded runtime dependencies for the standalone Node plugin host
 !runtime-js/plugin-host/vendor/node_modules/
+
+# dsh-rs 官方源码重建产物（pnpm build:lib 生成，不入库）
+/dsh-rs/**/lib/
+
+# 官方插件包 staging 产物（build:official-plugins 生成，不入库）
+/plugins/@deepseek-ai__*/
+/plugins/official-plugins.json

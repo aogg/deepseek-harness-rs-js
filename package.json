@@ -11,6 +11,7 @@
     "build": "npm run build --workspace web",
     "build:web": "npm run build --workspace web",
     "build:runtime-plugins": "npm run build:runtime-plugins --workspace web",
+    "build:official-plugins": "python3 tools/stage_official_plugins.py",
     "test": "node tests/e2e/specs/dsh-rs/web/js-root-flow.spec.cjs",
     "bundle": "python3 tools/stage_js_bundle.py",
     "p0:model": "python3 tools/p0/build_p0_model.py",

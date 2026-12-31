@@ -1,5 +1,12 @@
 {
  "schema": "dsh-rs-p0-dsh-rs-diff@1",
- "note": "dsh-rs/ 相对官方只读基线 dsh/ 的已登记差异文件（相对路径，/ 分隔）。新增/修改 dsh-rs/ 里的文件前先登记到这里，check:p0 会校验未登记差异。",
- "allowedDiffs": []
+ "note": "dsh-rs/ 相对官方只读基线 dsh/ 的已登记差异文件（相对路径，/ 分隔）。新增/修改 dsh-rs/ 里的文件前先登记到这里，check:p0 会校验未登记差异。 说明：dsh-rs 快照未包含官方 native/ 目录，移除 4 个包 tsconfig 对 native/system/packages/entry 的悬空引用（其余差异按 RULES 登记）。",
+ "allowedDiffs": [
+  "packages/sandbox/sandbox-local/tsconfig.json",
+  "packages/session/session-persistence-jsonl/tsconfig.json",
+  "packages/session/session-persistence-sqlite/tsconfig.json",
+  "packages/shell/bash-sandbox/tsconfig.json",
+  "tsconfig.base.json",
+  "tsconfig.host.json"
+ ]
 }

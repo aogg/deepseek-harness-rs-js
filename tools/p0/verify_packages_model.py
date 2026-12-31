@@ -37,6 +37,9 @@ BUILD_SCAN_TARGETS = [
 ]
 FORBIDDEN_BUILD_TOKENS = ["packages_ds", "packages_rs", "packages_origin"]
 IGNORED_DIRS = {".git", "node_modules", "__pycache__"}
+# dsh-rs/ 的官方源码重建产物（PNPM 构建生成，不属于源码差异）
+GENERATED_DIRS = {".git", "lib", "dist", ".turbo", "node_modules", "__pycache__"}
+GENERATED_SUFFIXES = (".tsbuildinfo",)
 
 
 def read_json(path):
@@ -75,8 +78,10 @@ def tree_digest(root):
 def tree_entries(root):
     out = {}
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in IGNORED_DIRS)
+        dirnames[:] = sorted(d for d in dirnames if d not in GENERATED_DIRS)
         for fn in sorted(filenames):
+            if fn.endswith(GENERATED_SUFFIXES):
+                continue
             full = os.path.join(dirpath, fn)
             rel = os.path.relpath(full, root).replace(os.sep, "/")
             out[rel] = sha256_file(full)

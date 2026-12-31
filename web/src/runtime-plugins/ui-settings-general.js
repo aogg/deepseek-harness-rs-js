@@ -1185,12 +1185,29 @@ window.__ModuleLoader__.load({
             } else registerMemorySection();
 
             ctx.slots.inject("settings.section",()=>ctx.slots.register({name:"settings.section",id:"computer-permissions",order:26,label:"应用权限"},ComputerPermissionsSection));
-			ctx.slots.inject("settings.section", () => ctx.slots.register({
+            const registerSecuritySection = () => ctx.slots.inject("settings.section", () => ctx.slots.register({
 				name: "settings.section",
 				id: "security",
 				order: 25,
 				label: "安全盾"
 			}, () => (0, react_jsx_runtime.jsx)(SecuritySection, { api: connection.api })));
+            if (memoryScopeService && typeof memoryScopeService.bind === "function" && memoryHasRemote) {
+                const securityScope = memoryScopeService.bind({ namespace: "security" });
+                ctx.effect(() => {
+                    let offSection = null;
+                    const register = () => { if (offSection === null) offSection = registerSecuritySection(); };
+                    const unregister = () => { const off = offSection; offSection = null; if (typeof off === "function") off(); };
+                    const sync = () => {
+                        const snapshot = securityScope.getSnapshot();
+                        if (snapshot?.value?.enabled === false) unregister(); else register();
+                    };
+                    sync();
+                    const offScope = securityScope.subscribe(sync);
+                    const onSaved = () => { if (typeof securityScope.load === "function") securityScope.load(); };
+                    window.addEventListener("dsh:plugin-settings-saved", onSaved);
+                    return () => { offScope(); window.removeEventListener("dsh:plugin-settings-saved", onSaved); unregister(); };
+                }, "ui-settings-general: security plugin switch");
+            } else registerSecuritySection();
 		}
 		//#endregion
 		exports.SubagentDefaultsSection = SubagentSection;

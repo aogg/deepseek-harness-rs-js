@@ -858,6 +858,40 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		/**
+		* Render the security shield card.
+		* @param props - locale copy, the card snapshot, and its form actions.
+		* @returns the card.
+		*/
+		function SecurityCard(props) {
+			const { t } = props;
+			const state = props.useSecurityCard((snapshot) => snapshot);
+			return (0, react_jsx_runtime.jsx)(PluginCard, {
+				t,
+				titleKey: "securityTitle",
+				descriptionKey: "securityDescription",
+				initialOpen: props.initialOpen,
+				state,
+				onSave: props.save,
+				onDiscard: props.discard,
+				children: (0, react_jsx_runtime.jsx)(BooleanField, {
+					id: "plugin-config-security-enabled",
+					label: t("securityEnabled"),
+					hint: t("securityEnabledHint"),
+					overriddenLabel: t("overridden"),
+					resetLabel: t("reset"),
+					checked: state.enabled.text === "true",
+					overridden: state.enabled.overridden,
+					disabled: !state.writable,
+					onToggle: (checked) => {
+						props.edit("enabled", checked ? "true" : "false");
+					},
+					onReset: () => {
+						props.resetField("enabled");
+					}
+				})
+			});
+		}
 		//#endregion
 		//#region lib/types/client/card-form.js
 		/**
@@ -1480,6 +1514,36 @@ window.__ModuleLoader__.load({
 			}
 		};
 		//#endregion
+		//#region lib/types/client/security-card-controller.js
+		/** Namespace of the security shield plugin switch. */
+		const SECURITY_NS = "security";
+		/** Bridges the `security` scope onto the security shield card's staged form. */
+		var SecurityCardController = class {
+			form;
+			store;
+			/** @param scope - the bound settings scope for the `security` namespace. */
+			constructor(scope) {
+				this.form = new CardForm(scope, [booleanField("enabled")]);
+				this.store = this.form.bind(() => this.projection());
+			}
+			projection() {
+				return {
+					...this.form.shell(),
+					enabled: this.form.field("enabled")
+				};
+			}
+			/**
+			* Build the face the card's slot registration injects.
+			* @returns the card's snapshot and its form actions.
+			*/
+			inject() {
+				return {
+					hooks: { securityCard: this.store },
+					...this.form.actions()
+				};
+			}
+		};
+		//#endregion
 		//#region lib/types/client/locales.js
 		/** Locale bundles for the plugin configuration section and its plugin cards. */
 		/** English copy. */
@@ -1536,7 +1600,11 @@ window.__ModuleLoader__.load({
 			teamTitle: "Collaboration",
 			teamDescription: "Named teammates sharing a task board and peer mailbox.",
 			teamEnabled: "Enable collaboration",
-			teamEnabledHint: "When off, hides the collaboration controls and the agent_team tool, and stops team prompt guidance."
+			teamEnabledHint: "When off, hides the collaboration controls and the agent_team tool, and stops team prompt guidance.",
+			securityTitle: "Security shield",
+			securityDescription: "Controls how tools are approved before they run.",
+			securityEnabled: "Enable security shield",
+			securityEnabledHint: "When off, hides the Security shield settings page and disables approval timeout, unattended policy, sensitive path, outside-workspace write, credential and destructive command checks."
 		};
 		/** Simplified Chinese copy. */
 		const zh = {
@@ -1592,7 +1660,11 @@ window.__ModuleLoader__.load({
 			teamTitle: "协作",
 			teamDescription: "共享任务板与同伴信箱的命名队友。",
 			teamEnabled: "启用协作",
-			teamEnabledHint: "关闭后隐藏协作入口与 agent_team 工具，并停止协作提示注入。"
+			teamEnabledHint: "关闭后隐藏协作入口与 agent_team 工具，并停止协作提示注入。",
+			securityTitle: "安全盾",
+			securityDescription: "控制工具在执行前如何审批。",
+			securityEnabled: "启用安全盾",
+			securityEnabledHint: "关闭后隐藏“安全盾”设置页，并停用审批超时、无人确认、敏感路径、工作区外写入、凭据与破坏性命令等安全策略。"
 		};
 		//#endregion
 		//#region lib/types/client/index.js
@@ -1634,6 +1706,7 @@ window.__ModuleLoader__.load({
 			const memory = new MemoryCardController(ctx.settingsScope.bind({ namespace: MEMORY_NS }));
 			const schedule = new ScheduleCardController(ctx.settingsScope.bind({ namespace: SCHEDULE_NS }));
 			const team = new TeamCardController(ctx.settingsScope.bind({ namespace: TEAM_NS }));
+			const security = new SecurityCardController(ctx.settingsScope.bind({ namespace: SECURITY_NS }));
 			ctx.effect(() => ctx.remote.$on("credentials/updated", (ref) => {
 				webSearch.refreshCredential(ref);
 			}), "ui-settings-plugins: credential invalidations");
@@ -1721,6 +1794,7 @@ window.__ModuleLoader__.load({
 				"feedback-delivery": { label: "反馈投递", desc: "把会话反馈整理为可审阅的提交包，并投递到配置的接收端。", Art: PmArtDefault },
 				"schedule": { label: "自动化任务", desc: "按计划自动运行任务或发送提醒。", Art: PmArtDefault },
 				"team": { label: "协作", desc: "共享任务板与同伴信箱的命名队友。", Art: PmArtDefault },
+				"security": { label: "安全盾", desc: "控制工具在执行前如何审批。", Art: PmArtDefault },
 				"dsh-better-sidebar": { label: "侧边栏增强", desc: "扩展侧边栏的布局与快捷操作。", Art: PmArtDefault },
 				"computer-use": { label: "Computer Use", desc: "让智能体查看并操作远程设备桌面。", Art: PmArtDefault }
 			};
@@ -2019,6 +2093,13 @@ window.__ModuleLoader__.load({
 					locale: NS,
 					inject: () => team.inject()
 				}, (props) => props && props.selectedId === "team" ? react.createElement(TeamCard, props) : null);
+				yield ctx.slots.register({
+					name: "plugin-center.setting",
+					id: "security",
+					order: 70,
+					locale: NS,
+					inject: () => security.inject()
+				}, (props) => props && props.selectedId === "security" ? react.createElement(SecurityCard, props) : null);
 			});
 			ctx.slots.inject("settings.plugin.item", function* () {
 				yield ctx.slots.register({
@@ -2070,6 +2151,13 @@ window.__ModuleLoader__.load({
 					locale: NS,
 					inject: () => team.inject()
 				}, TeamCard);
+				yield ctx.slots.register({
+					name: "settings.plugin.item",
+					id: "security",
+					order: 70,
+					locale: NS,
+					inject: () => security.inject()
+				}, SecurityCard);
 			});
 		}
 		//#endregion

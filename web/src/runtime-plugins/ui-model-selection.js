@@ -347,6 +347,18 @@ window.__ModuleLoader__.load({
         }
 		/** Bound `context-compaction` settings once the settings service exists. */
 		const contextSettingsHolder = { current: null, listeners: new Set() };
+		/** Bound `agent-teams` settings: the collaboration plugin switch gates the team option. */
+		const teamSettingsHolder = { current: null, listeners: new Set() };
+		function useTeamPluginEnabled() {
+			return (0, react.useSyncExternalStore)((listener) => {
+				teamSettingsHolder.listeners.add(listener);
+				const inner = teamSettingsHolder.current?.subscribe(listener);
+				return () => {
+					teamSettingsHolder.listeners.delete(listener);
+					if (typeof inner === "function") inner();
+				};
+			}, () => teamSettingsHolder.current?.getSnapshot()?.value?.enabled === true);
+		}
 		const DEFAULT_COMPACT_THRESHOLD = .8;
 		const noProjection = () => void 0;
 		/** Usage and the automatic compaction threshold of the current model. */
@@ -409,6 +421,7 @@ window.__ModuleLoader__.load({
 			] });
 		}
 		function ModelSelect({ locked, available, directory, load, select, t, useProjection, compact, setTeamEnabled }) {
+			const teamPluginEnabled = useTeamPluginEnabled();
 			const state = (0, react.useSyncExternalStore)((fn) => directory.subscribe(fn), () => directory.getSnapshot());
 			const [open, setOpen] = (0, react.useState)(false);
 			const [pane, setPane] = (0, react.useState)("root");
@@ -428,6 +441,8 @@ window.__ModuleLoader__.load({
 					else setTeamEnabledState(next);
 				}, (error) => setTeamError(t("team.failed", { message: error instanceof Error ? error.message : String(error) }))).finally(() => setTeamPending(false));
 			};
+			(0, react.useEffect)(() => { if (!teamPluginEnabled) setTeamEnabledState(false); }, [teamPluginEnabled]);
+			(0, react.useEffect)(() => { if (!teamPluginEnabled) setPane((current) => current === "team" ? "root" : current); }, [teamPluginEnabled]);
 			const triggerRef = (0, react.useRef)(null);
 			const itemRefs = (0, react.useRef)([]);
 			const id = (0, react.useId)();
@@ -643,7 +658,7 @@ window.__ModuleLoader__.load({
 									}),
 									(0, react_jsx_runtime.jsx)(DshModelChevron, { dir: "right", className: ModelSelect_module_css_default.cellChevron })
 								]
-							}), (0, react_jsx_runtime.jsxs)("button", {
+							}), teamPluginEnabled && (0, react_jsx_runtime.jsxs)("button", {
 								ref: itemRef(),
 								type: "button",
 								role: "menuitem",
@@ -737,7 +752,7 @@ window.__ModuleLoader__.load({
 									children: t(choices.length === 0 ? "empty.models" : "search.empty")
 								})
 							] }),
-							pane === "team" && (0, react_jsx_runtime.jsxs)("div", { className: "dshTeamMenuPane", "data-model-menu-team": true, children: [
+							pane === "team" && teamPluginEnabled && (0, react_jsx_runtime.jsxs)("div", { className: "dshTeamMenuPane", "data-model-menu-team": true, children: [
 								(0, react_jsx_runtime.jsxs)("label", { className: "dshTeamMenuRow", children: [
 									(0, react_jsx_runtime.jsx)("span", { className: "dshTeamMenuLabel", children: t("team.label") }),
 									(0, react_jsx_runtime.jsx)("input", { type: "checkbox", role: "switch", checked: teamEnabled, disabled: locked || teamPending, "aria-label": t("team.label"), onChange: (event) => toggleTeam(event.target.checked) })
@@ -1002,10 +1017,14 @@ window.__ModuleLoader__.load({
 			});
 			ctx.inject(["settingsScope"], (scope) => {
 				contextSettingsHolder.current = scope.settingsScope.bind({ namespace: "context-compaction", decode: (value) => ({ thresholds: value?.thresholds !== null && typeof value?.thresholds === "object" ? value.thresholds : {} }) });
+				teamSettingsHolder.current = scope.settingsScope.bind({ namespace: "agent-teams" });
 				for (const listener of [...contextSettingsHolder.listeners]) listener();
+				for (const listener of [...teamSettingsHolder.listeners]) listener();
 				scope.effect(() => () => {
 					contextSettingsHolder.current = null;
+					teamSettingsHolder.current = null;
 					for (const listener of [...contextSettingsHolder.listeners]) listener();
+					for (const listener of [...teamSettingsHolder.listeners]) listener();
 				}, "ui-model-selection: context settings");
 			});
 			ctx.inject(["slots", "modelDirectories"], (scope) => {

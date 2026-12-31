@@ -551,7 +551,19 @@ class ClientModuleRegistry {
     const scanned = discoverClientPackages({ profileDir: this.profileDir, entries: this.entries })
     const next = new Map()
     this.errors = scanned.errors.slice()
+    // 禁用插件（plugins.json disabled:true）不进入 Web 启动图与 combo 资源。
+    const disabledIds = new Set()
+    for (const entry of Array.isArray(this.entries) ? this.entries : []) {
+      if (!entry || entry.disabled !== true) continue
+      for (const key of [entry.id, entry.name, entry.package]) {
+        if (typeof key === 'string' && key.length > 0) {
+          disabledIds.add(key)
+          if (key.includes('/')) disabledIds.add(key.split('/').pop())
+        }
+      }
+    }
     for (const pkg of scanned.packages) {
+      if (disabledIds.has(pkg.id) || disabledIds.has(pkg.id.replace(/^@[^/]+\//, ''))) continue
       let baseline
       let rev
       try {

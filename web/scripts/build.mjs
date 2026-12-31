@@ -1,5 +1,5 @@
 // 前端完整构建入口（rs-js 根目录：npm run build --prefix web）：
-//   1) vite build：用 vendor/deepseek-harness/ 里的官方包源码编译前端壳 → dist/web（index.html、assets/）
+//   1) 官方 rc.2 壳构建：在 dsh-rs 里执行 pnpm --filter @deepseek-ai/dsh-web-frontend run build，复制 apps/web/dist → dist/web（index.html、assets/）
 //   2) 铺官方预编译基线插件：vendor/deepseek-harness/prebuilt/plugins/* → dist/web/plugins/
 //   3) 叠加 web/src/runtime-plugins 覆盖并重写 plugins/manifest.json
 //   4) 从 vendor-src 构建侧栏 vendor 资源 → plugins/dsh-sidebar-workbench-suite/lib/ 与 dist/web/plugins/docx-preview-runtime.js
@@ -104,13 +104,32 @@ function filterOfficialConflicts() {
   console.log(`  官方优先：${removed.length} 条同 id 静态条目改由官方包动态提供（${removed.join(', ') || '无'}）`);
 }
 
-console.log('[1/8] vite build (官方包源码：vendor/deepseek-harness) -> dist/web');
-await build({ root: webRoot, configFile: path.join(webRoot, 'vite.config.ts'), logLevel: 'info' });
+console.log('[1/8] 官方 rc.2 前端壳构建（dsh-rs/apps/web：pnpm --filter @deepseek-ai/dsh-web-frontend run build）-> dist/web');
+const officialRepo = path.join(repoRoot, 'dsh-rs');
+const officialShellDist = path.join(officialRepo, 'apps', 'web', 'dist');
+execFileSync(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['--filter', '@deepseek-ai/dsh-web-frontend', 'run', 'build'], {
+  cwd: officialRepo,
+  env: { ...process.env },
+  shell: process.platform === 'win32',
+  stdio: 'inherit',
+});
+if (!fs.existsSync(officialShellDist)) {
+  console.error(`官方前端壳构建产物缺失：${officialShellDist}`);
+  process.exit(1);
+}
+fs.rmSync(distWeb, { recursive: true, force: true });
+fs.mkdirSync(distWeb, { recursive: true });
+fs.cpSync(officialShellDist, distWeb, { recursive: true });
 
 console.log('[2/8] stage 预编译基线插件 -> dist/web/plugins');
 fs.mkdirSync(path.join(distWeb, 'plugins'), { recursive: true });
-for (const name of fs.readdirSync(prebuilt)) {
-  fs.copyFileSync(path.join(prebuilt, name), path.join(distWeb, 'plugins', name));
+if (fs.existsSync(prebuilt)) {
+  for (const name of fs.readdirSync(prebuilt)) {
+    fs.copyFileSync(path.join(prebuilt, name), path.join(distWeb, 'plugins', name));
+  }
+}
+if (!fs.existsSync(path.join(distWeb, 'plugins', 'manifest.json'))) {
+  fs.writeFileSync(path.join(distWeb, 'plugins', 'manifest.json'), JSON.stringify({ entries: [], dependencies: {} }, null, 2) + '\n');
 }
 
 console.log('[3/8] 叠加 runtime-plugins 覆盖并重写 manifest');

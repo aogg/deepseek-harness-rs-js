@@ -152,6 +152,23 @@ def collect_entries() -> tuple[list[dict], dict]:
     return entries, {"stats": stats, "problems": problems}
 
 
+
+
+def copy_runtime_tree(source: pathlib.Path, dest: pathlib.Path) -> None:
+    """复制运行期需要的文件：跳过 sourcemap、类型声明目录和 tsbuildinfo（仅构建期使用）。"""
+    for path in source.rglob("*"):
+        rel = path.relative_to(source)
+        if any(part in ("types", "node_modules") for part in rel.parts):
+            continue
+        if path.is_file() and (path.suffix in (".map", ".tsbuildinfo") or path.name.endswith(".d.ts")):
+            continue
+        target = dest / rel
+        if path.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+
 def stage(entries: list[dict]) -> None:
     PLUGINS.mkdir(parents=True, exist_ok=True)
     for stale in PLUGINS.glob(STAGED_PREFIX + "*"):
@@ -169,7 +186,7 @@ def stage(entries: list[dict]) -> None:
                 if top.suffix in (".yml", ".yaml") or top.name == "LICENSE":
                     shutil.copy2(top, dest / top.name)
             elif top.is_dir() and top.name in ("lib", "locale", "presets", "assets"):
-                shutil.copytree(top, dest / top.name, symlinks=False, dirs_exist_ok=True)
+                copy_runtime_tree(top, dest / top.name)
         # bundle patch 可能指向根目录下任意相对路径（如 ./cordis.patch.yml），上面已复制 *.yml
 
 

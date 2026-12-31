@@ -62,6 +62,8 @@ async function startFreshSession(s, baseUrl) {
   const newBtn = s.page.locator('button').filter({ hasText: NEW_SESSION_RE }).first();
   await newBtn.waitFor({ state: 'visible', timeout: 15000 });
   await newBtn.click();
+  // 等会话视图真正切到新会话（hero 的预设触发器出现）再继续输入，避免在切换窗口内输入的草稿被重新绑定清空
+  await s.page.locator('button[aria-haspopup="menu"]').filter({ hasText: PRESET_TRIGGER_RE }).first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
   await selectStandardPresetIfOnHero(s.page);
   await s.page.locator('[data-composer-input]:not([readonly])').waitFor({ state: 'visible', timeout: 15000 });
 }

@@ -51,42 +51,27 @@ async function waitPageReady(page) {
   }, 15000, '页面就绪（#root 非 inert）');
 }
 
-// adopt workspace via UI: choose workspace -> add workspace -> edit path -> open -> add
+// adopt workspace via UI: choose workspace -> add workspace -> edit path -> open -> add（中英文界面通用，条件等待）
 async function adoptWorkspace(page, homeBase, wsName) {
   const targetPath = path.join(homeBase, wsName);
-  await page.evaluate(() => {
-    const b = [...document.querySelectorAll('button')].find((x) => /选择工作区|Choose workspace/.test(x.getAttribute('aria-label') || ''));
-    if (b) b.click();
-  });
-  await page.waitForTimeout(800);
-  await page.evaluate(() => {
-    const b = [...document.querySelectorAll('[role="menuitem"], button')].find((x) => /添加工作区…|Add workspace…/.test(x.textContent || ''));
-    if (b) b.click();
-  });
-  await page.waitForTimeout(1500);
-  await page.evaluate(() => {
-    const b = [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === '编辑路径');
-    if (b) b.click();
-  });
-  await page.waitForTimeout(1500);
-  // 用 Playwright fill 填充路径输入框（排除搜索框），触发 React onChange 启用「打开」
+  await page.getByRole('button', { name: /选择工作区|Choose workspace/ }).first().click();
+  const addItem = page.getByRole('menuitem', { name: /添加工作区…|Add workspace…/ }).first();
+  await addItem.waitFor({ state: 'visible', timeout: 10000 });
+  await addItem.click();
+  const editPath = page.getByRole('button', { name: /编辑路径|Edit path/ }).first();
+  await editPath.waitFor({ state: 'visible', timeout: 15000 });
+  await editPath.click();
   const pathInput = page.locator('input[type="text"]:not([placeholder*="搜索"])').first();
   await pathInput.waitFor({ state: 'visible', timeout: 10000 });
   await pathInput.fill(targetPath);
-  await page.waitForTimeout(800);
-  // 点「打开」选择路径（等待按钮 enabled），再点「添加工作区」确认
-  const openBtn = page.getByRole('button', { name: /^打开$/ }).first();
+  const openBtn = page.getByRole('button', { name: /^(打开|Open)$/ }).first();
   await openBtn.waitFor({ state: 'visible', timeout: 10000 });
-  await page.waitForFunction(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === '打开'); return b && !b.disabled; }, null, { timeout: 10000 });
+  await H.waitUntil(async () => openBtn.isEnabled().catch(() => false), 10000, '目录选择器「打开」按钮可用');
   await openBtn.click();
-  await page.waitForTimeout(1500);
-  await page.evaluate(() => {
-    const containers = [...document.querySelectorAll('[role="dialog"], [class*="dialog"], [class*="modal"]')];
-    const top = containers[containers.length - 1];
-    if (!top) return;
-    const btn = [...top.querySelectorAll('button')].find((b) => /添加工作区|Add workspace/.test((b.textContent || '') + (b.getAttribute('aria-label') || '')));
-    if (btn) btn.click();
-  });
+  const confirmBtn = page.getByRole('button', { name: /^(添加工作区|Add workspace)$/ }).first();
+  await confirmBtn.waitFor({ state: 'visible', timeout: 10000 });
+  await confirmBtn.click();
+  await page.locator('[data-composer-input]:not([readonly])').waitFor({ state: 'visible', timeout: 15000 });
 }
 
 // ensure no modal dialog is open before starting a new step (Escape closes any dialog)
@@ -160,7 +145,7 @@ async function closeDialogIfOpen(s) {
     });
 
     // ===== S2 =====
-    await runStep(s, 'S2 打开设置面板并浏览通用/模型/安全盾/提醒分节', async () => {
+    await runStep(s, 'S2 打开设置面板并浏览通用/模型/安全盾分节（提醒分节默认不显示）', async () => {
       await closeDialogIfOpen(s);
       const settingsBtn = s.page.getByRole('button', { name: /^(Settings|设置)$/ }).first();
       const dialog = s.page.locator('[data-shortcut-modal="settings"][role="dialog"]');
@@ -191,20 +176,9 @@ async function closeDialogIfOpen(s) {
       });
       assert.equal(await dialog.getByRole('alert').count(), 0, '设置面板浏览不应出现 role=alert 错误');
 
-      await beforeAfter(s.page, 'S2-section-reminders', async () => {
-        await navButton(['提醒', 'Reminders']).click();
-        // 提醒分节异步加载：先等加载占位出现，再等占位消失与开关按钮可见
-        await dialog.getByText(/正在读取提醒…|Loading reminders…/).first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
-        // 容错：提醒分节在 Windows 上可能因 Node 插件宿主不可用而无法加载
-        const reminderBtn = dialog.getByRole('button', { name: /启用提醒|停用提醒|Enable reminders|Disable reminders/ }).first();
-        const ok = await reminderBtn.waitFor({ state: 'visible', timeout: 45000 }).then(() => true).catch(() => false);
-        if (ok) {
-          await H.waitUntil(async () => (await dialog.getByText(/正在读取提醒…|Loading reminders…/).count()) === 0, 15000, '提醒加载占位消失');
-        } else {
-          console.log('[SKIP] 提醒分节在当前平台不可用（Node 插件宿主限制）');
-        }
-      });
-      // 提醒分节容错后不再重复检查 alert（该分节在 Windows 上可能因 Node 插件宿主不可用而出现提示）
+      // 提醒/协作已收进插件开关（默认关闭，见 plugin-switch-visibility）：设置面板默认不再出现「提醒」分节
+      assert.equal(await navButton(['提醒', 'Reminders']).count(), 0, '默认关闭插件开关时设置面板不应有「提醒」分节');
+      assert.equal(await dialog.getByText(/启用提醒|停用提醒|Enable reminders|Disable reminders/).count(), 0, '默认不应渲染提醒总开关');
       await s.page.keyboard.press('Escape');
       await H.waitUntil(async () => (await dialog.count()) === 0, 10000, '设置面板关闭');
     });
@@ -256,29 +230,18 @@ async function closeDialogIfOpen(s) {
       // Given：首页就绪，无工作区
       // When：打开工作区选择器 → 添加工作区
       await beforeAfter(s.page, 'S4-open-workspace-picker', async () => {
-        await s.page.evaluate(() => {
-          const b = [...document.querySelectorAll('button')].find((x) => /选择工作区|Choose workspace/.test(x.getAttribute('aria-label') || ''));
-          if (b) b.click();
-        });
-        await s.page.waitForTimeout(800);
-        await s.page.evaluate(() => {
-          const b = [...document.querySelectorAll('[role="menuitem"], button')].find((x) => /添加工作区…|Add workspace…/.test(x.textContent || ''));
-          if (b) b.click();
-        });
+        await s.page.getByRole('button', { name: /选择工作区|Choose workspace/ }).first().click();
+        const addItem = s.page.getByRole('menuitem', { name: /添加工作区…|Add workspace…/ }).first();
+        await addItem.waitFor({ state: 'visible', timeout: 10000 });
+        await addItem.click();
       });
-      // Then：目录选择器打开，含「编辑路径」按钮
-      await s.page.waitForTimeout(1500);
-      const editPathVisible = await s.page.evaluate(() => {
-        const b = [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === '编辑路径');
-        return b && !!b.offsetParent;
-      });
-      assert.equal(editPathVisible, true, '目录选择器应打开并含「编辑路径」按钮');
+      // Then：目录选择器打开，含「编辑路径 / Edit path」按钮（中英文界面通用）
+      const editPathBtn = s.page.getByRole('button', { name: /编辑路径|Edit path/ }).first();
+      await editPathBtn.waitFor({ state: 'visible', timeout: 15000 });
+      assert.equal(await editPathBtn.isVisible(), true, '目录选择器应打开并含「编辑路径」按钮');
       // 清理：取消关闭目录选择器
-      await s.page.evaluate(() => {
-        const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === '取消');
-        if (b) b.click();
-      });
-      await s.page.waitForTimeout(800);
+      await s.page.getByRole('button', { name: /^(取消|Cancel)$/ }).first().click();
+      await H.waitUntil(async () => (await s.page.getByRole('button', { name: /编辑路径|Edit path/ }).count()) === 0, 10000, '目录选择器关闭');
     });
 
     // ===== S5 =====
@@ -398,6 +361,7 @@ async function closeDialogIfOpen(s) {
       });
     });
 
+    // 结束：harness.finalize 内部执行 await context.tracing.stop({ path: TRACE_FILE }) 写出 trace.zip（s.tracing.start 已在开头开启）
     await s.finalize(null);
   } catch (e) {
     await s.finalize(e);

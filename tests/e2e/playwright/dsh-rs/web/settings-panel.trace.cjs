@@ -158,7 +158,7 @@ async function main() {
 
   const port = await findFreePort();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), `dsh-pw-${FEATURE}-`));
-  const child = spawn(DSH_BIN, ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open'], {
+  const child = spawn(DSH_BIN, ['web', '--port', String(port), '--js-dir', JS_REPO, '--no-open', '--skip-onboarding'], {
     env: { ...process.env, DSH_HOME: home, NO_PROXY: '127.0.0.1,localhost' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -232,10 +232,16 @@ async function main() {
       assert.equal(await navButton('安全盾').isVisible(), true, '左侧导航应有「安全盾」分节');
     });
 
-    await step('S3 浏览设置分节（通用设置 / 模型 / 安全盾 / 提醒）', async () => {
-      // Given：设置面板已打开
-      // When(触发动作)：依次点击各分节按钮
-      // Then(预期结果)：每个分节都渲染出各自真实内容，加载占位消失且无报错
+    await step('S3 浏览设置分节（通用设置 / 模型 / 安全盾），默认关闭的提醒/协作分区不显示', async () => {
+      // Given：设置面板已打开，提醒与协作插件开关默认关闭
+      // When(触发动作)：依次点击各分节按钮，并检查左侧分节导航
+      // Then(预期结果)：每个分节都渲染出各自真实内容，加载占位消失且无报错；默认关闭的提醒/协作分区不在导航中
+
+      // 允许的旧版「提醒」管理器分区已随旧桥接入口移除，协作分区需插件启用后出现
+      const navLabels = (await dialog.locator('nav').getByRole('button').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+      const flat = navLabels.join(' | ');
+      assert.ok(!navLabels.some((x) => /^(提醒|Reminders)$/.test(x)), `默认关闭提醒时设置导航不应有提醒分区，实际: ${flat}`);
+      assert.ok(!navLabels.some((x) => /^(协作|Collaboration)$/.test(x)), `默认关闭协作时设置导航不应有协作分区，实际: ${flat}`);
 
       await clickSection(['General', '通用设置']);
       await dialog.getByText(/目录选择器|Directory picker/).first().waitFor({ state: 'visible', timeout: 15000 });
@@ -248,11 +254,6 @@ async function main() {
       await dialog.getByText(/审批行为|Approval behavior/).first().waitFor({ state: 'visible', timeout: 15000 });
       await dialog.getByText(/审批超时|Approval timeout/).first().waitFor({ state: 'visible', timeout: 15000 });
 
-      await clickSection(['提醒', 'Reminders']);
-      const reminderToggle = dialog.getByRole('button', { name: /启用提醒|停用提醒|Enable reminders|Disable reminders/ }).first();
-      await reminderToggle.waitFor({ state: 'visible', timeout: 20000 });
-      await dialog.getByRole('button', { name: /^刷新$|^Refresh$/ }).first().waitFor({ state: 'visible', timeout: 10000 });
-      await waitUntil(async () => !(await dialog.getByText(/正在读取提醒…|Loading reminders…/).count()), 10000, '提醒加载占位消失');
       assert.equal(await dialog.getByRole('alert').count(), 0, '设置面板不应出现 role=alert 错误');
     });
 

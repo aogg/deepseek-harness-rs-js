@@ -244,8 +244,9 @@ const FIXTURE_DIR = path.join(H.JS_REPO, 'tests/e2e/fixtures/plugin-local-instal
       const boot = await s.page.evaluate(() => window.__DSH_BOOT__);
       const bootEntry = (boot.entries || []).find((e) => e.id === 'demo-plugin');
       assert.ok(bootEntry && typeof bootEntry === 'object', '启动清单应包含 demo-plugin');
-      assert.match(bootEntry.url || '', /^\/plugins\/external\//, '外部客户端资源路由');
-      const assetRes = await fetch(`${server.baseUrl}${bootEntry.url}`);
+      // 插件宿主客户端模块统一走官方 combo 形式 plugins/??<pkg>/client.js&rev=<12位修订>（旧 /plugins/external 已 404，见 plugin-host-client-modules S3）
+      assert.match(bootEntry.url || '', /^plugins\/\?\?demo-plugin\/client\.js&rev=[0-9a-f]{12}$/, '客户端资源路由应为官方 combo 形式');
+      const assetRes = await fetch(`${server.baseUrl}/${bootEntry.url}`);
       assert.equal(assetRes.status, 200, '外部客户端资源路由状态码');
       // Then(预期结果)：插件列表「全局插件」清单出现 demo-plugin 且数量 +1
       modal = await openPluginInventory();

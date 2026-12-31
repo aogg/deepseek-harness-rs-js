@@ -91,7 +91,7 @@ async function openHomeAndDismiss(s, baseUrl) {
       const bundleUrl = `http://127.0.0.1:${staticInfo.port}/${bundle.name}`;
       const mk = async (key, extra) => {
         const port = await H.findFreePort();
-        const args = ['web', '--port', String(port), '--no-open', ...extra];
+        const args = ['web', '--port', String(port), '--no-open', '--skip-onboarding', ...extra];
         return s.dsh({ label: `dist-web-${key}`, port, args, workspaceName: `ws-${key}` });
       };
       s1 = await mk('s1', ['--js-dir', H.JS_REPO]);
@@ -118,16 +118,14 @@ async function openHomeAndDismiss(s, baseUrl) {
       const pluginsBtn = s.page.getByRole('button', { name: /^\s*(插件|Plugins)\s*$/ }).first();
       await pluginsBtn.waitFor({ state: 'visible', timeout: 15000 });
       await pluginsBtn.click();
-      // Then(预期结果)：插件中心面板可见（返回会话按钮 + 添加插件/内置插件区块）
-      await s.page.getByRole('button', { name: /Back to conversation/ }).first().waitFor({ state: 'visible', timeout: 15000 });
-      await s.page.getByText(/添加插件|Add plugin/).first().waitFor({ state: 'visible', timeout: 15000 });
+      // Then(预期结果)：插件中心面板可见（官方 RC 侧栏按钮带 aria-current=page，面板内显示添加插件/内置插件区块）
+      await H.waitUntil(async () => (await s.page.locator('nav[aria-label="全局面板"] button[aria-current="page"], nav[aria-label="Global panels"] button[aria-current="page"]').count()) > 0, 10000, '插件面板激活态');
+      await s.page.getByRole('button', { name: /添加插件|Add plugin/ }).or(s.page.getByText(/添加插件|Add plugin/)).first().waitFor({ state: 'visible', timeout: 15000 });
       await s.page.getByText(/内置|Built-in/).first().waitFor({ state: 'visible', timeout: 15000 });
-      // When(触发动作)：点击 Back to conversation 返回会话
-      const backBtn = s.page.getByRole('button', { name: /Back to conversation/ }).first();
-      await backBtn.waitFor({ state: 'visible', timeout: 15000 });
-      await backBtn.click();
-      // Then(预期结果)：返回会话首页，New Session 可见
-      await H.waitUntil(async () => (await s.page.getByRole('button', { name: /Back to conversation/ }).count()) === 0, 10000, '插件中心关闭');
+      // When(触发动作)：点击「New Session」返回会话（官方 RC 侧栏以 New Session 返回会话，无旧版 Back to conversation 按钮）
+      await s.page.locator('button[aria-label="新建会话"], button[aria-label="New session"]').first().click();
+      // Then(预期结果)：插件面板取消激活态，会话首页 New Session 可见
+      await H.waitUntil(async () => (await s.page.locator('nav[aria-label="全局面板"] button[aria-current="page"], nav[aria-label="Global panels"] button[aria-current="page"]').count()) === 0, 10000, '插件中心关闭');
       await s.page.getByText(/^(New Session|新会话)$/).first().waitFor({ state: 'visible', timeout: 15000 });
       // When(触发动作)：点击设置按钮打开设置面板
       await s.page.locator('button[aria-label="Settings"], button[aria-label="设置"]').first().click();

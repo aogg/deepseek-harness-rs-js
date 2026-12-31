@@ -39,8 +39,8 @@ const FEATURE = 'plugin-local-install';
       const pluginsBtn = s.page.getByRole('button', { name: /^\s*插件\s*$/ }).first();
       await pluginsBtn.waitFor({ state: 'visible', timeout: 15000 });
       await pluginsBtn.evaluate((el) => el.click());
-      // Then(预期结果)：插件中心可见（返回会话按钮 + 添加插件入口）
-      await s.page.getByRole('button', { name: /Back to conversation/ }).first().waitFor({ state: 'visible', timeout: 15000 });
+      // Then(预期结果)：插件中心可见（官方 RC 侧栏以面板按钮 aria-current=page 表示激活 + 添加插件入口）
+      await H.waitUntil(async () => (await s.page.locator('nav[aria-label="全局面板"] button[aria-current="page"], nav[aria-label="Global panels"] button[aria-current="page"]').count()) > 0, 10000, '插件面板激活态');
       // When：打开「添加插件」对话框（安装与移除控件所在的位置）
       const addBtn = s.page.locator('button[aria-label="添加插件"]').first();
       await addBtn.waitFor({ state: 'visible', timeout: 15000 });

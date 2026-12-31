@@ -118,19 +118,19 @@ const SETTINGS_DIALOG = '[role="dialog"]';
       assert.equal(await page.title(), 'DeepSeek Harness', '页面标题');
     });
 
-    await s.step('S1 插件页内置列表正确显示「提醒」「协作」', async () => {
+    await s.step('S1 插件页内置列表正确显示「自动化任务」「协作」', async () => {
       // Given(前提条件)：插件页已打开
       // When(触发动作)：进入插件页查看内置插件列表
       await openPluginsPage();
       await page.getByText(/^(内置|Built-in)$/).first().waitFor({ state: 'visible', timeout: 15000 });
-      // Then(预期结果)：内置列表出现「提醒」「协作」，不再出现原始 id「schedule」「team」
+      // Then(预期结果)：内置列表出现「自动化任务」「协作」，不再出现原始 id「schedule」「team」
       assert.equal(await page.getByRole('button', { name: /^schedule$/ }).count(), 0, '插件页不应再有原始 id schedule 按钮');
       assert.equal(await page.getByRole('button', { name: /^team$/ }).count(), 0, '插件页不应再有原始 id team 按钮');
 
-      // When(触发动作)：点击「提醒」查看详情
-      await selectPluginCard(/^提醒$/);
+      // When(触发动作)：点击「自动化任务」查看详情
+      await selectPluginCard(/^自动化任务$/);
       // Then(预期结果)：详情标题/描述正确，配置开关默认关闭
-      await page.getByText('到点后回送到本会话执行的定时任务。').first().waitFor({ state: 'visible', timeout: 10000 });
+      await page.getByText('按计划自动运行任务或发送提醒。').first().waitFor({ state: 'visible', timeout: 10000 });
       const schedSwitch = page.locator('#plugin-config-schedule-enabled');
       await schedSwitch.waitFor({ state: 'visible', timeout: 10000 });
       assert.equal(await schedSwitch.getAttribute('aria-checked'), 'false', '提醒开关默认应关闭');
@@ -170,9 +170,9 @@ const SETTINGS_DIALOG = '[role="dialog"]';
 
     await s.step('S3 开启提醒 → 侧栏出现任务入口且页面可用；刷新保留；关闭后消失', async () => {
       // Given(前提条件)：提醒插件默认关闭
-      // When(触发动作)：插件页「提醒」打开开关并保存
+      // When(触发动作)：插件页「自动化任务」打开开关并保存
       await openPluginsPage();
-      await selectPluginCard(/^提醒$/);
+      await selectPluginCard(/^自动化任务$/);
       await toggleAndSave('plugin-config-schedule-enabled', true);
       // Then(预期结果)：schedule.enabled=true 落盘，侧栏实时出现「任务/Tasks」
       await H.waitForSettings(state.home, { 'schedule.enabled': true }, 15000);
@@ -200,9 +200,9 @@ const SETTINGS_DIALOG = '[role="dialog"]';
       // Then(预期结果)：刷新后侧栏「任务」入口仍保留（开关状态持久化）
       await H.waitUntil(async () => (await sidebarLabels()).some((x) => /^(任务|Tasks)$/.test(x)), 15000, '刷新后侧栏仍显示任务入口');
 
-      // When(触发动作)：插件页关闭提醒开关并保存
+      // When(触发动作)：插件页关闭「自动化任务」开关并保存
       await openPluginsPage();
-      await selectPluginCard(/^提醒$/);
+      await selectPluginCard(/^自动化任务$/);
       await toggleAndSave('plugin-config-schedule-enabled', false);
       // Then(预期结果)：schedule.enabled=false 落盘，侧栏「任务」实时消失
       await H.waitForSettings(state.home, { 'schedule.enabled': false }, 15000);

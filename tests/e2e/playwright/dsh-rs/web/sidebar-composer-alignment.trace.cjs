@@ -10,7 +10,7 @@
  *
  * BDD 场景：
  *   S1 侧栏「全局面板」按钮组：纵向同列、左缘 x 对齐（≤1px）、行高一致（约 32px）、16×16 图标 + 可见标签、
- *      圆角一致；点击面板后 aria-current="page" + 高亮背景，“返回对话”行出现并对齐；折叠态 36×36 仅图标。
+ *      圆角一致；点击面板后 aria-current="page" + 高亮态（官方 RC 侧栏无旧版“返回对话”行），点「New Session」返回会话取消激活态；折叠态 36×36 仅图标。
  *   S2 输入框按钮组：commands(+)/reference(引用)/attachment(附件) 32×32 圆形、图标居中；发送主按钮 32×32 圆形；
  *      相邻按钮间隙 ≈12px。
  *   S3 权限选择器：触发器 28px 高、8px 圆角、标签非空、箭头非 0×0；点击后下拉菜单列出 ≥2 个带图标与文字的权限项。
@@ -58,7 +58,8 @@ async function measurePanelRows(navLocator) {
       const style = getComputedStyle(button);
       const glyph = button.querySelector('span[aria-hidden="true"] svg, svg[aria-hidden="true"]');
       const glyphRect = glyph ? glyph.getBoundingClientRect() : null;
-      const titleSpan = [...button.querySelectorAll('span')].find((sp) => sp.getAttribute('aria-hidden') !== 'true');
+      // 折叠态官方侧栏不渲染标题 span（只剩无文字的面板尾饰 span），排除 trailing 才能判定标签是否可见
+      const titleSpan = [...button.querySelectorAll('span')].find((sp) => sp.getAttribute('aria-hidden') !== 'true' && !/panelTrailing/.test(sp.className || ''));
       const labelText = titleSpan ? titleSpan.textContent.trim() : button.getAttribute('aria-label') || '';
       return {
         ariaLabel: button.getAttribute('aria-label') || '',
@@ -82,7 +83,7 @@ const MEASURE_FN_UNUSED = `(nav) => {
     const style = getComputedStyle(button);
     const glyph = button.querySelector('span[aria-hidden="true"] svg, svg[aria-hidden="true"]');
     const glyphRect = glyph ? glyph.getBoundingClientRect() : null;
-    const titleSpan = [...button.querySelectorAll('span')].find((s) => s.getAttribute('aria-hidden') !== 'true');
+    const titleSpan = [...button.querySelectorAll('span')].find((s) => s.getAttribute('aria-hidden') !== 'true' && !/panelTrailing/.test(s.className || ''));
     const labelText = titleSpan ? titleSpan.textContent.trim() : button.getAttribute('aria-label') || '';
     return {
       ariaLabel: button.getAttribute('aria-label') || '',
@@ -158,15 +159,17 @@ function spread(values) { return Math.ceil(Math.max(...values) - Math.min(...val
       await nav.locator('button[type="button"]:not([aria-current="page"])').first().click();
       // Then(预期结果)：被点击按钮带 aria-current="page"，导航内存在激活按钮
       await H.waitUntil(async () => (await nav.locator('button[aria-current="page"]').count()) > 0, 10000, '面板激活态');
-      // Then：“返回对话”按钮出现，并与激活按钮左缘对齐、行高一致
+      // Then：官方 RC 侧栏对齐后，全局面板导航只列面板按钮（无旧版“返回对话”行）：
+      //   激活按钮仍保持既有对齐/行高规格且带高亮态；点「New Session」返回会话后取消激活态
       const afterRows = await measurePanelRows(nav);
-      const back = afterRows.find((r) => CONVERSATION_BACK_RE.test(r.ariaLabel));
-      assert.ok(back, '“返回对话”按钮应出现');
-      assert.ok(back.height > 0, '“返回对话”按钮应可见');
       const active = afterRows.find((r) => r.current === 'page');
       assert.ok(active, '存在 aria-current=page 的激活按钮');
-      assert.ok(Math.abs(back.left - active.left) <= 1, `返回对话行与激活行左缘差应 ≤1px: ${back.left} vs ${active.left}`);
-      assert.ok(Math.abs(back.height - active.height) <= 1, `返回对话行与激活行行高差应 ≤1px: ${back.height} vs ${active.height}`);
+      assert.ok(active.height >= 28 && active.height <= 36, `激活按钮行高应 28–36px，实际 ${active.height}`);
+      assert.ok(Math.abs(active.left - rows[0].left) <= 1, `激活按钮与非激活按钮左缘差应 ≤1px: ${active.left} vs ${rows[0].left}`);
+      const activeClass = await nav.locator('button[aria-current="page"]').first().evaluate((el) => (el.parentElement ? el.parentElement.className : ''));
+      assert.match(activeClass, /Active/, `激活按钮容器应带高亮态类名，实际 className=${activeClass}`);
+      await s.page.locator('button[aria-label="新建会话"], button[aria-label="New session"]').first().click();
+      await H.waitUntil(async () => (await nav.locator('button[aria-current="page"]').count()) === 0, 10000, '返回会话后取消面板激活态');
       // When(触发动作)：点击侧栏折叠开关（收起侧边栏 / Collapse sidebar）
       const toggle = s.page.locator('button[aria-label="收起侧边栏"], button[aria-label="Collapse sidebar"], button[aria-label="展开侧边栏"], button[aria-label="Expand sidebar"]');
       if (await toggle.count() > 0) {

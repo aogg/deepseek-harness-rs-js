@@ -121,10 +121,11 @@ async function openWorkspaceMenu(page, title) {
       await s.page.reload({ waitUntil: 'domcontentloaded' });
       await H.dismissOnboarding(s.page);
       // When(触发动作)：打开工作区操作菜单并展开「在应用中打开」
+      // /meta 在菜单打开瞬间就请求，监听需先于打开菜单注册，否则响应先到导致等待超时
+      const metaResponse = s.page.waitForResponse((r) => r.url().endsWith('/__dsh-open-in-app/meta'), { timeout: 15000 });
       await openWorkspaceMenu(s.page, guiWorkspace.title);
       const openItem = s.page.getByRole('menuitem', { name: /在应用中打开|Open in application/ }).first();
       await openItem.waitFor({ state: 'visible', timeout: 10000 });
-      const metaResponse = s.page.waitForResponse((r) => r.url().endsWith('/__dsh-open-in-app/meta'), { timeout: 10000 });
       await openItem.hover();
       // Then：子菜单加载真实应用列表（本机 PATH 有 xdg-open，应出现 File Manager/文件管理器）
       const appItem = s.page.getByRole('menuitem').filter({ hasText: /在 .+ 中打开|在 Host 电脑用 .+ 打开|Open in .+ on Host|Open in (?!application)|文件管理器|File Manager/ }).first();

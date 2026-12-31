@@ -77,7 +77,8 @@ const PLUGIN_NODE_DIR = 'profiles/web/node_modules/dsh-context';
       assert.equal(result.status, 1, `全新 profile remove CLI 退出码应为 1（stdout=${result.stdout} stderr=${result.stderr}）`);
       assert.match(
         `${result.stdout}\n${result.stderr}`,
-        /\[ERR_PNPM_CANNOT_REMOVE_MISSING_DEPS\] Cannot remove 'dsh-context': project has no dependencies of any kind/,
+        // 全新 profile 已带内置插件依赖（dsh-artifacts 等），pnpm 对缺失依赖的官方文案会带 Available dependencies 列表
+        /\[ERR_PNPM_CANNOT_REMOVE_MISSING_DEPS\] Cannot remove 'dsh-context': (?:project has no dependencies of any kind|no such dependency found)/,
         `remove CLI 应输出与官方一致的缺失依赖错误（stdout=${result.stdout} stderr=${result.stderr}）`,
       );
       assertCleanProfile();
@@ -202,6 +203,16 @@ const PLUGIN_NODE_DIR = 'profiles/web/node_modules/dsh-context';
     }
 
     async function verifyConversationReady() {
+      // 等 Node 插件宿主就绪、把 dsh-context 写入首页 boot 清单后再打开页面（否则首屏拿不到插件客户端，缺少 Context 标签）
+      await H.waitUntil(async () => {
+        try {
+          const html = await (await fetch(`${server.baseUrl}/`)).text();
+          const match = html.match(/window\.__DSH_BOOT__=(\{.*?\});<\/script>/s);
+          if (!match) return false;
+          const boot = JSON.parse(match[1]);
+          return (boot.entries || []).some((entry) => entry && entry.id === 'dsh-context');
+        } catch (_) { return false; }
+      }, 30000, '首页 boot 清单包含 dsh-context');
       await s.page.goto(server.baseUrl, { waitUntil: 'domcontentloaded' });
       await H.dismissOnboarding(s.page);
       await assertNoContextFailures();

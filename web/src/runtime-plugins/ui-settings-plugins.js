@@ -1063,6 +1063,7 @@ window.__ModuleLoader__.load({
 				if (landed) this.staged.clear();
 				this.saving = false;
 				this.failed = !landed;
+				if (landed && typeof window !== "undefined") window.dispatchEvent(new Event("dsh:plugin-settings-saved"));
 				this.publish();
 			}
 			/**

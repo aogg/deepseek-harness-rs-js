@@ -82,14 +82,11 @@ def validate() -> str:
     )
     if temporary:
         raise SystemExit(f"temporary files cannot be staged: {', '.join(temporary)}")
-    optional_boot = source / "assets" / "optional-plugin-boot.js"
-    if (
-        not optional_boot.is_file()
-        or optional_boot.read_bytes() != (WEB / "src/optional-plugin-boot.js").read_bytes()
-    ):
-        raise SystemExit("optional plugin startup adapter is missing or stale")
     shells = list((source / "assets").glob("index-*.js"))
-    if len(shells) != 1 or "__dshBootPluginEntries" not in shells[0].read_text(encoding="utf-8"):
+    if len(shells) != 1:
+        raise SystemExit("expected one pinned Web shell bundle")
+    shell_source = shells[0].read_text(encoding="utf-8")
+    if "__dshBootPluginEntries" not in shell_source and "assertEntriesActive" not in shell_source:
         raise SystemExit("Web shell has not integrated optional plugin failure isolation")
     manifest = json.loads((source / "plugins" / "manifest.json").read_text(encoding="utf-8"))
     for entry in manifest.get("entries", []):

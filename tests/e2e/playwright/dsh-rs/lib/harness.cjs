@@ -81,8 +81,17 @@ async function waitReady(port, child, timeoutMs = 60000, logs) {
       const res = await fetch(url);
       if (res.ok) {
         const html = await res.text();
-        if (html.includes('window.__DSH_BOOT__')) return html;
-        last = `HTTP 200 但尚未注入 __DSH_BOOT__ (len=${html.length})`;
+        if (html.includes('__DSH_BOOT__')) {
+          // 官方 rc.2 形如 globalThis["__DSH_BOOT__"]，需等两条 modulepreload 资源均可访问再判定就绪
+          const preloads = [...html.matchAll(/<link rel="preload" as="script" href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&')).slice(0, 2);
+          if (preloads.length >= 2) {
+            try {
+              const sts = await Promise.all(preloads.map((u) => fetch(new URL(u, `http://127.0.0.1:${port}/`)).then((r) => r.status)));
+              if (sts.every((s) => s === 200)) return html;
+              last = `preload 资源未就绪: ${sts.join(',')}`;
+            } catch (e) { last = `preload 请求失败: ${e.message}`; }
+          } else last = `preload 尚未注入 (count=${preloads.length})`;
+        } else last = `HTTP 200 但尚未注入 __DSH_BOOT__ (len=${html.length})`;
       } else last = `HTTP ${res.status}`;
     } catch (e) { last = e && e.message ? e.message : String(e); }
     await sleep(300);
@@ -603,7 +612,7 @@ async function openFeature(scriptFile) {
   assert.ok(fs.existsSync(CHROMIUM), `Chromium 不存在: ${CHROMIUM}`);
   assert.ok(fs.existsSync(DSH_BIN), `dsh 二进制不存在: ${DSH_BIN}`);
   browser = await chromium.launch({ headless: true, executablePath: CHROMIUM, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-  context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: process.env.DSH_PW_LOCALE || 'zh-CN' });
 
   const newPage = async () => {
     const page = await context.newPage();
